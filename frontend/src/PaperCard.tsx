@@ -1,0 +1,47 @@
+import type { Paper } from './api.ts'
+
+const SHOWN_AUTHORS = 3
+
+export function PaperCard({ paper }: { paper: Paper }) {
+  const facts = [listAuthors(paper.authors), paper.year, paper.venue].filter(Boolean)
+
+  return (
+    <article>
+      <h2>{paper.url ? <PaperLink href={paper.url}>{paper.title}</PaperLink> : paper.title}</h2>
+      {paper.is_retracted && (
+        <p className="problem">Retracted: this paper was withdrawn. Do not rely on it.</p>
+      )}
+      <p className="facts">{facts.join(' · ')}</p>
+      {paper.abstract ? (
+        <details>
+          <summary>Abstract</summary>
+          <p>{paper.abstract}</p>
+        </details>
+      ) : (
+        <p className="facts">No abstract available.</p>
+      )}
+      <p className="facts">
+        {paper.cited_by_count !== null && (
+          <span>
+            Cited {paper.cited_by_count.toLocaleString('en')}{' '}
+            {paper.cited_by_count === 1 ? 'time' : 'times'}
+          </span>
+        )}
+        {paper.pdf_url && <PaperLink href={paper.pdf_url}>Free PDF</PaperLink>}
+      </p>
+    </article>
+  )
+}
+
+function PaperLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  )
+}
+
+function listAuthors(authors: string[]): string {
+  if (authors.length <= SHOWN_AUTHORS) return authors.join(', ')
+  return `${authors.slice(0, SHOWN_AUTHORS).join(', ')} and ${authors.length - SHOWN_AUTHORS} more`
+}

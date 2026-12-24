@@ -1,0 +1,190 @@
+"""Everything Episteme knows about OpenAlex, a free index of research papers.
+
+The rest of the app only sees PaperRecord. Adding another source later, such as Crossref, means
+writing another module like this one.
+"""
+
+import html
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+import httpx2
+
+BASE_URL = "https://api.openalex.org"
+PAGE_SIZE = 20
+FIELDS = (
+    "id,doi,title,authorships,publication_year,primary_location,best_oa_location,"
+    "cited_by_count,is_retracted,abstract_inverted_index"
+)
+
+
+@dataclass(frozen=True)
+class PaperRecord:
+    """What an online source says about one paper, in our own format."""
+
+    openalex_id: str
+    doi: str | None
+    title: str
+    authors: list[str]
+    year: int | None
+    venue: str | None
+    abstract: str | None
+    url: str | None
+    pdf_url: str | None
+    cited_by_count: int | None
+    is_retracted: bool
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    total: int
+    records: list[PaperRecord]
+
+
+@dataclass(frozen=True)
+class SearchRequest:
+    words: str
+    year_from: int | None = None
+    year_to: int | None = None
+    author: str | None = None
+    page: int = 1
+
+
+class SourceError(RuntimeError):
+    """OpenAlex gave no usable answer. The message is written for the user."""
+
+
+class KeyRefused(SourceError):
+    """OpenAlex does not accept the key."""
+
+
+class LimitReached(SourceError):
+    """Today's free allowance is used up."""
+
+
+class OpenAlex:
+    def __init__(
+        self, read_key: Callable[[], str | None], transport: httpx2.BaseTransport | None = None
+    ) -> None:
+        self._read_key = read_key
+        self._client = httpx2.Client(
+            base_url=BASE_URL,
+            timeout=15,
+            follow_redirects=True,
+            headers={"User-Agent": "Episteme"},
+            transport=transport,
+        )
+
+    def close(self) -> None:
+        self._client.close()
+
+    def search(self, request: SearchRequest) -> SearchResult:
+        """Find papers about some words, best match first."""
+        # Datasets and journal covers are not papers.
+        filters = ["type:!dataset", "type:!paratext"]
+        if request.year_from:
+            filters.append(f"publication_year:>{request.year_from - 1}")
+        if request.year_to:
+            filters.append(f"publication_year:<{request.year_to + 1}")
+        if request.author and (name := _words_only(request.author)):
+            filters.append(f"raw_author_name.search:{name}")
+        reply = self._get(
+            "/works",
+            {
+                "search": request.words,
+                "filter": ",".join(filters),
+                "page": request.page,
+                "per-page": PAGE_SIZE,
+                "select": FIELDS,
+            },
+        )
+        if reply is None:
+            raise SourceError("OpenAlex could not run this search. Try simpler words.")
+        return SearchResult(
+            total=reply["meta"]["count"], records=[read_work(work) for work in reply["results"]]
+        )
+
+    def check_key(self, key: str) -> None:
+        """Raise KeyRefused if OpenAlex does not accept this key."""
+        self._get("/works/W2741809807", {"select": "id"}, key=key)
+
+    def _get(self, path: str, params: dict[str, Any], key: str | None = None) -> Any:
+        """Ask OpenAlex. Returns None when it says that there is no such thing."""
+        key = key or self._read_key()
+        # The key goes in a header, because addresses often end up in logs.
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
+        try:
+            response = self._client.get(path, params=params, headers=headers)
+            if response.status_code in {400, 404}:
+                return None
+            if response.status_code in {401, 403}:
+                raise KeyRefused("OpenAlex did not accept the key. Check it and save it again.")
+            if response.status_code == 429:
+                raise LimitReached(_limit_message(has_key=key is not None))
+            response.raise_for_status()
+            return response.json()
+        except (httpx2.TimeoutException, httpx2.NetworkError) as error:
+            raise SourceError(
+                "Episteme could not reach OpenAlex. Check your internet connection and try again."
+            ) from error
+        except (httpx2.HTTPError, ValueError) as error:
+            raise SourceError("OpenAlex has a problem right now. Try again in a minute.") from error
+
+
+def read_work(work: dict[str, Any]) -> PaperRecord:
+    """Turn OpenAlex's description of a paper into ours."""
+    main_place = work.get("primary_location") or {}
+    free_place = work.get("best_oa_location") or {}
+    doi = work.get("doi")
+    return PaperRecord(
+        openalex_id=work["id"].rsplit("/", 1)[-1],
+        doi=doi.removeprefix("https://doi.org/").lower() if doi else None,
+        title=_plain_text(work.get("title")) or "Untitled",
+        authors=[
+            person["author"]["display_name"]
+            for person in work.get("authorships") or []
+            if (person.get("author") or {}).get("display_name")
+        ],
+        year=work.get("publication_year"),
+        venue=(main_place.get("source") or {}).get("display_name")
+        or main_place.get("raw_source_name"),
+        abstract=_read_abstract(work.get("abstract_inverted_index")),
+        url=_web_link(main_place.get("landing_page_url")) or _web_link(doi),
+        pdf_url=_web_link(free_place.get("pdf_url")),
+        cited_by_count=work.get("cited_by_count"),
+        is_retracted=bool(work.get("is_retracted")),
+    )
+
+
+def _read_abstract(index: dict[str, list[int]] | None) -> str | None:
+    """OpenAlex stores each word with its positions. Put the words back in order."""
+    if not index:
+        return None
+    placed = sorted((place, word) for word, places in index.items() for place in places)
+    return _plain_text(" ".join(word for _, word in placed))
+
+
+def _plain_text(text: str | None) -> str | None:
+    """Remove formatting such as <i> and turn &amp; back into &."""
+    if not text:
+        return None
+    without_tags = re.sub(r"</?[a-zA-Z][^<>]*>", "", html.unescape(text))
+    return " ".join(without_tags.split()) or None
+
+
+def _web_link(link: str | None) -> str | None:
+    """Keep only normal web addresses, so a page never gets a link that runs code."""
+    return link if link and re.match(r"https?://", link, re.IGNORECASE) else None
+
+
+def _words_only(text: str) -> str:
+    """Remove signs such as commas, which have a special meaning in an OpenAlex filter."""
+    return " ".join(re.sub(r"[^\w\s.'-]", " ", text).split())
+
+
+def _limit_message(has_key: bool) -> str:
+    if has_key:
+        return "Today's free OpenAlex allowance is used up. It starts again at midnight UTC."
+    return "OpenAlex allows only a few searches a day without a key. Add your free key to continue."

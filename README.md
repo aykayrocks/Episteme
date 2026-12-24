@@ -3,8 +3,8 @@
 Episteme will help students and new researchers find, understand and compare academic papers. It
 runs on your own computer.
 
-**Status:** Phase 1. The page, the backend and the database can talk to each other. There are no
-research features yet.
+**Status:** Phase 2, in progress. You can search for papers on any topic. Links, PDF upload,
+bookmarks and collections come next.
 
 ## How it fits together
 
@@ -13,9 +13,10 @@ Browser page            Backend                 Database
 React, port 5173  --->  FastAPI, port 8000 ---> SQLite, one file
 ```
 
-1. The page asks the backend for `/api/health`.
-2. The backend reads the database.
-3. The backend replies in JSON, and the page shows the result.
+1. You search for a topic, and the page asks the backend for `/api/search`.
+2. If the database has the same search from the last day, the backend uses that answer.
+3. Otherwise it asks [OpenAlex](https://openalex.org), a free index of papers, and stores the papers.
+4. The backend replies in JSON, and the page shows the papers.
 
 ## Run it on Windows
 
@@ -62,8 +63,11 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open <http://127.0.0.1:5173>. You should see "Backend running. Database healthy". Press `Ctrl+C` in
+Open <http://127.0.0.1:5173>. You should see a search box, and "Backend running. Database healthy" below it. Press `Ctrl+C` in
 a terminal to stop that program.
+
+OpenAlex allows about 10 searches a day without a key and about 1,000 with a free one. The page
+shows how to add yours. It is kept in the Windows Credential Manager, never in the project.
 
 `npm.cmd` is the same tool as `npm`. Windows often blocks the plain `npm` command in PowerShell
 because it is a script.
@@ -95,11 +99,16 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/__main__.py` | Starts the program |
 | `backend/src/episteme/app.py` | Puts the parts of the backend together |
 | `backend/src/episteme/health.py` | Answers `/api/health` |
+| `backend/src/episteme/search.py` | Answers `/api/search` and stores the papers |
+| `backend/src/episteme/openalex.py` | Talks to OpenAlex |
+| `backend/src/episteme/openalex_key.py`, `keys.py` | Save the OpenAlex key safely |
 | `backend/src/episteme/database.py` | Opens the database and applies migrations |
 | `backend/src/episteme/models.py` | Describes the tables |
 | `backend/src/episteme/migrations/` | Numbered changes to the table structure |
 | `backend/tests/` | Backend tests |
 | `frontend/src/App.tsx` | The page |
+| `frontend/src/SearchPage.tsx` | The search box and the results |
+| `frontend/src/api.ts` | Sends the page's requests to the backend |
 | `frontend/src/health.ts` | Asks the backend for its health |
 | `docs/decisions/` | Why we chose what we chose |
 

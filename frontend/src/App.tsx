@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchHealth, type Health } from './health.ts'
+import { SearchPage } from './SearchPage.tsx'
 
 /** Everything the page can be doing. Exactly one of these is true at any moment. */
 type State =
@@ -32,13 +33,19 @@ export function App() {
 
   return (
     <main>
-      <h1>Episteme</h1>
-      <div role="status">
-        <StatusMessage state={state} />
-      </div>
-      <button type="button" onClick={checkAgain} disabled={state.step === 'checking'}>
-        Check again
-      </button>
+      <header>
+        <h1>Episteme</h1>
+        <p>Find research papers in any field.</p>
+      </header>
+      <SearchPage />
+      <footer>
+        <div role="status" aria-label="System status">
+          <StatusMessage state={state} />
+        </div>
+        <button type="button" onClick={checkAgain} disabled={state.step === 'checking'}>
+          Check again
+        </button>
+      </footer>
     </main>
   )
 }

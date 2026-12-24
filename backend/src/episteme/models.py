@@ -17,7 +17,7 @@ class Base(DeclarativeBase):
 class Setting(Base):
     """One preference of the user, such as which AI provider to use.
 
-    API keys do not belong here. They will go in the operating system's password store.
+    API keys do not belong here. They go in the operating system's password store (see keys.py).
     """
 
     __tablename__ = "settings"
@@ -82,6 +82,7 @@ class Collection(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100, collation="NOCASE"), unique=True)
+    description: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
     papers: Mapped[list[Paper]] = relationship(
@@ -89,3 +90,14 @@ class Collection(Base):
         back_populates="collections",
         order_by=CollectionPaper.added_at.desc(),
     )
+
+
+class SavedSearch(Base):
+    """The answer to a recent search, kept so that repeating it costs nothing."""
+
+    __tablename__ = "saved_searches"
+
+    request: Mapped[str] = mapped_column(Text, primary_key=True)
+    total: Mapped[int]
+    paper_ids: Mapped[list[int]] = mapped_column(JSON)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

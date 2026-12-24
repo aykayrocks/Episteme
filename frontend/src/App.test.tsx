@@ -2,12 +2,15 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { App } from './App.tsx'
 
+// SearchPage has its own tests.
+vi.mock('./SearchPage.tsx', () => ({ SearchPage: () => null }))
+
 // These tests replace fetch with a stand-in, so they check the page without a backend.
 function reply(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status })
 }
 
-const healthy = { status: 'healthy', database: 'connected', schema_version: '0001' }
+const healthy = { status: 'healthy', database: 'connected', schema_version: '0003' }
 const unhealthy = { status: 'unhealthy', database: 'unavailable', schema_version: null }
 
 afterEach(() => {
@@ -21,7 +24,7 @@ test('says it is checking, then shows that everything works', async () => {
   render(<App />)
 
   expect(screen.getByText('Checking…')).toBeTruthy()
-  expect(await screen.findByText(/Database healthy \(structure version 0001\)/)).toBeTruthy()
+  expect(await screen.findByText(/Database healthy \(structure version 0003\)/)).toBeTruthy()
 })
 
 test('explains a database problem', async () => {
