@@ -1,0 +1,23 @@
+# Installed packages and build output: recreated from the lock files, never stored
+.venv/
+node_modules/
+dist/
+__pycache__/
+*.egg-info/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Personal data and secrets: must never be stored in Git
+.env
+.env.*
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Operating system files
+.DS_Store
+Thumbs.db

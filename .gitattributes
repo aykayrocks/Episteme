@@ -1,0 +1,2 @@
+# Store every text file with the same line endings, whichever system it was written on.
+* text=auto eol=lf
