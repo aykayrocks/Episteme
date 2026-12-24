@@ -1,0 +1,16 @@
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    host: '127.0.0.1',
+    // During development the page and the backend are two programs on two ports.
+    // Vite passes every request that starts with /api on to the backend.
+    proxy: { '/api': 'http://127.0.0.1:8000' },
+  },
+  test: {
+    // jsdom imitates a browser page, so component tests run without opening one.
+    environment: 'jsdom',
+  },
+})

@@ -1,0 +1,24 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  max-width: 40rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+}
+
+.good {
+  color: light-dark(#17693a, #7ddba0);
+}
+
+.problem {
+  color: light-dark(#a32020, #ffa3a3);
+}
+
+button {
+  font: inherit;
+  padding: 0.4rem 0.9rem;
+}
