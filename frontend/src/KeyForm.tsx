@@ -20,7 +20,7 @@ export function KeyForm({ onSaved }: { onSaved: () => void }) {
   }
 
   return (
-    <section className="key" aria-labelledby="key-title">
+    <section className="panel" aria-labelledby="key-title">
       <h2 id="key-title">Add your free OpenAlex key</h2>
       <p>
         Papers come from OpenAlex, which allows about 100 searches a day without a key. A free

@@ -3,12 +3,15 @@
 from collections.abc import Iterator
 from pathlib import Path
 
+import httpx2
 import pytest
+from fake_openalex import FakeOpenAlex
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from episteme.app import create_app
 from episteme.database import create_database_engine, upgrade_database
+from episteme.openalex import OpenAlex
 
 
 @pytest.fixture
@@ -25,6 +28,13 @@ def engine(database_path: Path) -> Engine:
 
 
 @pytest.fixture
-def client(engine: Engine) -> Iterator[TestClient]:
-    with TestClient(create_app(engine), base_url="http://127.0.0.1") as client:
+def website() -> FakeOpenAlex:
+    return FakeOpenAlex()
+
+
+@pytest.fixture
+def client(engine: Engine, tmp_path: Path, website: FakeOpenAlex) -> Iterator[TestClient]:
+    openalex = OpenAlex(lambda: "my-key", transport=httpx2.MockTransport(website))
+    app = create_app(engine, tmp_path / "pdfs", openalex)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         yield client

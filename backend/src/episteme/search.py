@@ -47,6 +47,8 @@ class PaperReply(BaseModel):
     pdf_url: str | None
     cited_by_count: int | None
     is_retracted: bool
+    # The name of the PDF the user uploaded, if there is one.
+    file_name: str | None
 
 
 class SearchReply(BaseModel):

@@ -102,6 +102,10 @@ button:disabled {
   width: 6rem;
 }
 
+.upload {
+  margin-top: 1rem;
+}
+
 .examples {
   display: flex;
   flex-wrap: wrap;
@@ -125,7 +129,7 @@ button:disabled {
   padding: 0.25rem 0.75rem;
 }
 
-.key {
+.panel {
   margin: 1.5rem 0;
   padding: 1rem 1.25rem;
   background: var(--surface);
@@ -133,7 +137,7 @@ button:disabled {
   border-radius: 0.5rem;
 }
 
-.key h2 {
+.panel h2 {
   margin: 0;
   font-size: 1.05rem;
 }
@@ -176,7 +180,7 @@ summary {
   font-size: 0.9rem;
 }
 
-.facts a {
+.facts a:not(:first-child) {
   margin-left: 0.75rem;
 }
 

@@ -1,7 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { hasOpenAlexKey, Problem, searchPapers, type Paper, type SearchForm } from './api.ts'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import {
+  hasOpenAlexKey,
+  Problem,
+  searchPapers,
+  uploadPdf,
+  type Paper,
+  type SearchForm,
+  type UploadReply,
+} from './api.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { PaperCard } from './PaperCard.tsx'
+import { UploadedPaper } from './UploadedPaper.tsx'
 
 type Results = {
   form: SearchForm
@@ -18,12 +27,15 @@ const EXAMPLES = ['protein folding', 'air pollution prediction', 'sleep and memo
 export function SearchPage() {
   const [form, setForm] = useState(EMPTY_FORM)
   const [results, setResults] = useState<Results | null>(null)
+  const [upload, setUpload] = useState<UploadReply | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
-  const [isSearching, setIsSearching] = useState(false)
+  const [busyWith, setBusyWith] = useState<'search' | 'upload' | null>(null)
   // null means that we do not know yet.
   const [hasKey, setHasKey] = useState<boolean | null>(null)
   const [isKeyFormOpen, setIsKeyFormOpen] = useState(false)
   const latest = useRef(0)
+  const filePicker = useRef<HTMLInputElement>(null)
+  const isBusy = busyWith !== null
 
   useEffect(() => {
     hasOpenAlexKey()
@@ -31,40 +43,66 @@ export function SearchPage() {
       .catch(() => setHasKey(null))
   }, [])
 
-  async function run(wanted: SearchForm, page: number) {
-    // If the user starts another search, the answer to this one must not replace it.
+  /** Do one thing at a time. If the user starts another, the answer to this one is ignored. */
+  async function run<Reply>(
+    kind: 'search' | 'upload',
+    work: () => Promise<Reply>,
+    show: (reply: Reply) => void,
+  ) {
     const number = ++latest.current
-    setIsSearching(true)
+    setBusyWith(kind)
     setProblem(null)
-    if (page === 1) setResults(null)
     try {
-      const reply = await searchPapers(wanted, page)
-      if (number !== latest.current) return
-      setResults((before) => ({
-        form: wanted,
-        foundBy: reply.found_by,
-        page,
-        total: reply.total,
-        hasMore: reply.has_more,
-        papers: page === 1 || !before ? reply.papers : addNew(before.papers, reply.papers),
-      }))
+      const reply = await work()
+      if (number === latest.current) show(reply)
     } catch (error) {
       if (number !== latest.current) return
       setProblem(error instanceof Problem ? error : new Problem('unknown', 'Something went wrong.'))
     } finally {
-      if (number === latest.current) setIsSearching(false)
+      if (number === latest.current) setBusyWith(null)
     }
+  }
+
+  function clearAnswers() {
+    setResults(null)
+    setUpload(null)
+  }
+
+  function search(wanted: SearchForm, page: number) {
+    if (page === 1) clearAnswers()
+    void run(
+      'search',
+      () => searchPapers(wanted, page),
+      (reply) =>
+        setResults((before) => ({
+          form: wanted,
+          foundBy: reply.found_by,
+          page,
+          total: reply.total,
+          hasMore: reply.has_more,
+          papers: page === 1 || !before ? reply.papers : addNew(before.papers, reply.papers),
+        })),
+    )
+  }
+
+  function chooseFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    clearAnswers()
+    void run('upload', () => uploadPdf(file), setUpload)
+    // Without this, choosing the same file again would do nothing.
+    event.target.value = ''
   }
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (form.words.trim()) void run(form, 1)
+    if (form.words.trim()) search(form, 1)
   }
 
   function tryExample(words: string) {
     const example = { ...EMPTY_FORM, words }
     setForm(example)
-    void run(example, 1)
+    search(example, 1)
   }
 
   const change = (field: keyof SearchForm) => (event: { target: { value: string } }) =>
@@ -87,7 +125,7 @@ export function SearchPage() {
             maxLength={2000}
             placeholder="A topic, or a link to a paper"
           />
-          <button type="submit" className="primary" disabled={isSearching || !form.words.trim()}>
+          <button type="submit" className="primary" disabled={isBusy || !form.words.trim()}>
             Search
           </button>
         </div>
@@ -119,10 +157,25 @@ export function SearchPage() {
         </div>
       </form>
 
+      <p className="upload">
+        <input
+          ref={filePicker}
+          type="file"
+          accept="application/pdf,.pdf"
+          aria-label="PDF file"
+          hidden
+          onChange={chooseFile}
+        />
+        <button type="button" disabled={isBusy} onClick={() => filePicker.current?.click()}>
+          Upload a PDF
+        </button>
+      </p>
+
       <div role="status">
-        {isSearching && <p>Searching…</p>}
+        {busyWith === 'search' && <p>Searching…</p>}
+        {busyWith === 'upload' && <p>Reading your PDF…</p>}
         {problem && <p className="problem">{problem.message}</p>}
-        {results && !isSearching && !problem && <Summary results={results} />}
+        {results && !isBusy && !problem && <Summary results={results} />}
       </div>
 
       {showKeyForm ? (
@@ -141,7 +194,7 @@ export function SearchPage() {
         )
       )}
 
-      {!results && !isSearching && !problem && (
+      {!results && !upload && !isBusy && !problem && (
         <p className="examples">
           Try{' '}
           {EXAMPLES.map((words) => (
@@ -150,6 +203,10 @@ export function SearchPage() {
             </button>
           ))}
         </p>
+      )}
+
+      {upload && (
+        <UploadedPaper key={upload.paper.id} upload={upload} onChanged={setUpload} />
       )}
 
       {results && results.papers.length > 0 && (
@@ -164,8 +221,8 @@ export function SearchPage() {
           {results.hasMore && (
             <button
               type="button"
-              disabled={isSearching}
-              onClick={() => void run(results.form, results.page + 1)}
+              disabled={isBusy}
+              onClick={() => search(results.form, results.page + 1)}
             >
               Show more
             </button>

@@ -1,3 +1,6 @@
+// The backend has the same limit in uploads.py.
+const LARGEST_PDF = 50 * 1024 * 1024
+
 /** One paper. It must match the PaperReply class in the backend's search.py. */
 export type Paper = {
   id: number
@@ -11,6 +14,7 @@ export type Paper = {
   pdf_url: string | null
   cited_by_count: number | null
   is_retracted: boolean
+  file_name: string | null
 }
 
 export type SearchReply = {
@@ -18,6 +22,13 @@ export type SearchReply = {
   total: number
   has_more: boolean
   papers: Paper[]
+}
+
+export type UploadReply = {
+  paper: Paper
+  // False means that the backend could not tell which paper this is.
+  recognised: boolean
+  problem: string | null
 }
 
 export type SearchForm = { words: string; author: string; yearFrom: string; yearTo: string }
@@ -38,6 +49,27 @@ export function searchPapers(form: SearchForm, page: number): Promise<SearchRepl
   if (form.yearFrom) params.set('year_from', form.yearFrom)
   if (form.yearTo) params.set('year_to', form.yearTo)
   return ask(`/api/search?${params}`)
+}
+
+export function uploadPdf(file: File): Promise<UploadReply> {
+  if (file.size > LARGEST_PDF) {
+    const message = 'This PDF is larger than 50 MB, which is the limit.'
+    return Promise.reject(new Problem('too_large', message))
+  }
+  return ask(`/api/uploads?${new URLSearchParams({ name: file.name })}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/pdf' },
+    body: file,
+  })
+}
+
+/** Say which paper a PDF is, with its title, a link or a DOI. */
+export function correctPdf(paperId: number, text: string): Promise<UploadReply> {
+  return ask(`/api/uploads/${paperId}/paper`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  })
 }
 
 export async function hasOpenAlexKey(): Promise<boolean> {

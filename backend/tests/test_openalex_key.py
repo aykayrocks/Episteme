@@ -1,6 +1,7 @@
 """Check that the user's key is tested, saved and never shown."""
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import httpx2
 import keyring
@@ -44,7 +45,7 @@ def store(monkeypatch: pytest.MonkeyPatch) -> Iterator[MemoryStore]:
 
 
 @pytest.fixture
-def client(engine: Engine, store: MemoryStore) -> Iterator[TestClient]:
+def client(engine: Engine, tmp_path: Path, store: MemoryStore) -> Iterator[TestClient]:
     def website(request: httpx2.Request) -> httpx2.Response:
         good = request.headers.get("Authorization") == "Bearer good-key"
         return httpx2.Response(200 if good else 401, json={"id": "W1"})
@@ -52,7 +53,8 @@ def client(engine: Engine, store: MemoryStore) -> Iterator[TestClient]:
     openalex = OpenAlex(
         lambda: keys.read_key(keys.OPENALEX), transport=httpx2.MockTransport(website)
     )
-    with TestClient(create_app(engine, openalex), base_url="http://127.0.0.1") as client:
+    app = create_app(engine, tmp_path / "pdfs", openalex)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         yield client
 
 

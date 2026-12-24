@@ -11,7 +11,7 @@ export function PaperCard({ paper }: { paper: Paper }) {
       {paper.is_retracted && (
         <p className="problem">Retracted: this paper was withdrawn. Do not rely on it.</p>
       )}
-      <p className="facts">{facts.join(' · ')}</p>
+      {facts.length > 0 && <p className="facts">{facts.join(' · ')}</p>}
       {paper.abstract ? (
         <details>
           <summary>Abstract</summary>
@@ -27,6 +27,7 @@ export function PaperCard({ paper }: { paper: Paper }) {
             {paper.cited_by_count === 1 ? 'time' : 'times'}
           </span>
         )}
+        {paper.file_name && <PaperLink href={`/api/uploads/${paper.id}/pdf`}>Your PDF</PaperLink>}
         {paper.pdf_url && <PaperLink href={paper.pdf_url}>Free PDF</PaperLink>}
       </p>
     </article>

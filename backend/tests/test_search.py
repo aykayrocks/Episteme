@@ -1,45 +1,16 @@
 """Check topic search with a recorded OpenAlex reply, so tests are repeatable and cost nothing."""
 
-import json
-from collections.abc import Callable, Iterator
 from datetime import timedelta
-from pathlib import Path
 
 import httpx2
 import pytest
+from fake_openalex import RECORDED, FakeOpenAlex
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select, update
 from sqlalchemy.orm import Session
 
-from episteme.app import create_app
 from episteme.models import Collection, Paper, SavedSearch, now
-from episteme.openalex import OpenAlex, read_work
-
-RECORDED = json.loads((Path(__file__).parent / "data" / "openalex_search.json").read_text("utf-8"))
-
-
-class FakeOpenAlex:
-    """Stands in for the OpenAlex website and remembers what it was asked."""
-
-    def __init__(self) -> None:
-        self.requests: list[httpx2.Request] = []
-        self.answer: Callable[[], httpx2.Response] = lambda: httpx2.Response(200, json=RECORDED)
-
-    def __call__(self, request: httpx2.Request) -> httpx2.Response:
-        self.requests.append(request)
-        return self.answer()
-
-
-@pytest.fixture
-def website() -> FakeOpenAlex:
-    return FakeOpenAlex()
-
-
-@pytest.fixture
-def client(engine: Engine, website: FakeOpenAlex) -> Iterator[TestClient]:
-    openalex = OpenAlex(lambda: "my-key", transport=httpx2.MockTransport(website))
-    with TestClient(create_app(engine, openalex), base_url="http://127.0.0.1") as client:
-        yield client
+from episteme.openalex import LimitReached, OpenAlex, SearchRequest, read_work
 
 
 def test_finds_papers_and_keeps_them(client: TestClient, engine: Engine) -> None:
@@ -150,7 +121,7 @@ def test_sends_the_filters_and_hides_the_key(client: TestClient, website: FakeOp
 
 @pytest.mark.parametrize(
     ("status", "reply_status", "code"),
-    [(401, 400, "key_refused"), (429, 429, "limit_reached"), (500, 502, "source_problem")],
+    [(401, 400, "key_refused"), (429, 502, "source_problem"), (500, 502, "source_problem")],
 )
 def test_explains_problems(
     client: TestClient, website: FakeOpenAlex, status: int, reply_status: int, code: str
@@ -161,6 +132,21 @@ def test_explains_problems(
 
     assert response.status_code == reply_status
     assert response.json()["detail"]["code"] == code
+
+
+@pytest.mark.parametrize(
+    ("key", "reply", "words"),
+    [
+        ("my-key", {"reason": "daily_budget"}, "midnight UTC"),
+        (None, {"reason": "daily_budget"}, "used today's free searches"),
+        (None, {"message": "Anonymous search is temporarily rate-limited"}, "in a minute"),
+    ],
+)
+def test_explains_a_used_up_allowance(key: str | None, reply: dict[str, str], words: str) -> None:
+    website = httpx2.MockTransport(lambda _request: httpx2.Response(429, json=reply))
+
+    with pytest.raises(LimitReached, match=words):
+        OpenAlex(lambda: key, transport=website).search(SearchRequest("protein"))
 
 
 def test_explains_a_missing_connection(client: TestClient, website: FakeOpenAlex) -> None:

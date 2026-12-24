@@ -15,6 +15,7 @@ const paper: Paper = {
   pdf_url: null,
   cited_by_count: 1200,
   is_retracted: true,
+  file_name: null,
 }
 
 // Each test decides how the backend answers a search and whether a key is saved.
@@ -117,4 +118,51 @@ test('lets people search without a key, and add one when they want', async () =>
   fireEvent.click(addKey)
 
   expect(screen.getByLabelText('OpenAlex key')).toBeTruthy()
+})
+
+function choosePdf(name: string) {
+  const file = new File(['%PDF-'], name, { type: 'application/pdf' })
+  fireEvent.change(screen.getByLabelText('PDF file'), { target: { files: [file] } })
+}
+
+test('shows which paper an uploaded PDF is', async () => {
+  answers = [
+    Response.json({ paper: { ...paper, file_name: 'a&b.pdf' }, recognised: true, problem: null }),
+  ]
+  render(<SearchPage />)
+
+  choosePdf('a&b.pdf')
+
+  expect(await screen.findByText(/looks like this paper/)).toBeTruthy()
+  const link = screen.getByRole('link', { name: 'Your PDF' })
+  expect(link.getAttribute('href')).toBe('/api/uploads/1/pdf')
+  expect(searches).toEqual(['/api/uploads?name=a%26b.pdf'])
+})
+
+test('lets the user correct a wrong match', async () => {
+  answers = [Response.json({ paper, recognised: true, problem: null })]
+  render(<SearchPage />)
+  choosePdf('a.pdf')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Not the right paper?' }))
+
+  expect(screen.getByLabelText('Title or link')).toBeTruthy()
+})
+
+test('asks for the title of a PDF it does not recognise', async () => {
+  const unknown = { ...paper, title: 'scan', authors: [], file_name: 'scan.pdf' }
+  answers = [
+    Response.json({ paper: unknown, recognised: false, problem: null }),
+    Response.json({ paper: { ...paper, id: 7 }, recognised: true, problem: null }),
+  ]
+  render(<SearchPage />)
+  choosePdf('scan.pdf')
+
+  fireEvent.change(await screen.findByLabelText('Title or link'), {
+    target: { value: 'Clean air' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Find paper' }))
+
+  expect(await screen.findByText(/looks like this paper/)).toBeTruthy()
+  expect(searches[1]).toBe('/api/uploads/1/paper')
 })

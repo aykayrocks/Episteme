@@ -64,7 +64,7 @@ class KeyRefused(SourceError):
 
 
 class LimitReached(SourceError):
-    """Today's free allowance is used up."""
+    """OpenAlex allows no more searches for now. A key may help."""
 
 
 class OpenAlex:
@@ -133,7 +133,7 @@ class OpenAlex:
             if response.status_code in {401, 403}:
                 raise KeyRefused("OpenAlex did not accept the key. Check it and save it again.")
             if response.status_code == 429:
-                raise LimitReached(_limit_message(has_key=key is not None))
+                raise _refusal(response, has_key=key is not None)
             response.raise_for_status()
             return response.json()
         except (httpx2.TimeoutException, httpx2.NetworkError) as error:
@@ -195,7 +195,19 @@ def _words_only(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s.'-]", " ", text).split())
 
 
-def _limit_message(has_key: bool) -> str:
+def _refusal(response: httpx2.Response, has_key: bool) -> SourceError:
+    """Explain "too many requests", which has two causes: a used-up allowance or a busy website."""
+    if "daily_budget" in response.text:
+        if has_key:
+            return LimitReached(
+                "Today's free OpenAlex allowance is used up. It starts again at midnight UTC."
+            )
+        return LimitReached(
+            "You have used today's free searches. Add a free key to keep searching."
+        )
     if has_key:
-        return "Today's free OpenAlex allowance is used up. It starts again at midnight UTC."
-    return "You have used today's free searches. Add a free key to keep searching."
+        return SourceError("OpenAlex is busy right now. Try again in a minute.")
+    return LimitReached(
+        "OpenAlex is busy, so it is limiting searches without a key. "
+        "Try again in a minute, or add a free key."
+    )

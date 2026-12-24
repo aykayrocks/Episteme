@@ -9,6 +9,7 @@ dependencies = [
     "httpx2>=2.18.2",
     "keyring>=25.7",
     "platformdirs>=4.16",
+    "pypdf>=7.4",
     "sqlalchemy>=2.1",
     "uvicorn>=0.58",
 ]

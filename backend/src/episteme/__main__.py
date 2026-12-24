@@ -6,7 +6,7 @@ import uvicorn
 from sqlalchemy.exc import DatabaseError
 
 from episteme.app import create_app
-from episteme.config import get_database_path
+from episteme.config import get_database_path, get_pdf_folder
 from episteme.database import create_database_engine, upgrade_database
 
 # 127.0.0.1 means "this computer only". Other devices on the network cannot connect.
@@ -25,7 +25,7 @@ def main() -> None:
         sys.exit(f"Episteme could not open its database at {path}\nReason: {error.orig}")
 
     print(f"Database: {path}")
-    uvicorn.run(create_app(engine), host=HOST, port=PORT)
+    uvicorn.run(create_app(engine, get_pdf_folder()), host=HOST, port=PORT)
 
 
 if __name__ == "__main__":

@@ -3,8 +3,8 @@
 Episteme will help students and new researchers find, understand and compare academic papers. It
 runs on your own computer.
 
-**Status:** Phase 2, in progress. You can search for papers on any topic, or paste a link to
-one. PDF upload, bookmarks and collections come next.
+**Status:** Phase 2, in progress. You can search for papers on any topic, paste a link to one,
+or upload a PDF. Bookmarks and collections come next.
 
 ## How it fits together
 
@@ -17,6 +17,9 @@ React, port 5173  --->  FastAPI, port 8000 ---> SQLite, one file
 2. If the database has the same search from the last day, the backend uses that answer.
 3. Otherwise it asks [OpenAlex](https://openalex.org), a free index of papers, and stores the papers.
 4. The backend replies in JSON, and the page shows the papers.
+
+An uploaded PDF stays on your computer. The backend reads its first two pages, looks for the paper's
+ID, and asks OpenAlex about that ID only.
 
 ## Run it on Windows
 
@@ -101,6 +104,8 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/app.py` | Puts the parts of the backend together |
 | `backend/src/episteme/health.py` | Answers `/api/health` |
 | `backend/src/episteme/search.py` | Answers `/api/search` and stores the papers |
+| `backend/src/episteme/uploads.py` | Keeps uploaded PDFs and finds which paper each one is |
+| `backend/src/episteme/pdf.py` | Reads the first pages of a PDF |
 | `backend/src/episteme/links.py` | Finds the paper's ID in a link |
 | `backend/src/episteme/openalex.py` | Talks to OpenAlex |
 | `backend/src/episteme/openalex_key.py`, `keys.py` | Save the OpenAlex key safely |
@@ -110,8 +115,10 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/tests/` | Backend tests |
 | `frontend/src/App.tsx` | The page |
 | `frontend/src/SearchPage.tsx` | The search box and the results |
+| `frontend/src/UploadedPaper.tsx` | An uploaded PDF, and the form to correct its paper |
 | `frontend/src/api.ts` | Sends the page's requests to the backend |
 | `frontend/src/health.ts` | Asks the backend for its health |
 | `docs/decisions/` | Why we chose what we chose |
 
-Your data is kept outside the project, in `%LOCALAPPDATA%\Episteme\episteme.db`.
+Your data is kept outside the project, in `%LOCALAPPDATA%\Episteme`: the database is `episteme.db`,
+and your PDFs are in the `pdfs` folder.
