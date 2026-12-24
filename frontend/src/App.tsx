@@ -1,4 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { ComparePage } from './ComparePage.tsx'
+import { ComparisonPage } from './ComparisonPage.tsx'
 import { fetchHealth, type Health } from './health.ts'
 import { LibraryPage } from './LibraryPage.tsx'
 import { LibraryProvider } from './LibraryProvider.tsx'
@@ -9,10 +11,7 @@ import { TextPage } from './TextPage.tsx'
 const MY_PAPERS = '#my-papers'
 
 /** Everything the page can be doing. Exactly one of these is true at any moment. */
-type State =
-  | { step: 'checking' }
-  | { step: 'answered'; health: Health }
-  | { step: 'unreachable' }
+type State = { step: 'checking' } | { step: 'answered'; health: Health } | { step: 'unreachable' }
 
 export function App() {
   const [state, setState] = useState<State>({ step: 'checking' })
@@ -20,7 +19,10 @@ export function App() {
   const place = usePlace()
   const textOf = place.match(/^#text\/(\d+)$/)?.[1]
   const profileOf = place.match(/^#paper\/(\d+)$/)?.[1]
-  const showsSearch = place !== MY_PAPERS && !textOf && !profileOf
+  // "#compare" lets the user pick from My papers, "#compare/7" from the references of paper 7.
+  const comparing = place.match(/^#compare(?:\/(\d+))?$/)
+  const comparison = place.match(/^#comparison\/(\d+)$/)?.[1]
+  const showsSearch = place !== MY_PAPERS && !textOf && !profileOf && !comparing && !comparison
 
   // React runs this after drawing the page, and again whenever `attempt` changes.
   useEffect(() => {
@@ -53,6 +55,9 @@ export function App() {
           <a href={MY_PAPERS} aria-current={place === MY_PAPERS ? 'page' : undefined}>
             My papers
           </a>
+          <a href="#compare" aria-current={comparing || comparison ? 'page' : undefined}>
+            Compare papers
+          </a>
         </nav>
       </header>
       <LibraryProvider>
@@ -62,6 +67,10 @@ export function App() {
         </div>
         {place === MY_PAPERS && <LibraryPage />}
         {profileOf && <PaperPage key={profileOf} paperId={Number(profileOf)} />}
+        {comparing && (
+          <ComparePage key={place} paperId={comparing[1] ? Number(comparing[1]) : null} />
+        )}
+        {comparison && <ComparisonPage key={comparison} id={Number(comparison)} />}
         {textOf && <TextPage key={textOf} paperId={Number(textOf)} />}
       </LibraryProvider>
       <footer>

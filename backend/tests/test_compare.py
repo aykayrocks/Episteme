@@ -8,6 +8,7 @@ from fake_openalex import RECORDED, FakeOpenAlex
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from episteme.answers import Answer, Quote
 from episteme.compare import TOPICS
@@ -81,6 +82,32 @@ def test_needs_profiles_and_two_papers(
     assert no_profile.json()["detail"]["code"] == "no_profile"
     assert twice.json()["detail"]["code"] == "too_few"
     assert google.requests == []
+
+
+def test_looks_in_the_paper_for_words_that_only_the_ai_wrote(
+    client: TestClient, engine: Engine, google: FakeGemini
+) -> None:
+    ids = [add_paper(engine, title, "statistics") for title in ("Sleep", "Memory")]
+    with Session(engine) as session:
+        for id_ in ids:
+            paper = session.get_one(Paper, id_)
+            # The AI's answer has the words, and its quotes do not.
+            answers = paper.profile["answers"] if paper.profile else {}
+            answers["techniques"]["text"] = "They used analysis of variance."
+            paper.profile = {**(paper.profile or {}), "answers": answers}
+            flag_modified(paper, "profile")
+        session.get_one(Paper, ids[0]).abstract = "We slept. We ran an analysis of variance."
+        session.commit()
+    google.written = written(("ANOVA", [(1, "analysis of variance"), (2, "analysis of variance")]))
+
+    reply = client.post("/api/comparisons", json={"paper_ids": ids}).json()
+
+    first, second = reply["result"]["topics"]["techniques"][0]["mentions"]
+    assert (first["is_exact"], first["quotes"][0]["text"]) == (
+        True,
+        "We ran an analysis of variance.",
+    )
+    assert (second["is_exact"], second["quotes"][0]["text"]) == (False, "We used statistics.")
 
 
 def test_wants_a_new_profile_after_a_new_pdf(

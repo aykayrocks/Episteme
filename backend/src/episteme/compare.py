@@ -9,7 +9,7 @@ import unicodedata
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -19,7 +19,9 @@ from episteme.errors import SourceError, explain, refuse
 from episteme.gemini import Gemini
 from episteme.models import Comparison, Paper
 from episteme.pdf import letters
-from episteme.profile import Profile
+from episteme.profile import Profile, read_paper
+from episteme.sections import FRONT
+from episteme.sentences import Sentence
 
 MOST_PAPERS = 15
 SHORT = 8  # Words with fewer letters are often part of another word: "age" is in "average".
@@ -103,6 +105,9 @@ class Mention(BaseModel):
     paper_id: int
     words: str
     quotes: list[Quote]
+    # False means that the words come from the AI's answer in the profile. The quotes are the
+    # proof of that answer, but the paper may use other words.
+    is_exact: bool
 
 
 class Item(BaseModel):
@@ -171,10 +176,10 @@ def compare(new: NewComparison, request: Request) -> ComparisonReply:
         raise explain(error) from error
     except (KeyError, TypeError, ValidationError) as error:
         raise explain(SourceError("Gemini gave no usable answer. Try again.")) from error
-    for items in topics.values():
-        for item in items:
-            for mention in item.mentions:
-                mention.paper_id = papers[mention.paper_id].id
+    mentions = [one for items in topics.values() for item in items for one in item.mentions]
+    for mention in mentions:
+        mention.paper_id = papers[mention.paper_id].id
+    _look_in_papers([one for one in mentions if not one.is_exact], request)
 
     result = Result(papers=papers, topics=topics, model=model)
     with Session(request.app.state.engine) as session:
@@ -202,24 +207,42 @@ def count(topic: str, drafts: list[DraftItem], profiles: list[Profile]) -> list[
             place = one.paper - 1  # The AI counts papers from 1.
             is_new = all(mention.paper_id != place for mention in item.mentions)
             if is_new and 0 <= place < len(profiles):
-                quotes = _find_words(one.words, TOPICS[topic], profiles[place])
-                if quotes:
-                    item.mentions.append(Mention(paper_id=place, words=one.words, quotes=quotes))
+                mention = _find_words(one.words, TOPICS[topic], profiles[place])
+                if mention:
+                    mention.paper_id = place
+                    item.mentions.append(mention)
     real = [item for item in items.values() if item.mentions]
     return sorted(real, key=lambda item: (-len(item.mentions), item.name.casefold()))
 
 
-def _find_words(words: str, best_part: str, profile: Profile) -> list[Quote]:
-    """Return the quotes behind these words, or nothing if the profile does not have them."""
+def _find_words(words: str, best_part: str, profile: Profile) -> Mention | None:
+    """Find the quotes behind these words. None means that the profile does not have them."""
     answers = [profile.answers[part] for part in (best_part, *PARTS_READ)]
     # A quote with the very words is the best proof.
     for answer in answers:
         if exact := [quote for quote in answer.quotes if _says(quote.text, words)]:
-            return exact
+            return Mention(paper_id=0, words=words, quotes=exact, is_exact=True)
     for answer in answers:
         if _says(answer.text, words):
-            return answer.quotes
-    return []
+            return Mention(paper_id=0, words=words, quotes=answer.quotes, is_exact=False)
+    return None
+
+
+def _look_in_papers(mentions: list[Mention], request: Request) -> None:
+    """Replace the quotes with a sentence of the paper that has the very words, if there is one."""
+    texts: dict[int, list[Sentence]] = {}
+    for mention in mentions:
+        if mention.paper_id not in texts:
+            try:
+                texts[mention.paper_id], _ = read_paper(request, mention.paper_id)
+            except HTTPException:  # The PDF is gone. We still have the quotes of the profile.
+                texts[mention.paper_id] = []
+        found = [one for one in texts[mention.paper_id] if _says(one.text, mention.words)]
+        if found:
+            # The methods tell best what the authors did. The front has addresses.
+            best = min(found, key=lambda one: (one.section != "methods", one.section == FRONT))
+            mention.quotes = [Quote(text=best.text, page=best.page, section=best.section)]
+            mention.is_exact = True
 
 
 def _says(text: str, words: str) -> bool:

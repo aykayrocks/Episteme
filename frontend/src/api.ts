@@ -22,11 +22,13 @@ export type Paper = {
   saved_method: Answer | null
 }
 
+export type Quote = { text: string; page: number | null; section: string }
+
 export type Answer = {
   // "unconfirmed" means that the AI's quote is not in the paper, so we do not show its answer.
   state: 'found' | 'not_stated' | 'unconfirmed'
   text: string
-  quotes: { text: string; page: number | null; section: string }[]
+  quotes: Quote[]
 }
 
 /** What the AI read. It must match the Source class in the backend's profile.py. */
@@ -47,6 +49,24 @@ export type ProfileReply = {
   profile: Profile | null
   questions: Question[]
   is_outdated: boolean
+}
+
+/** One thing, such as "ANOVA", and every paper that has it. */
+export type SharedItem = {
+  name: string
+  // is_exact false means that these are the AI's words, and the paper may use others.
+  mentions: { paper_id: number; words: string; quotes: Quote[]; is_exact: boolean }[]
+}
+
+/** It must match the ComparisonReply class in the backend's compare.py. */
+export type Comparison = {
+  id: number
+  made_at: string
+  result: {
+    papers: { id: number; title: string; source: 'pdf' | 'abstract' }[]
+    topics: Record<string, SharedItem[]>
+    model: string
+  }
 }
 
 export type Collection = {
@@ -174,6 +194,17 @@ export const saveMethod = (paperId: number) =>
 
 export const forgetMethod = (paperId: number) =>
   ask<Paper>(`/api/papers/${paperId}/saved-method`, { method: 'DELETE' })
+
+export const listReferences = (paperId: number) => ask<Paper[]>(`/api/papers/${paperId}/references`)
+
+export const listComparisons = () => ask<Comparison[]>('/api/comparisons')
+
+/** Every paper needs a profile first. */
+export const comparePapers = (paperIds: number[]) =>
+  ask<Comparison>('/api/comparisons', withJson('POST', { paper_ids: paperIds }))
+
+export const deleteComparison = (id: number) =>
+  ask<null>(`/api/comparisons/${id}`, { method: 'DELETE' })
 
 export type Service = 'openalex' | 'gemini'
 
