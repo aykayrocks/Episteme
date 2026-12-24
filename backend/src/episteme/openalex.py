@@ -9,8 +9,11 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
 import httpx2
+
+from episteme.links import Identifier, clean_doi
 
 BASE_URL = "https://api.openalex.org"
 PAGE_SIZE = 20
@@ -106,6 +109,14 @@ class OpenAlex:
             total=reply["meta"]["count"], records=[read_work(work) for work in reply["results"]]
         )
 
+    def find(self, identifier: Identifier) -> PaperRecord | None:
+        """Look up one paper by its identifier. Returns None if OpenAlex does not have it."""
+        name = identifier.value
+        if identifier.kind != "openalex":
+            name = f"{identifier.kind}:{name}"
+        work = self._get(f"/works/{quote(name, safe=':/')}", {"select": FIELDS})
+        return read_work(work) if work else None
+
     def check_key(self, key: str) -> None:
         """Raise KeyRefused if OpenAlex does not accept this key."""
         self._get("/works/W2741809807", {"select": "id"}, key=key)
@@ -140,7 +151,7 @@ def read_work(work: dict[str, Any]) -> PaperRecord:
     doi = work.get("doi")
     return PaperRecord(
         openalex_id=work["id"].rsplit("/", 1)[-1],
-        doi=doi.removeprefix("https://doi.org/").lower() if doi else None,
+        doi=clean_doi(doi.removeprefix("https://doi.org/")) if doi else None,
         title=_plain_text(work.get("title")) or "Untitled",
         authors=[
             person["author"]["display_name"]

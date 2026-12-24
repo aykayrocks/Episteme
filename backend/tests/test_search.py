@@ -12,7 +12,7 @@ from sqlalchemy import Engine, func, select, update
 from sqlalchemy.orm import Session
 
 from episteme.app import create_app
-from episteme.models import Paper, SavedSearch, now
+from episteme.models import Collection, Paper, SavedSearch, now
 from episteme.openalex import OpenAlex, read_work
 
 RECORDED = json.loads((Path(__file__).parent / "data" / "openalex_search.json").read_text("utf-8"))
@@ -77,6 +77,57 @@ def test_an_old_answer_is_fetched_again_without_storing_papers_twice(
     assert len(website.requests) == 2
     with Session(engine) as session:
         assert session.scalar(select(func.count()).select_from(Paper)) == 3
+
+
+def test_removes_old_papers_that_nobody_kept(
+    client: TestClient, engine: Engine, website: FakeOpenAlex
+) -> None:
+    client.get("/api/search", params={"q": "protein"})
+    with Session(engine) as session:
+        bookmarked, collected, _unused = session.scalars(select(Paper).order_by(Paper.id))
+        bookmarked.bookmarked_at = now()
+        session.add(Collection(name="Thesis", papers=[collected]))
+        kept = {bookmarked.id, collected.id}
+        session.execute(update(SavedSearch).values(fetched_at=now() - timedelta(days=2)))
+        session.commit()
+
+    website.answer = lambda: httpx2.Response(200, json={"meta": {"count": 0}, "results": []})
+    client.get("/api/search", params={"q": "something else"})
+
+    with Session(engine) as session:
+        assert set(session.scalars(select(Paper.id))) == kept
+
+
+def test_a_link_finds_one_paper(client: TestClient, website: FakeOpenAlex) -> None:
+    work = RECORDED["results"][0]
+    website.answer = lambda: httpx2.Response(200, json=work)
+
+    first = client.get("/api/search", params={"q": work["doi"]}).json()
+    again = client.get("/api/search", params={"q": work["doi"].removeprefix("https://doi.org/")})
+
+    assert first["found_by"] == "link"
+    assert first["has_more"] is False
+    assert [paper["title"] for paper in first["papers"]] == [work["title"]]
+    assert again.json() == first
+    [request] = website.requests
+    assert request.url.path == "/works/doi:10.1016/s0076-6879(04)83004-0"
+
+
+def test_a_paper_that_openalex_does_not_have(client: TestClient, website: FakeOpenAlex) -> None:
+    website.answer = lambda: httpx2.Response(404, json={})
+
+    response = client.get("/api/search", params={"q": "https://doi.org/10.1234/nothing"})
+
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "not_found"
+
+
+def test_a_link_without_an_id_is_never_sent(client: TestClient, website: FakeOpenAlex) -> None:
+    response = client.get("/api/search", params={"q": "https://ieeexplore.ieee.org/document/12"})
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "unknown_link"
+    assert website.requests == []
 
 
 def test_sends_the_filters_and_hides_the_key(client: TestClient, website: FakeOpenAlex) -> None:

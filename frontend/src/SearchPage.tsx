@@ -3,7 +3,14 @@ import { hasOpenAlexKey, Problem, searchPapers, type Paper, type SearchForm } fr
 import { KeyForm } from './KeyForm.tsx'
 import { PaperCard } from './PaperCard.tsx'
 
-type Results = { form: SearchForm; page: number; total: number; hasMore: boolean; papers: Paper[] }
+type Results = {
+  form: SearchForm
+  foundBy: 'words' | 'link'
+  page: number
+  total: number
+  hasMore: boolean
+  papers: Paper[]
+}
 
 const EMPTY_FORM: SearchForm = { words: '', author: '', yearFrom: '', yearTo: '' }
 const EXAMPLES = ['protein folding', 'air pollution prediction', 'sleep and memory']
@@ -15,6 +22,7 @@ export function SearchPage() {
   const [isSearching, setIsSearching] = useState(false)
   // null means that we do not know yet.
   const [hasKey, setHasKey] = useState<boolean | null>(null)
+  const [isKeyFormOpen, setIsKeyFormOpen] = useState(false)
   const latest = useRef(0)
 
   useEffect(() => {
@@ -34,6 +42,7 @@ export function SearchPage() {
       if (number !== latest.current) return
       setResults((before) => ({
         form: wanted,
+        foundBy: reply.found_by,
         page,
         total: reply.total,
         hasMore: reply.has_more,
@@ -62,6 +71,7 @@ export function SearchPage() {
     setForm({ ...form, [field]: event.target.value })
 
   const needsKey = problem?.code === 'key_refused' || problem?.code === 'limit_reached'
+  const showKeyForm = isKeyFormOpen || needsKey || (hasKey === false && !results)
 
   return (
     <>
@@ -73,8 +83,8 @@ export function SearchPage() {
             type="search"
             value={form.words}
             onChange={change('words')}
-            maxLength={500}
-            placeholder="Any topic, in any field"
+            maxLength={2000}
+            placeholder="A topic, or a link to a paper"
           />
           <button type="submit" className="primary" disabled={isSearching || !form.words.trim()}>
             Search
@@ -114,13 +124,20 @@ export function SearchPage() {
         {results && !isSearching && !problem && <Summary results={results} />}
       </div>
 
-      {((hasKey === false && !results) || needsKey) && (
+      {showKeyForm ? (
         <KeyForm
           onSaved={() => {
             setHasKey(true)
             setProblem(null)
+            setIsKeyFormOpen(false)
           }}
         />
+      ) : (
+        hasKey !== null && (
+          <button type="button" className="link" onClick={() => setIsKeyFormOpen(true)}>
+            {hasKey ? 'Change OpenAlex key' : 'Add your free OpenAlex key'}
+          </button>
+        )
       )}
 
       {!results && !isSearching && !problem && (
@@ -163,6 +180,7 @@ export function SearchPage() {
 
 function Summary({ results }: { results: Results }) {
   if (results.total === 0) return <p>No papers found. Try fewer or simpler words.</p>
+  if (results.foundBy === 'link') return <p>This is the paper your link points to.</p>
   return (
     <p>
       {results.total.toLocaleString('en')} papers found for “{results.form.words.trim()}”. Showing

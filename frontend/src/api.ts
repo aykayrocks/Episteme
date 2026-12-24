@@ -13,7 +13,12 @@ export type Paper = {
   is_retracted: boolean
 }
 
-export type SearchReply = { total: number; has_more: boolean; papers: Paper[] }
+export type SearchReply = {
+  found_by: 'words' | 'link'
+  total: number
+  has_more: boolean
+  papers: Paper[]
+}
 
 export type SearchForm = { words: string; author: string; yearFrom: string; yearTo: string }
 

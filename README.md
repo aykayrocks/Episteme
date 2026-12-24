@@ -3,8 +3,8 @@
 Episteme will help students and new researchers find, understand and compare academic papers. It
 runs on your own computer.
 
-**Status:** Phase 2, in progress. You can search for papers on any topic. Links, PDF upload,
-bookmarks and collections come next.
+**Status:** Phase 2, in progress. You can search for papers on any topic, or paste a link to
+one. PDF upload, bookmarks and collections come next.
 
 ## How it fits together
 
@@ -13,7 +13,7 @@ Browser page            Backend                 Database
 React, port 5173  --->  FastAPI, port 8000 ---> SQLite, one file
 ```
 
-1. You search for a topic, and the page asks the backend for `/api/search`.
+1. You type a topic or paste a link, and the page asks the backend for `/api/search`.
 2. If the database has the same search from the last day, the backend uses that answer.
 3. Otherwise it asks [OpenAlex](https://openalex.org), a free index of papers, and stores the papers.
 4. The backend replies in JSON, and the page shows the papers.
@@ -100,6 +100,7 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/app.py` | Puts the parts of the backend together |
 | `backend/src/episteme/health.py` | Answers `/api/health` |
 | `backend/src/episteme/search.py` | Answers `/api/search` and stores the papers |
+| `backend/src/episteme/links.py` | Finds the paper's ID in a link |
 | `backend/src/episteme/openalex.py` | Talks to OpenAlex |
 | `backend/src/episteme/openalex_key.py`, `keys.py` | Save the OpenAlex key safely |
 | `backend/src/episteme/database.py` | Opens the database and applies migrations |

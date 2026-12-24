@@ -1,16 +1,18 @@
-"""Topic search: ask OpenAlex, keep the papers, and remember the answer for a day."""
+"""Search: find papers by topic or by link, and remember the answer for a day."""
 
 import json
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from episteme.models import Paper, SavedSearch, now
+from episteme.links import Identifier, UnknownLink, read_input
+from episteme.models import CollectionPaper, Paper, SavedSearch, now
 from episteme.openalex import (
     PAGE_SIZE,
     KeyRefused,
@@ -18,6 +20,7 @@ from episteme.openalex import (
     OpenAlex,
     PaperRecord,
     SearchRequest,
+    SearchResult,
     SourceError,
 )
 
@@ -47,6 +50,8 @@ class PaperReply(BaseModel):
 
 
 class SearchReply(BaseModel):
+    # "link" means that the user gave a link or an ID, so there is one exact answer.
+    found_by: Literal["words", "link"]
     total: int
     has_more: bool
     papers: list[PaperReply]
@@ -55,31 +60,53 @@ class SearchReply(BaseModel):
 @router.get("/api/search")
 def search(
     request: Request,
-    q: Annotated[str, Query(max_length=500)],
+    q: Annotated[str, Query(max_length=2000)],
     year_from: Annotated[int | None, Query(ge=1000, le=2999)] = None,
     year_to: Annotated[int | None, Query(ge=1000, le=2999)] = None,
     author: Annotated[str | None, Query(max_length=100)] = None,
     page: Annotated[int, Query(ge=1, le=LAST_PAGE)] = 1,
 ) -> SearchReply:
-    words = " ".join(q.split())
-    if not words:
-        raise HTTPException(422, {"code": "empty", "message": "Type a topic to search for."})
-    wanted = SearchRequest(words, year_from, year_to, " ".join((author or "").split()), page)
+    if not q.strip():
+        raise HTTPException(422, {"code": "empty", "message": "Type a topic or paste a link."})
+    try:
+        wanted = read_input(q)
+    except UnknownLink as error:
+        raise HTTPException(422, {"code": "unknown_link", "message": str(error)}) from error
 
+    openalex: OpenAlex = request.app.state.openalex
     with Session(request.app.state.engine) as session:
-        total, papers = _find_papers(session, request.app.state.openalex, wanted)
+        if isinstance(wanted, Identifier):
+            total, papers = _remember(
+                session, f"{wanted.kind}:{wanted.value}", lambda: _look_up(openalex, wanted)
+            )
+            has_more = False
+        else:
+            author_name = " ".join((author or "").split())
+            details = SearchRequest(wanted.text, year_from, year_to, author_name, page)
+            name = json.dumps(asdict(details) | {"words": wanted.text.lower()}, sort_keys=True)
+            total, papers = _remember(session, name, lambda: openalex.search(details))
+            has_more = page < LAST_PAGE and page * PAGE_SIZE < total
         return SearchReply(
+            found_by="link" if isinstance(wanted, Identifier) else "words",
             total=total,
-            has_more=page < LAST_PAGE and page * PAGE_SIZE < total,
+            has_more=has_more,
             papers=[PaperReply.model_validate(paper) for paper in papers],
         )
 
 
-def _find_papers(
-    session: Session, openalex: OpenAlex, wanted: SearchRequest
+def _look_up(openalex: OpenAlex, identifier: Identifier) -> SearchResult:
+    record = openalex.find(identifier)
+    if record is None:
+        message = "OpenAlex does not have a paper with this link. Try pasting its title instead."
+        raise HTTPException(404, {"code": "not_found", "message": message})
+    return SearchResult(total=1, records=[record])
+
+
+def _remember(
+    session: Session, name: str, ask: Callable[[], SearchResult]
 ) -> tuple[int, list[Paper]]:
+    """Return the saved answer from the last day, or ask OpenAlex and save what it says."""
     session.execute(delete(SavedSearch).where(SavedSearch.fetched_at < now() - KEEP_SEARCHES_FOR))
-    name = json.dumps(asdict(wanted) | {"words": wanted.words.lower()}, sort_keys=True)
 
     saved = session.get(SavedSearch, name)
     if saved:
@@ -88,15 +115,38 @@ def _find_papers(
         return saved.total, [by_id[id_] for id_ in saved.paper_ids if id_ in by_id]
 
     try:
-        result = openalex.search(wanted)
+        result = ask()
     except SourceError as error:
         raise explain(error) from error
     papers = save_papers(session, result.records)
     session.add(
         SavedSearch(request=name, total=result.total, paper_ids=[paper.id for paper in papers])
     )
+    remove_unused_papers(session)
     session.commit()
     return result.total, papers
+
+
+def remove_unused_papers(session: Session) -> None:
+    """Delete papers that only appeared in old searches, so the database does not fill up.
+
+    A paper stays if a recent search found it or the user kept it in any way. Every new way of
+    keeping a paper, such as writing a note, must be added here.
+    """
+    session.flush()
+    in_recent_searches = {
+        id_ for ids in session.scalars(select(SavedSearch.paper_ids)) for id_ in ids
+    }
+    not_kept = session.scalars(
+        select(Paper.id).where(
+            Paper.bookmarked_at.is_(None),
+            Paper.file_hash.is_(None),
+            Paper.id.not_in(select(CollectionPaper.paper_id)),
+        )
+    )
+    unused = [id_ for id_ in not_kept if id_ not in in_recent_searches]
+    for start in range(0, len(unused), 500):
+        session.execute(delete(Paper).where(Paper.id.in_(unused[start : start + 500])))
 
 
 def save_papers(session: Session, records: list[PaperRecord]) -> list[Paper]:

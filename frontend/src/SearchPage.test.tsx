@@ -49,7 +49,7 @@ function search(words: string) {
 }
 
 test('shows the papers it finds, with a warning on a withdrawn one', async () => {
-  answers = [Response.json({ total: 1, has_more: false, papers: [paper] })]
+  answers = [Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] })]
   render(<SearchPage />)
 
   search('air & noise')
@@ -62,8 +62,8 @@ test('shows the papers it finds, with a warning on a withdrawn one', async () =>
 
 test('adds the next page below the first', async () => {
   answers = [
-    Response.json({ total: 21, has_more: true, papers: [paper] }),
-    Response.json({ total: 21, has_more: false, papers: [paper, { ...paper, id: 2, title: 'Noise' }] }),
+    Response.json({ found_by: 'words', total: 21, has_more: true, papers: [paper] }),
+    Response.json({ found_by: 'words', total: 21, has_more: false, papers: [paper, { ...paper, id: 2, title: 'Noise' }] }),
   ]
   render(<SearchPage />)
   search('air')
@@ -75,7 +75,7 @@ test('adds the next page below the first', async () => {
 })
 
 test('says when nothing was found', async () => {
-  answers = [Response.json({ total: 0, has_more: false, papers: [] })]
+  answers = [Response.json({ found_by: 'words', total: 0, has_more: false, papers: [] })]
   render(<SearchPage />)
 
   search('qqqq')
@@ -94,4 +94,27 @@ test('asks for a key when the free searches run out', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await vi.waitFor(() => expect(screen.queryByLabelText('OpenAlex key')).toBeNull())
+})
+
+test('opens the paper behind a link', async () => {
+  answers = [Response.json({ found_by: 'link', total: 1, has_more: false, papers: [paper] })]
+  render(<SearchPage />)
+
+  search('https://doi.org/10.1/abc')
+
+  expect(await screen.findByText('This is the paper your link points to.')).toBeTruthy()
+})
+
+test('keeps a way to add the key when results are showing', async () => {
+  hasKey = false
+  answers = [Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] })]
+  render(<SearchPage />)
+  await screen.findByLabelText('OpenAlex key')
+  search('air')
+  await screen.findByText('Clean air')
+  expect(screen.queryByLabelText('OpenAlex key')).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add your free OpenAlex key' }))
+
+  expect(screen.getByLabelText('OpenAlex key')).toBeTruthy()
 })
