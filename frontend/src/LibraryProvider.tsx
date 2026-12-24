@@ -27,7 +27,14 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const library = useMemo(() => {
     const saved = new Map(papers?.map((paper) => [paper.id, paper]))
-    const notSaved = { is_saved: false, collection_ids: [], file_name: null }
+    const notSaved = {
+      is_saved: false,
+      collection_ids: [],
+      file_name: null,
+      has_profile: false,
+      note: null,
+      saved_method: null,
+    }
     const withLatest = (paper: Paper) =>
       papers ? (saved.get(paper.id) ?? { ...paper, ...notSaved }) : paper
     return { papers, collections, problem, reload, withLatest }

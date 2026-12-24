@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import {
-  hasOpenAlexKey,
+  isKeySaved,
   Problem,
   searchPapers,
   uploadPdf,
@@ -40,7 +40,7 @@ export function SearchPage() {
   const isBusy = busyWith !== null
 
   useEffect(() => {
-    hasOpenAlexKey()
+    isKeySaved('openalex')
       .then(setHasKey)
       .catch(() => setHasKey(null))
   }, [])
@@ -187,6 +187,7 @@ export function SearchPage() {
 
       {showKeyForm ? (
         <KeyForm
+          service="openalex"
           onSaved={() => {
             setHasKey(true)
             setProblem(null)

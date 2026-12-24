@@ -1,0 +1,329 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { AnswerText } from './AnswerText.tsx'
+import {
+  askQuestion,
+  forgetMethod,
+  forgetQuestion,
+  getProfile,
+  makeProfile,
+  Problem,
+  saveMethod,
+  writeNote,
+  type Paper,
+  type Profile,
+  type ProfileReply,
+} from './api.ts'
+import { KeyForm } from './KeyForm.tsx'
+import { useLibrary } from './library.ts'
+import { PaperCard } from './PaperCard.tsx'
+
+// The names on the left must match PARTS in the backend's profile.py.
+const TITLES = {
+  research_question: 'Research question',
+  objective: 'Objective',
+  methodology: 'Methodology',
+  dataset: 'Dataset',
+  techniques: 'Techniques and algorithms',
+  evaluation: 'Evaluation',
+  findings: 'Findings',
+  limitations: 'Limitations',
+  future_work: 'Future work',
+  region: 'Region',
+  assumptions: 'Assumptions',
+}
+
+const explain = (error: unknown) =>
+  error instanceof Problem ? error.message : 'Something went wrong.'
+
+/** Everything about one paper: its profile, the user's questions, note and saved methodology. */
+export function PaperPage({ paperId }: { paperId: number }) {
+  const { reload } = useLibrary()
+  const [reply, setReply] = useState<ProfileReply | null>(null)
+  const [problem, setProblem] = useState('')
+  const [waitingFor, setWaitingFor] = useState('')
+  const [wantsNew, setWantsNew] = useState(false)
+  // What to do again as soon as the user has saved a key. A function in an object, because React
+  // would call a bare function.
+  const [needsKey, setNeedsKey] = useState<{ retry: () => void } | null>(null)
+
+  useEffect(() => {
+    let isOpen = true
+    getProfile(paperId)
+      .then((first) => isOpen && setReply(first))
+      .catch((error: unknown) => isOpen && setProblem(explain(error)))
+    return () => {
+      isOpen = false
+    }
+  }, [paperId])
+
+  /** Do something that takes a while, and show the new state of the paper. */
+  async function run(what: string, work: () => Promise<ProfileReply>) {
+    setWaitingFor(what)
+    setProblem('')
+    setNeedsKey(null)
+    setWantsNew(false)
+    try {
+      setReply(await work())
+      await reload()
+    } catch (error) {
+      const code = error instanceof Problem ? error.code : ''
+      // A missing key is not a mistake of the user. The form explains enough.
+      if (code !== 'key_missing') setProblem(explain(error))
+      if (code === 'key_missing' || code === 'key_refused') {
+        setNeedsKey({ retry: () => void run(what, work) })
+      }
+    }
+    setWaitingFor('')
+  }
+
+  if (!reply) return problem ? <p className="problem">{problem}</p> : <p>Loading…</p>
+
+  const { paper, profile, questions } = reply
+  const ask = (text: string) =>
+    run('Gemini is looking for the answer…', () => askQuestion(paperId, text))
+  return (
+    <>
+      <PaperCard paper={paper} />
+
+      {(!profile || reply.is_outdated || wantsNew) && !waitingFor && !needsKey && (
+        <MakeProfile
+          paper={paper}
+          isOutdated={reply.is_outdated}
+          onMake={() =>
+            void run('Gemini is reading the paper. This can take two minutes…', () =>
+              makeProfile(paperId),
+            )
+          }
+        />
+      )}
+      {waitingFor && <p role="status">{waitingFor}</p>}
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+      {needsKey && <KeyForm service="gemini" onSaved={needsKey.retry} />}
+
+      {profile && (
+        <ProfileParts paper={paper} profile={profile} onRemake={() => setWantsNew(true)} />
+      )}
+      {profile && (
+        <section aria-labelledby="questions">
+          <h2 id="questions">Questions</h2>
+          <div className="row">
+            {profile.suggestions
+              .filter((text) => !questions.some((one) => one.text === text))
+              .map((text) => (
+                <button
+                  key={text}
+                  type="button"
+                  className="chip"
+                  disabled={waitingFor !== ''}
+                  onClick={() => void ask(text)}
+                >
+                  {text}
+                </button>
+              ))}
+          </div>
+          <QuestionForm isBusy={waitingFor !== ''} onAsk={ask} />
+          <p className="facts">
+            Each question sends {paper.file_name ? 'the text of your PDF' : 'the abstract'} to
+            Google again.
+          </p>
+          {questions.map((question) => (
+            <article key={question.text} className="answer">
+              <h3>{question.text}</h3>
+              <AnswerText answer={question.answer} paper={paper} />
+              <button
+                type="button"
+                className="link"
+                onClick={() =>
+                  void run('Removing…', () => forgetQuestion(paperId, question.text))
+                }
+              >
+                Remove question
+              </button>
+            </article>
+          ))}
+        </section>
+      )}
+      <NoteForm paper={paper} />
+    </>
+  )
+}
+
+type MakeProps = { paper: Paper; isOutdated: boolean; onMake: () => void }
+
+/** Says what goes to Google before anything is sent. */
+function MakeProfile({ paper, isOutdated, onMake }: MakeProps) {
+  if (!paper.file_name && !paper.abstract) {
+    return (
+      <section className="panel" aria-labelledby="make">
+        <h2 id="make">Episteme cannot read this paper yet</h2>
+        <p>
+          There is no abstract. Download the PDF and add it under <a href="#">Find papers</a>.
+          Then open this page again.
+        </p>
+      </section>
+    )
+  }
+  return (
+    <section className="panel" aria-labelledby="make">
+      <h2 id="make">{isOutdated ? 'Your PDF is new, so make the profile again' : 'Make a profile'}</h2>
+      <p>
+        Gemini, Google’s AI, reads the {paper.file_name ? 'text of your PDF' : 'abstract'} and
+        writes short answers. Episteme then checks that each quote is really in the paper.
+      </p>
+      {paper.file_name ? (
+        <p>
+          <strong>The text of your PDF goes to Google.</strong> On a free key, Google may use it to
+          improve its products, and people at Google may read it. Do not send a paper that is
+          secret, not published yet, or full of personal details.
+        </p>
+      ) : (
+        <p>
+          An abstract is short, so many parts will say “Not stated”. For a full profile, first add
+          the PDF under <a href="#">Find papers</a>.
+        </p>
+      )}
+      <button type="button" className="primary" onClick={onMake}>
+        {paper.file_name ? 'Send it and make the profile' : 'Make the profile'}
+      </button>
+    </section>
+  )
+}
+
+type PartsProps = { paper: Paper; profile: Profile; onRemake: () => void }
+
+function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
+  const { reload, withLatest } = useLibrary()
+  const paper = withLatest(given)
+  const [problem, setProblem] = useState('')
+  const isAbstract = profile.source.kind === 'abstract'
+
+  function changeMethod() {
+    const change = paper.saved_method ? forgetMethod : saveMethod
+    setProblem('')
+    change(paper.id)
+      .then(reload)
+      .catch((error: unknown) => setProblem(explain(error)))
+  }
+
+  return (
+    <section aria-labelledby="profile">
+      <h2 id="profile">Profile</h2>
+      <p className="facts">
+        Written by {profile.model} from {isAbstract ? 'the abstract only' : 'your PDF'}
+        {profile.source.is_partial && ', of which it read only the most telling parts'}. An AI can
+        misunderstand a paper, and symbols such as μ can come out wrong. Check the PDF before you
+        use a number.{' '}
+        {profile.model.includes('lite') &&
+          'This is Google’s simpler AI, because the better ones were busy or used up for today. '}
+        <button type="button" className="link" onClick={onRemake}>
+          Make it again
+        </button>
+      </p>
+      {Object.entries(TITLES).map(([name, title]) => (
+        <article key={name} className="answer">
+          <h3>{title}</h3>
+          <AnswerText answer={profile.answers[name]} paper={paper} />
+          {name === 'methodology' &&
+            (paper.saved_method || profile.answers[name].state === 'found') && (
+              <button type="button" className="link" onClick={changeMethod}>
+                {paper.saved_method ? 'Remove from saved methodologies' : 'Save this methodology'}
+              </button>
+            )}
+        </article>
+      ))}
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+      {profile.words.length > 0 && (
+        <article className="answer">
+          <h3>Difficult words</h3>
+          <p className="facts">Click a word to see what it means. These come from the AI itself.</p>
+          {profile.words.map(({ word, meaning }) => (
+            <details key={word}>
+              <summary>{word}</summary>
+              <p>{meaning}</p>
+            </details>
+          ))}
+        </article>
+      )}
+    </section>
+  )
+}
+
+type QuestionProps = { isBusy: boolean; onAsk: (text: string) => Promise<void> }
+
+function QuestionForm({ isBusy, onAsk }: QuestionProps) {
+  const [text, setText] = useState('')
+
+  function send(event: FormEvent) {
+    event.preventDefault()
+    void onAsk(text.trim())
+  }
+
+  return (
+    <form className="search-row actions" onSubmit={send}>
+      <input
+        type="text"
+        aria-label="Your own question"
+        placeholder="Ask your own question about this paper"
+        maxLength={500}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <button type="submit" disabled={isBusy || text.trim().length < 3}>
+        Ask
+      </button>
+    </form>
+  )
+}
+
+function NoteForm({ paper }: { paper: Paper }) {
+  const { reload } = useLibrary()
+  const [text, setText] = useState(paper.note ?? '')
+  const [saved, setSaved] = useState(paper.note ?? '')
+  const [problem, setProblem] = useState('')
+
+  function save(event: FormEvent) {
+    event.preventDefault()
+    setProblem('')
+    writeNote(paper.id, text)
+      .then(() => {
+        setSaved(text)
+        return reload()
+      })
+      .catch((error: unknown) => setProblem(explain(error)))
+  }
+
+  return (
+    <form onSubmit={save} className="answer">
+      <h2>
+        <label htmlFor="note">Your note</label>
+      </h2>
+      <textarea
+        id="note"
+        rows={4}
+        maxLength={20_000}
+        placeholder="Only you see this. It stays on this computer."
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <div className="row">
+        <button type="submit" className="small" disabled={text === saved}>
+          Save note
+        </button>
+        {saved && text === saved && <span className="facts">Saved</span>}
+      </div>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </form>
+  )
+}

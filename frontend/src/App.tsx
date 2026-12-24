@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { fetchHealth, type Health } from './health.ts'
 import { LibraryPage } from './LibraryPage.tsx'
 import { LibraryProvider } from './LibraryProvider.tsx'
+import { PaperPage } from './PaperPage.tsx'
 import { SearchPage } from './SearchPage.tsx'
 import { TextPage } from './TextPage.tsx'
 
@@ -18,7 +19,8 @@ export function App() {
   const [attempt, setAttempt] = useState(1)
   const place = usePlace()
   const textOf = place.match(/^#text\/(\d+)$/)?.[1]
-  const showsSearch = place !== MY_PAPERS && !textOf
+  const profileOf = place.match(/^#paper\/(\d+)$/)?.[1]
+  const showsSearch = place !== MY_PAPERS && !textOf && !profileOf
 
   // React runs this after drawing the page, and again whenever `attempt` changes.
   useEffect(() => {
@@ -43,7 +45,7 @@ export function App() {
     <main>
       <header>
         <h1>Episteme</h1>
-        <p>Find research papers in any field.</p>
+        <p>Find and understand research papers in any field.</p>
         <nav>
           <a href="#" aria-current={showsSearch ? 'page' : undefined}>
             Find papers
@@ -59,6 +61,7 @@ export function App() {
           <SearchPage />
         </div>
         {place === MY_PAPERS && <LibraryPage />}
+        {profileOf && <PaperPage key={profileOf} paperId={Number(profileOf)} />}
         {textOf && <TextPage key={textOf} paperId={Number(textOf)} />}
       </LibraryProvider>
       <footer>

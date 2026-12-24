@@ -34,6 +34,7 @@ a {
 }
 
 input,
+textarea,
 button {
   font: inherit;
   color: inherit;
@@ -275,7 +276,7 @@ summary {
   font-size: 0.9rem;
 }
 
-.facts a:not(:first-child) {
+.facts > :not(:first-child) {
   margin-left: 0.75rem;
 }
 
@@ -296,6 +297,56 @@ footer p {
 
 footer button {
   padding: 0.2rem 0.6rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+.answer {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.answer h2,
+.answer h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.answer .link {
+  margin-top: 0.4rem;
+}
+
+.answer textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+
+blockquote {
+  margin: 0.6rem 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--accent);
+}
+
+blockquote footer {
+  display: block;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  border: none;
+  color: var(--quiet);
+}
+
+.note {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--line);
+  white-space: pre-wrap;
+}
+
+section > .row .chip {
+  text-align: left;
 }
 
 .good {

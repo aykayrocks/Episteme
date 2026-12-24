@@ -4,7 +4,7 @@ import httpx2
 import pytest
 from fake_gemini import FakeGemini
 
-from episteme.errors import KeyRefused, LimitReached, SourceError
+from episteme.errors import KeyMissing, KeyRefused, LimitReached, SourceError
 from episteme.gemini import MODELS, Gemini
 
 USED_UP = (429, '{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}')
@@ -69,7 +69,7 @@ def test_a_refused_key_is_not_tried_again(status: int, text: str, message: str) 
 def test_nothing_is_sent_without_a_key() -> None:
     google = FakeGemini()
 
-    with pytest.raises(KeyRefused):
+    with pytest.raises(KeyMissing):
         make(google, key=None).write("task", "text", {})
     assert google.requests == []
 

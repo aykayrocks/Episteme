@@ -19,6 +19,9 @@ const paper: Paper = {
   file_name: null,
   is_saved: false,
   collection_ids: [],
+  has_profile: false,
+  note: null,
+  saved_method: null,
 }
 
 // Each test decides how the backend answers a search and whether a key is saved.
@@ -31,7 +34,7 @@ beforeEach(() => {
   answers = []
   searches = []
   vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
-    if (address === '/api/openalex-key') {
+    if (address === '/api/keys/openalex') {
       if (options?.method === 'PUT') hasKey = true
       return Promise.resolve(Response.json({ saved: hasKey }))
     }

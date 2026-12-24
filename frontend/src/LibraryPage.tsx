@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { changeCollection, deleteCollection, Problem, type Collection, type Paper } from './api.ts'
+import { AnswerText } from './AnswerText.tsx'
 import { useLibrary } from './library.ts'
 import { PaperCard } from './PaperCard.tsx'
 
-type View = 'all' | 'pdfs' | number // A number is the ID of a collection.
+type View = 'all' | 'pdfs' | 'methods' | number // A number is the ID of a collection.
 
 export function LibraryPage() {
   const { papers, collections, problem } = useLibrary()
@@ -19,6 +20,7 @@ export function LibraryPage() {
   const views: { view: View; name: string }[] = [
     { view: 'all', name: 'All papers' },
     { view: 'pdfs', name: 'Your PDFs' },
+    { view: 'methods', name: 'Saved methodologies' },
     ...collections.map((one) => ({ view: one.id, name: one.name })),
   ]
 
@@ -47,6 +49,11 @@ export function LibraryPage() {
           {shown.map((paper) => (
             <li key={paper.id}>
               <PaperCard paper={paper} />
+              {view === 'methods' && paper.saved_method && (
+                <div className="choices">
+                  <AnswerText answer={paper.saved_method} paper={paper} />
+                </div>
+              )}
             </li>
           ))}
         </ol>
@@ -58,12 +65,14 @@ export function LibraryPage() {
 function belongs(paper: Paper, view: View): boolean {
   if (view === 'all') return true
   if (view === 'pdfs') return paper.file_name !== null
+  if (view === 'methods') return paper.saved_method !== null
   return paper.collection_ids.includes(view)
 }
 
 function explainEmpty(view: View): string {
   if (view === 'all') return 'Nothing here yet. Find a paper and press Save, or upload a PDF.'
   if (view === 'pdfs') return 'You have not uploaded a PDF yet.'
+  if (view === 'methods') return 'Open the profile of a paper to save its methodology here.'
   return 'This collection is empty. Press Collections under a paper to add it.'
 }
 

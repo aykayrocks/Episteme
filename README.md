@@ -4,8 +4,9 @@ Episteme will help students and new researchers find, understand and compare aca
 runs on your own computer.
 
 **Status:** Paper discovery works: search any topic, paste a link or upload a PDF, then save
-papers and group them into collections. The paper profile is next, and its first step works:
-getting clean text out of a PDF.
+papers and group them into collections. The paper profile works too: short answers about a paper,
+each with a quote that Episteme has looked up in the paper, plus your questions, notes and saved
+methodologies. Comparing papers is next.
 
 ## How it fits together
 
@@ -19,8 +20,23 @@ React, port 5173  --->  FastAPI, port 8000 ---> SQLite, one file
 3. Otherwise it asks [OpenAlex](https://openalex.org), a free index of papers, and stores the papers.
 4. The backend replies in JSON, and the page shows the papers.
 
-An uploaded PDF stays on your computer. The backend reads its first two pages, looks for the paper's
-ID, and asks OpenAlex about that ID only.
+An uploaded PDF stays on your computer until you ask for a profile. The backend reads its first two
+pages, looks for the paper's ID, and asks OpenAlex about that ID only.
+
+When you ask for a profile:
+
+1. The backend turns the PDF into clean sentences. Each one knows its page and its section.
+2. `finder.py` chooses which sentences the AI reads. For nearly every paper that is all of them. A
+   model of our own will replace this step.
+3. [Gemini](https://ai.google.dev), Google's AI, writes a short answer and copies a quote for each
+   part. If the paper does not say something, the page shows "Not stated".
+4. `answers.py` looks up each quote. If it is not in the paper, the page does not show the answer.
+
+**What goes to Google:** the text of the paper, only after you press the button. On a free key,
+Google may use that text to improve its products and people may read it, so do not send a paper that
+is secret or not published yet. Google also says that you must be 18 or older, that the service is
+not for consumer use, and that free use is not allowed for apps offered to people in the EEA,
+Switzerland and the United Kingdom.
 
 ## Run it on Windows
 
@@ -74,6 +90,10 @@ You can search straight away. OpenAlex allows about 100 searches a day without a
 1,000 with a free one, and the page asks for a key when you need it. The key is kept in the Windows
 Credential Manager, never in the project.
 
+The page asks for a free [Gemini key](https://aistudio.google.com/apikey) when you make your first
+profile. In December 2026 a free key allowed 20 requests a day for each AI model. A profile or a
+question is one request.
+
 `npm.cmd` is the same tool as `npm`. Windows often blocks the plain `npm` command in PowerShell
 because it is a script.
 
@@ -109,9 +129,15 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/library.py` | Saves papers and groups them into collections |
 | `backend/src/episteme/pdf.py` | Reads the raw text of a PDF |
 | `backend/src/episteme/paper_text.py` | Turns raw text into clean paragraphs with page numbers |
+| `backend/src/episteme/sections.py` | Recognises headings such as "Methods" |
+| `backend/src/episteme/sentences.py` | Cuts the text into sentences |
+| `backend/src/episteme/finder.py` | Chooses the sentences the AI reads. Our own model will go here |
+| `backend/src/episteme/gemini.py` | Talks to Gemini |
+| `backend/src/episteme/answers.py` | Looks up every quote in the paper |
+| `backend/src/episteme/profile.py` | Makes profiles and answers questions |
 | `backend/src/episteme/links.py` | Finds the paper's ID in a link |
 | `backend/src/episteme/openalex.py` | Talks to OpenAlex |
-| `backend/src/episteme/openalex_key.py`, `keys.py` | Save the OpenAlex key safely |
+| `backend/src/episteme/user_keys.py`, `keys.py` | Save the user's own keys safely |
 | `backend/src/episteme/database.py` | Opens the database and applies migrations |
 | `backend/src/episteme/models.py` | Describes the tables |
 | `backend/src/episteme/migrations/` | Numbered changes to the table structure |
@@ -119,6 +145,7 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `frontend/src/App.tsx` | The page |
 | `frontend/src/SearchPage.tsx` | The search box and the results |
 | `frontend/src/LibraryPage.tsx` | My papers: everything the user saved |
+| `frontend/src/PaperPage.tsx`, `AnswerText.tsx` | The profile, questions and note of one paper |
 | `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |
 | `frontend/src/library.ts`, `LibraryProvider.tsx` | Tell every part of the page what is saved |
 | `frontend/src/PaperCard.tsx`, `PaperActions.tsx` | One paper, with its buttons |

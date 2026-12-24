@@ -17,6 +17,36 @@ export type Paper = {
   file_name: string | null
   is_saved: boolean
   collection_ids: number[]
+  has_profile: boolean
+  note: string | null
+  saved_method: Answer | null
+}
+
+export type Answer = {
+  // "unconfirmed" means that the AI's quote is not in the paper, so we do not show its answer.
+  state: 'found' | 'not_stated' | 'unconfirmed'
+  text: string
+  quotes: { text: string; page: number | null; section: string }[]
+}
+
+/** What the AI read. It must match the Source class in the backend's profile.py. */
+type Source = { kind: 'pdf' | 'abstract'; is_partial: boolean }
+
+export type Question = { text: string; answer: Answer; source: Source }
+
+export type Profile = {
+  answers: Record<string, Answer>
+  words: { word: string; meaning: string }[]
+  suggestions: string[]
+  source: Source
+  model: string
+}
+
+export type ProfileReply = {
+  paper: Paper
+  profile: Profile | null
+  questions: Question[]
+  is_outdated: boolean
 }
 
 export type Collection = {
@@ -108,12 +138,36 @@ export function correctPdf(paperId: number, text: string): Promise<UploadReply> 
   return ask(`/api/uploads/${paperId}/paper`, withJson('PUT', { text }))
 }
 
-export async function hasOpenAlexKey(): Promise<boolean> {
-  return (await ask<{ saved: boolean }>('/api/openalex-key')).saved
+export const getProfile = (paperId: number) => ask<ProfileReply>(`/api/papers/${paperId}/profile`)
+
+export const makeProfile = (paperId: number) =>
+  ask<ProfileReply>(`/api/papers/${paperId}/profile`, { method: 'POST' })
+
+export const askQuestion = (paperId: number, text: string) =>
+  ask<ProfileReply>(`/api/papers/${paperId}/questions`, withJson('POST', { text }))
+
+export const forgetQuestion = (paperId: number, text: string) =>
+  ask<ProfileReply>(`/api/papers/${paperId}/questions?${new URLSearchParams({ text })}`, {
+    method: 'DELETE',
+  })
+
+export const writeNote = (paperId: number, text: string) =>
+  ask<Paper>(`/api/papers/${paperId}/note`, withJson('PUT', { text }))
+
+export const saveMethod = (paperId: number) =>
+  ask<Paper>(`/api/papers/${paperId}/saved-method`, { method: 'PUT' })
+
+export const forgetMethod = (paperId: number) =>
+  ask<Paper>(`/api/papers/${paperId}/saved-method`, { method: 'DELETE' })
+
+export type Service = 'openalex' | 'gemini'
+
+export async function isKeySaved(service: Service): Promise<boolean> {
+  return (await ask<{ saved: boolean }>(`/api/keys/${service}`)).saved
 }
 
-export async function saveOpenAlexKey(key: string): Promise<void> {
-  await ask('/api/openalex-key', withJson('PUT', { key }))
+export async function saveKey(service: Service, key: string): Promise<void> {
+  await ask(`/api/keys/${service}`, withJson('PUT', { key }))
 }
 
 function withJson(method: string, body: unknown): RequestInit {

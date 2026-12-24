@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx2
 
-from episteme.errors import KeyRefused, LimitReached, SourceError
+from episteme.errors import KeyMissing, KeyRefused, LimitReached, SourceError
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 # Google gives a free key about 20 requests a day for each of the first two. The next model in the
@@ -38,7 +38,7 @@ class Gemini:
         """Let Gemini do a task with a text. Returns the filled-in form and the model's name."""
         key = self._read_key()
         if key is None:
-            raise KeyRefused("Add your free Gemini key first.")
+            raise KeyMissing("Add your free Gemini key first.")
         body = {
             "systemInstruction": {"parts": [{"text": task}]},
             "contents": [{"role": "user", "parts": [{"text": text}]}],

@@ -11,12 +11,18 @@ class KeyRefused(SourceError):
     """The service does not accept the key."""
 
 
+class KeyMissing(KeyRefused):
+    """The user has not saved a key yet."""
+
+
 class LimitReached(SourceError):
     """The service allows no more requests for now."""
 
 
 def explain(error: SourceError) -> HTTPException:
     """Turn a problem into a reply that the page can show."""
+    if isinstance(error, KeyMissing):
+        return refuse(400, "key_missing", str(error))
     if isinstance(error, KeyRefused):
         return refuse(400, "key_refused", str(error))
     if isinstance(error, LimitReached):

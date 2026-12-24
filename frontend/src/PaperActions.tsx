@@ -33,6 +33,8 @@ export function PaperActions({ paper }: { paper: Paper }) {
   function remove() {
     const losses = [
       paper.collection_ids.length > 0 && 'It will leave its collections.',
+      (paper.note || paper.has_profile || paper.saved_method) &&
+        'Your note, its profile and its saved methodology will be deleted.',
       paper.file_name && 'Episteme will delete its copy of the PDF. Your own file is not touched.',
     ].filter(Boolean)
     const question = ['Remove this paper from My papers?', ...losses].join(' ')

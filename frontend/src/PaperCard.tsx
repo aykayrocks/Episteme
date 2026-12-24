@@ -24,6 +24,7 @@ export function PaperCard({ paper: given }: { paper: Paper }) {
         <p className="facts">No abstract available.</p>
       )}
       <p className="facts">
+        <a href={`#paper/${paper.id}`}>{paper.has_profile ? 'Open profile' : 'Understand it'}</a>
         {paper.cited_by_count !== null && (
           <span>
             Cited {paper.cited_by_count.toLocaleString('en')}{' '}
@@ -38,6 +39,7 @@ export function PaperCard({ paper: given }: { paper: Paper }) {
         )}
         {paper.pdf_url && <PaperLink href={paper.pdf_url}>Free PDF</PaperLink>}
       </p>
+      {paper.note && <p className="note">{paper.note}</p>}
       <PaperActions paper={paper} />
     </article>
   )
