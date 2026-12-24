@@ -1,7 +1,13 @@
 """The database tables, described as Python classes."""
 
-from sqlalchemy import String, Text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from datetime import UTC, datetime
+
+from sqlalchemy import JSON, DateTime, ForeignKey, String, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
 
 
 class Base(DeclarativeBase):
@@ -18,3 +24,68 @@ class Setting(Base):
 
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
     value: Mapped[str] = mapped_column(Text)
+
+
+class CollectionPaper(Base):
+    """One paper's place in one collection. A paper can be in many collections."""
+
+    __tablename__ = "collection_papers"
+
+    collection_id: Mapped[int] = mapped_column(
+        ForeignKey("collections.id", ondelete="CASCADE"), primary_key=True
+    )
+    paper_id: Mapped[int] = mapped_column(
+        ForeignKey("papers.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Paper(Base):
+    """One paper. We give it our own ID, so it survives a change of source.
+
+    A paper comes from an online source, from a PDF the user uploaded, or from both.
+    """
+
+    __tablename__ = "papers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Other sources will recognise a paper by its DOI, its permanent public identifier.
+    doi: Mapped[str | None] = mapped_column(String(300), index=True)
+    openalex_id: Mapped[str | None] = mapped_column(String(20), unique=True)
+
+    title: Mapped[str] = mapped_column(Text)
+    authors: Mapped[list[str]] = mapped_column(JSON)
+    year: Mapped[int | None]
+    venue: Mapped[str | None] = mapped_column(Text)
+    abstract: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    pdf_url: Mapped[str | None] = mapped_column(Text)
+    cited_by_count: Mapped[int | None]
+    is_retracted: Mapped[bool] = mapped_column(default=False)
+
+    # Set only when the user uploaded a PDF. The file is stored under its fingerprint (SHA-256).
+    file_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    file_name: Mapped[str | None] = mapped_column(Text)
+
+    bookmarked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    collections: Mapped[list["Collection"]] = relationship(
+        secondary="collection_papers", back_populates="papers", order_by="Collection.name"
+    )
+
+
+class Collection(Base):
+    """A folder of papers, such as "Air pollution project"."""
+
+    __tablename__ = "collections"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100, collation="NOCASE"), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    papers: Mapped[list[Paper]] = relationship(
+        secondary="collection_papers",
+        back_populates="collections",
+        order_by=CollectionPaper.added_at.desc(),
+    )

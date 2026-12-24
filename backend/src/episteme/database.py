@@ -4,7 +4,8 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import URL, Engine, NullPool, create_engine, text
+from sqlalchemy import URL, Engine, NullPool, create_engine, event, text
+from sqlalchemy.engine.interfaces import DBAPIConnection
 
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 
@@ -15,7 +16,16 @@ def create_database_engine(path: Path) -> Engine:
     NullPool closes the file after each use. Opening a local file is fast, and Windows
     does not let a user copy, move or delete a file that a program still holds open.
     """
-    return create_engine(URL.create("sqlite", database=str(path)), poolclass=NullPool)
+    engine = create_engine(URL.create("sqlite", database=str(path)), poolclass=NullPool)
+
+    @event.listens_for(engine, "connect")
+    def check_links_between_tables(connection: DBAPIConnection, _record: object) -> None:
+        # SQLite ignores links to rows that do not exist, unless each connection asks it not to.
+        cursor = connection.cursor()
+        cursor.execute("PRAGMA foreign_keys = ON")
+        cursor.close()
+
+    return engine
 
 
 def migration_config(engine: Engine) -> Config:
