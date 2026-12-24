@@ -66,8 +66,9 @@ npm.cmd run dev
 Open <http://127.0.0.1:5173>. You should see a search box, and "Backend running. Database healthy" below it. Press `Ctrl+C` in
 a terminal to stop that program.
 
-OpenAlex allows about 10 searches a day without a key and about 1,000 with a free one. The page
-shows how to add yours. It is kept in the Windows Credential Manager, never in the project.
+You can search straight away. OpenAlex allows about 100 searches a day without a key and about
+1,000 with a free one, and the page asks for a key when you need it. The key is kept in the Windows
+Credential Manager, never in the project.
 
 `npm.cmd` is the same tool as `npm`. Windows often blocks the plain `npm` command in PowerShell
 because it is a script.

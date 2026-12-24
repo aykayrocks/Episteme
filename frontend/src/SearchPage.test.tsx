@@ -105,16 +105,16 @@ test('opens the paper behind a link', async () => {
   expect(await screen.findByText('This is the paper your link points to.')).toBeTruthy()
 })
 
-test('keeps a way to add the key when results are showing', async () => {
+test('lets people search without a key, and add one when they want', async () => {
   hasKey = false
   answers = [Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] })]
   render(<SearchPage />)
-  await screen.findByLabelText('OpenAlex key')
+  const addKey = await screen.findByRole('button', { name: /Add a free key/ })
+  expect(screen.queryByLabelText('OpenAlex key')).toBeNull()
   search('air')
   await screen.findByText('Clean air')
-  expect(screen.queryByLabelText('OpenAlex key')).toBeNull()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add your free OpenAlex key' }))
+  fireEvent.click(addKey)
 
   expect(screen.getByLabelText('OpenAlex key')).toBeTruthy()
 })

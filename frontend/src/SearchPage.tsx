@@ -71,7 +71,8 @@ export function SearchPage() {
     setForm({ ...form, [field]: event.target.value })
 
   const needsKey = problem?.code === 'key_refused' || problem?.code === 'limit_reached'
-  const showKeyForm = isKeyFormOpen || needsKey || (hasKey === false && !results)
+  // Searching works without a key, so we ask for one only when the free searches run out.
+  const showKeyForm = isKeyFormOpen || needsKey
 
   return (
     <>
@@ -135,7 +136,7 @@ export function SearchPage() {
       ) : (
         hasKey !== null && (
           <button type="button" className="link" onClick={() => setIsKeyFormOpen(true)}>
-            {hasKey ? 'Change OpenAlex key' : 'Add your free OpenAlex key'}
+            {hasKey ? 'Change OpenAlex key' : 'Want more searches? Add a free key'}
           </button>
         )
       )}

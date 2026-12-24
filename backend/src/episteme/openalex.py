@@ -198,4 +198,4 @@ def _words_only(text: str) -> str:
 def _limit_message(has_key: bool) -> str:
     if has_key:
         return "Today's free OpenAlex allowance is used up. It starts again at midnight UTC."
-    return "OpenAlex allows only a few searches a day without a key. Add your free key to continue."
+    return "You have used today's free searches. Add a free key to keep searching."

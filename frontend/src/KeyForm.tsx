@@ -23,8 +23,8 @@ export function KeyForm({ onSaved }: { onSaved: () => void }) {
     <section className="key" aria-labelledby="key-title">
       <h2 id="key-title">Add your free OpenAlex key</h2>
       <p>
-        Without a key you get about 10 searches a day. A free key gives you about 1,000, and needs
-        no card.
+        Papers come from OpenAlex, which allows about 100 searches a day without a key. A free
+        key gives you about 1,000, and needs no card.
       </p>
       <ol>
         <li>
