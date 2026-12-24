@@ -25,7 +25,7 @@ h1 {
 }
 
 header p {
-  margin: 0 0 2rem;
+  margin: 0 0 1rem;
   color: var(--quiet);
 }
 
@@ -127,6 +127,83 @@ button:disabled {
 .chip {
   color: var(--accent);
   padding: 0.25rem 0.75rem;
+}
+
+nav {
+  display: flex;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+nav a {
+  padding-bottom: 0.5rem;
+  text-decoration: none;
+  color: var(--quiet);
+}
+
+nav a[aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.row .link {
+  margin: 0;
+}
+
+.row input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+}
+
+.small {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.9rem;
+}
+
+.chip[aria-pressed='true'] {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.actions {
+  margin-top: 0.6rem;
+}
+
+.choices {
+  margin-top: 0.6rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.choices label {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+
+.panel label {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.panel label input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .panel {

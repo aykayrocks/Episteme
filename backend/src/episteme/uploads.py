@@ -83,7 +83,7 @@ def correct(paper_id: int, correction: Correction, request: Request) -> UploadRe
 def open_pdf(paper_id: int, request: Request) -> FileResponse:
     with Session(request.app.state.engine) as session:
         paper = session.get(Paper, paper_id)
-        path = _path(request.app.state.pdf_folder, paper.file_hash) if paper else None
+        path = pdf_path(request.app.state.pdf_folder, paper.file_hash) if paper else None
         if paper is None or path is None or not path.is_file():
             raise _refuse(404, "not_found", "Episteme does not have this PDF.")
         return FileResponse(
@@ -104,11 +104,14 @@ def _keep(
         paper = session.scalar(select(Paper).where(Paper.file_hash == file_hash))
         _save_file(folder, file_hash, content)
         if paper and paper.openalex_id:
+            paper.keep()
+            session.commit()
             return _reply(paper)
 
         clues = read_clues(content, name)
         if paper is None:
             paper = Paper(title=clues.title, authors=[], file_hash=file_hash, file_name=name)
+            paper.keep()
             session.add(paper)
         problem = None
         try:
@@ -151,7 +154,11 @@ def _find(openalex: OpenAlex, text: str) -> PaperRecord | None:
 def _take_out(session: Session, wrong: Paper) -> Paper:
     """Move the PDF away from a paper it does not belong to."""
     paper = Paper(title="", authors=[], file_hash=wrong.file_hash, file_name=wrong.file_name)
+    paper.keep()
     wrong.file_hash = wrong.file_name = None
+    if not wrong.collections:
+        # It was most likely kept only because of this PDF.
+        wrong.bookmarked_at = None
     session.flush()  # Two papers may not hold the same file, not even for a moment.
     session.add(paper)
     return paper
@@ -166,10 +173,10 @@ def _join(session: Session, folder: Path, uploaded: Paper, record: PaperRecord) 
         # The paper is already here, from a search or an earlier upload. It takes the new PDF.
         file_hash, file_name = uploaded.file_hash, uploaded.file_name
         known.collections += [one for one in uploaded.collections if one not in known.collections]
-        known.bookmarked_at = known.bookmarked_at or uploaded.bookmarked_at
+        known.keep()
         session.delete(uploaded)
         session.flush()  # Two papers may not hold the same file, not even for a moment.
-        if old_file := _path(folder, known.file_hash):
+        if old_file := pdf_path(folder, known.file_hash):
             # Windows refuses to delete a file that is open. An extra file does no harm.
             with suppress(OSError):
                 old_file.unlink()
@@ -180,7 +187,7 @@ def _join(session: Session, folder: Path, uploaded: Paper, record: PaperRecord) 
 
 
 def _save_file(folder: Path, file_hash: str, content: bytes) -> None:
-    path = _path(folder, file_hash)
+    path = pdf_path(folder, file_hash)
     if path is None or path.is_file():
         return
     folder.mkdir(parents=True, exist_ok=True)
@@ -190,7 +197,7 @@ def _save_file(folder: Path, file_hash: str, content: bytes) -> None:
     unfinished.replace(path)
 
 
-def _path(folder: Path, file_hash: str | None) -> Path | None:
+def pdf_path(folder: Path, file_hash: str | None) -> Path | None:
     return folder / f"{file_hash}.pdf" if file_hash else None
 
 

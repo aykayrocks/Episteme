@@ -9,6 +9,7 @@ import {
   type UploadReply,
 } from './api.ts'
 import { KeyForm } from './KeyForm.tsx'
+import { useLibrary } from './library.ts'
 import { PaperCard } from './PaperCard.tsx'
 import { UploadedPaper } from './UploadedPaper.tsx'
 
@@ -33,6 +34,7 @@ export function SearchPage() {
   // null means that we do not know yet.
   const [hasKey, setHasKey] = useState<boolean | null>(null)
   const [isKeyFormOpen, setIsKeyFormOpen] = useState(false)
+  const library = useLibrary()
   const latest = useRef(0)
   const filePicker = useRef<HTMLInputElement>(null)
   const isBusy = busyWith !== null
@@ -85,11 +87,16 @@ export function SearchPage() {
     )
   }
 
+  function showUpload(reply: UploadReply) {
+    setUpload(reply)
+    void library.reload()
+  }
+
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
     clearAnswers()
-    void run('upload', () => uploadPdf(file), setUpload)
+    void run('upload', () => uploadPdf(file), showUpload)
     // Without this, choosing the same file again would do nothing.
     event.target.value = ''
   }
@@ -206,7 +213,7 @@ export function SearchPage() {
       )}
 
       {upload && (
-        <UploadedPaper key={upload.paper.id} upload={upload} onChanged={setUpload} />
+        <UploadedPaper key={upload.paper.id} upload={upload} onChanged={showUpload} />
       )}
 
       {results && results.papers.length > 0 && (

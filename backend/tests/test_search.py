@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select, update
 from sqlalchemy.orm import Session
 
-from episteme.models import Collection, Paper, SavedSearch, now
+from episteme.models import Paper, SavedSearch, now
 from episteme.openalex import LimitReached, OpenAlex, SearchRequest, read_work
 
 
@@ -55,10 +55,9 @@ def test_removes_old_papers_that_nobody_kept(
 ) -> None:
     client.get("/api/search", params={"q": "protein"})
     with Session(engine) as session:
-        bookmarked, collected, _unused = session.scalars(select(Paper).order_by(Paper.id))
-        bookmarked.bookmarked_at = now()
-        session.add(Collection(name="Thesis", papers=[collected]))
-        kept = {bookmarked.id, collected.id}
+        kept, *_unused = session.scalars(select(Paper).order_by(Paper.id))
+        kept.keep()
+        kept_id = kept.id
         session.execute(update(SavedSearch).values(fetched_at=now() - timedelta(days=2)))
         session.commit()
 
@@ -66,7 +65,7 @@ def test_removes_old_papers_that_nobody_kept(
     client.get("/api/search", params={"q": "something else"})
 
     with Session(engine) as session:
-        assert set(session.scalars(select(Paper.id))) == kept
+        assert session.scalars(select(Paper.id)).all() == [kept_id]
 
 
 def test_a_link_finds_one_paper(client: TestClient, website: FakeOpenAlex) -> None:

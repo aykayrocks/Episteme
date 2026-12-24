@@ -2,8 +2,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { App } from './App.tsx'
 
-// SearchPage has its own tests.
+// The search and the library have their own tests.
 vi.mock('./SearchPage.tsx', () => ({ SearchPage: () => null }))
+vi.mock('./LibraryProvider.tsx', () => ({ LibraryProvider: () => null }))
 
 // These tests replace fetch with a stand-in, so they check the page without a backend.
 function reply(status: number, body: unknown) {

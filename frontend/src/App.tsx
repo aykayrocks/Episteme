@@ -1,6 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { fetchHealth, type Health } from './health.ts'
+import { LibraryPage } from './LibraryPage.tsx'
+import { LibraryProvider } from './LibraryProvider.tsx'
 import { SearchPage } from './SearchPage.tsx'
+
+const MY_PAPERS = '#my-papers'
 
 /** Everything the page can be doing. Exactly one of these is true at any moment. */
 type State =
@@ -11,6 +15,7 @@ type State =
 export function App() {
   const [state, setState] = useState<State>({ step: 'checking' })
   const [attempt, setAttempt] = useState(1)
+  const showsMyPapers = usePlace() === MY_PAPERS
 
   // React runs this after drawing the page, and again whenever `attempt` changes.
   useEffect(() => {
@@ -36,8 +41,22 @@ export function App() {
       <header>
         <h1>Episteme</h1>
         <p>Find research papers in any field.</p>
+        <nav>
+          <a href="#" aria-current={showsMyPapers ? undefined : 'page'}>
+            Find papers
+          </a>
+          <a href={MY_PAPERS} aria-current={showsMyPapers ? 'page' : undefined}>
+            My papers
+          </a>
+        </nav>
       </header>
-      <SearchPage />
+      <LibraryProvider>
+        {/* Hidden, not removed, so the user's search is still there when they come back. */}
+        <div hidden={showsMyPapers}>
+          <SearchPage />
+        </div>
+        {showsMyPapers && <LibraryPage />}
+      </LibraryProvider>
       <footer>
         <div role="status" aria-label="System status">
           <StatusMessage state={state} />
@@ -47,6 +66,17 @@ export function App() {
         </button>
       </footer>
     </main>
+  )
+}
+
+/** The part of the address after #. It says which page to show, and makes the Back button work. */
+function usePlace(): string {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener('hashchange', onChange)
+      return () => window.removeEventListener('hashchange', onChange)
+    },
+    () => window.location.hash,
   )
 }
 

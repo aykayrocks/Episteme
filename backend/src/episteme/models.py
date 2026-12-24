@@ -67,12 +67,25 @@ class Paper(Base):
     file_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     file_name: Mapped[str | None] = mapped_column(Text)
 
+    # Set for every paper the user keeps. Uploading a PDF or adding the paper to a collection
+    # also sets it. Papers without it are cleared out when no recent search needs them.
     bookmarked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
     collections: Mapped[list["Collection"]] = relationship(
         secondary="collection_papers", back_populates="papers", order_by="Collection.name"
     )
+
+    @property
+    def is_saved(self) -> bool:
+        return self.bookmarked_at is not None
+
+    @property
+    def collection_ids(self) -> list[int]:
+        return [collection.id for collection in self.collections]
+
+    def keep(self) -> None:
+        self.bookmarked_at = self.bookmarked_at or now()
 
 
 class Collection(Base):

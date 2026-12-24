@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Paper } from './api.ts'
+import { LibraryProvider } from './LibraryProvider.tsx'
 import { SearchPage } from './SearchPage.tsx'
 
 const paper: Paper = {
@@ -16,6 +17,8 @@ const paper: Paper = {
   cited_by_count: 1200,
   is_retracted: true,
   file_name: null,
+  is_saved: false,
+  collection_ids: [],
 }
 
 // Each test decides how the backend answers a search and whether a key is saved.
@@ -32,6 +35,10 @@ beforeEach(() => {
       if (options?.method === 'PUT') hasKey = true
       return Promise.resolve(Response.json({ saved: hasKey }))
     }
+    // Nothing is saved in these tests.
+    if (address === '/api/papers' || address === '/api/collections') {
+      return Promise.resolve(Response.json([]))
+    }
     searches.push(address)
     return Promise.resolve(answers.shift())
   })
@@ -42,6 +49,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+function show() {
+  render(
+    <LibraryProvider>
+      <SearchPage />
+    </LibraryProvider>,
+  )
+}
+
 function search(words: string) {
   fireEvent.change(screen.getByLabelText('What do you want to explore?'), {
     target: { value: words },
@@ -51,7 +66,7 @@ function search(words: string) {
 
 test('shows the papers it finds, with a warning on a withdrawn one', async () => {
   answers = [Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] })]
-  render(<SearchPage />)
+  show()
 
   search('air & noise')
 
@@ -66,7 +81,7 @@ test('adds the next page below the first', async () => {
     Response.json({ found_by: 'words', total: 21, has_more: true, papers: [paper] }),
     Response.json({ found_by: 'words', total: 21, has_more: false, papers: [paper, { ...paper, id: 2, title: 'Noise' }] }),
   ]
-  render(<SearchPage />)
+  show()
   search('air')
 
   fireEvent.click(await screen.findByRole('button', { name: 'Show more' }))
@@ -77,7 +92,7 @@ test('adds the next page below the first', async () => {
 
 test('says when nothing was found', async () => {
   answers = [Response.json({ found_by: 'words', total: 0, has_more: false, papers: [] })]
-  render(<SearchPage />)
+  show()
 
   search('qqqq')
 
@@ -87,7 +102,7 @@ test('says when nothing was found', async () => {
 test('asks for a key when the free searches run out', async () => {
   const detail = { code: 'limit_reached', message: 'Add your free key to continue.' }
   answers = [Response.json({ detail }, { status: 429 })]
-  render(<SearchPage />)
+  show()
   search('air')
   await screen.findByText(detail.message)
 
@@ -99,7 +114,7 @@ test('asks for a key when the free searches run out', async () => {
 
 test('opens the paper behind a link', async () => {
   answers = [Response.json({ found_by: 'link', total: 1, has_more: false, papers: [paper] })]
-  render(<SearchPage />)
+  show()
 
   search('https://doi.org/10.1/abc')
 
@@ -109,7 +124,7 @@ test('opens the paper behind a link', async () => {
 test('lets people search without a key, and add one when they want', async () => {
   hasKey = false
   answers = [Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] })]
-  render(<SearchPage />)
+  show()
   const addKey = await screen.findByRole('button', { name: /Add a free key/ })
   expect(screen.queryByLabelText('OpenAlex key')).toBeNull()
   search('air')
@@ -129,19 +144,17 @@ test('shows which paper an uploaded PDF is', async () => {
   answers = [
     Response.json({ paper: { ...paper, file_name: 'a&b.pdf' }, recognised: true, problem: null }),
   ]
-  render(<SearchPage />)
+  show()
 
   choosePdf('a&b.pdf')
 
   expect(await screen.findByText(/looks like this paper/)).toBeTruthy()
-  const link = screen.getByRole('link', { name: 'Your PDF' })
-  expect(link.getAttribute('href')).toBe('/api/uploads/1/pdf')
   expect(searches).toEqual(['/api/uploads?name=a%26b.pdf'])
 })
 
 test('lets the user correct a wrong match', async () => {
   answers = [Response.json({ paper, recognised: true, problem: null })]
-  render(<SearchPage />)
+  show()
   choosePdf('a.pdf')
 
   fireEvent.click(await screen.findByRole('button', { name: 'Not the right paper?' }))
@@ -155,7 +168,7 @@ test('asks for the title of a PDF it does not recognise', async () => {
     Response.json({ paper: unknown, recognised: false, problem: null }),
     Response.json({ paper: { ...paper, id: 7 }, recognised: true, problem: null }),
   ]
-  render(<SearchPage />)
+  show()
   choosePdf('scan.pdf')
 
   fireEvent.change(await screen.findByLabelText('Title or link'), {

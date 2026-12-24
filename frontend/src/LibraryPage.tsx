@@ -1,0 +1,150 @@
+import { useState, type FormEvent } from 'react'
+import { changeCollection, deleteCollection, Problem, type Collection, type Paper } from './api.ts'
+import { useLibrary } from './library.ts'
+import { PaperCard } from './PaperCard.tsx'
+
+type View = 'all' | 'pdfs' | number // A number is the ID of a collection.
+
+export function LibraryPage() {
+  const { papers, collections, problem } = useLibrary()
+  const [chosen, setChosen] = useState<View>('all')
+
+  if (problem) return <p className="problem">{problem}</p>
+  if (!papers) return <p>Loading…</p>
+
+  // The chosen collection may have been deleted.
+  const collection = collections.find((one) => one.id === chosen)
+  const view = typeof chosen === 'number' && !collection ? 'all' : chosen
+  const shown = papers.filter((paper) => belongs(paper, view))
+  const views: { view: View; name: string }[] = [
+    { view: 'all', name: 'All papers' },
+    { view: 'pdfs', name: 'Your PDFs' },
+    ...collections.map((one) => ({ view: one.id, name: one.name })),
+  ]
+
+  return (
+    <>
+      <div className="row" role="group" aria-label="Which papers to show">
+        {views.map((one) => (
+          <button
+            key={one.view}
+            type="button"
+            className="chip"
+            aria-pressed={one.view === view}
+            onClick={() => setChosen(one.view)}
+          >
+            {one.name} ({papers.filter((paper) => belongs(paper, one.view)).length})
+          </button>
+        ))}
+      </div>
+
+      {collection && <CollectionHeader key={collection.id} collection={collection} />}
+
+      {shown.length === 0 ? (
+        <p>{explainEmpty(view)}</p>
+      ) : (
+        <ol className="papers">
+          {shown.map((paper) => (
+            <li key={paper.id}>
+              <PaperCard paper={paper} />
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  )
+}
+
+function belongs(paper: Paper, view: View): boolean {
+  if (view === 'all') return true
+  if (view === 'pdfs') return paper.file_name !== null
+  return paper.collection_ids.includes(view)
+}
+
+function explainEmpty(view: View): string {
+  if (view === 'all') return 'Nothing here yet. Find a paper and press Save, or upload a PDF.'
+  if (view === 'pdfs') return 'You have not uploaded a PDF yet.'
+  return 'This collection is empty. Press Collections under a paper to add it.'
+}
+
+function CollectionHeader({ collection }: { collection: Collection }) {
+  const { reload } = useLibrary()
+  const [isEditing, setIsEditing] = useState(false)
+  const [name, setName] = useState(collection.name)
+  const [description, setDescription] = useState(collection.description ?? '')
+  const [message, setMessage] = useState('')
+
+  async function run(work: () => Promise<unknown>) {
+    setMessage('')
+    try {
+      await work()
+      setIsEditing(false)
+      await reload()
+    } catch (error) {
+      setMessage(error instanceof Problem ? error.message : 'Something went wrong.')
+    }
+  }
+
+  function save(event: FormEvent) {
+    event.preventDefault()
+    void run(() => changeCollection(collection.id, name, description))
+  }
+
+  function remove() {
+    const question = `Delete the collection “${collection.name}”? Its papers stay in My papers.`
+    if (window.confirm(question)) void run(() => deleteCollection(collection.id))
+  }
+
+  return (
+    <section className="panel" aria-labelledby="collection-name">
+      <h2 id="collection-name">{collection.name}</h2>
+      {isEditing ? (
+        <form onSubmit={save}>
+          <label>
+            Name
+            <input
+              type="text"
+              maxLength={100}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          <label>
+            What it is for
+            <input
+              type="text"
+              maxLength={1000}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+          </label>
+          <div className="row">
+            <button type="submit" className="primary" disabled={!name.trim()}>
+              Save changes
+            </button>
+            <button type="button" onClick={() => setIsEditing(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          {collection.description && <p>{collection.description}</p>}
+          <div className="row">
+            <button type="button" className="link" onClick={() => setIsEditing(true)}>
+              Edit
+            </button>
+            <button type="button" className="link" onClick={remove}>
+              Delete
+            </button>
+          </div>
+        </>
+      )}
+      {message && (
+        <p className="problem" role="alert">
+          {message}
+        </p>
+      )}
+    </section>
+  )
+}

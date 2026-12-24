@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from sqlalchemy import Engine
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from episteme import health, keys, openalex_key, search, uploads
+from episteme import health, keys, library, openalex_key, search, uploads
 from episteme.openalex import OpenAlex
 
 
@@ -24,5 +24,6 @@ def create_app(engine: Engine, pdf_folder: Path, openalex: OpenAlex | None = Non
     app.include_router(health.router)
     app.include_router(search.router)
     app.include_router(uploads.router)
+    app.include_router(library.router)
     app.include_router(openalex_key.router)
     return app

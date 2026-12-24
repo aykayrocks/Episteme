@@ -1,8 +1,11 @@
 import type { Paper } from './api.ts'
+import { useLibrary } from './library.ts'
+import { PaperActions } from './PaperActions.tsx'
 
 const SHOWN_AUTHORS = 3
 
-export function PaperCard({ paper }: { paper: Paper }) {
+export function PaperCard({ paper: given }: { paper: Paper }) {
+  const paper = useLibrary().withLatest(given)
   const facts = [listAuthors(paper.authors), paper.year, paper.venue].filter(Boolean)
 
   return (
@@ -30,6 +33,7 @@ export function PaperCard({ paper }: { paper: Paper }) {
         {paper.file_name && <PaperLink href={`/api/uploads/${paper.id}/pdf`}>Your PDF</PaperLink>}
         {paper.pdf_url && <PaperLink href={paper.pdf_url}>Free PDF</PaperLink>}
       </p>
+      <PaperActions paper={paper} />
     </article>
   )
 }

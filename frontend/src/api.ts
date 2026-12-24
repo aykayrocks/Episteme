@@ -15,6 +15,14 @@ export type Paper = {
   cited_by_count: number | null
   is_retracted: boolean
   file_name: string | null
+  is_saved: boolean
+  collection_ids: number[]
+}
+
+export type Collection = {
+  id: number
+  name: string
+  description: string | null
 }
 
 export type SearchReply = {
@@ -63,13 +71,33 @@ export function uploadPdf(file: File): Promise<UploadReply> {
   })
 }
 
+export const listSavedPapers = () => ask<Paper[]>('/api/papers')
+
+export const savePaper = (id: number) => ask<Paper>(`/api/papers/${id}/saved`, { method: 'PUT' })
+
+export const removePaper = (id: number) =>
+  ask<Paper>(`/api/papers/${id}/saved`, { method: 'DELETE' })
+
+export const listCollections = () => ask<Collection[]>('/api/collections')
+
+export const createCollection = (name: string) =>
+  ask<Collection>('/api/collections', withJson('POST', { name }))
+
+export const changeCollection = (id: number, name: string, description: string) =>
+  ask<Collection>(`/api/collections/${id}`, withJson('PUT', { name, description }))
+
+export const deleteCollection = (id: number) =>
+  ask<null>(`/api/collections/${id}`, { method: 'DELETE' })
+
+export const addToCollection = (collectionId: number, paperId: number) =>
+  ask<Paper>(`/api/collections/${collectionId}/papers/${paperId}`, { method: 'PUT' })
+
+export const takeFromCollection = (collectionId: number, paperId: number) =>
+  ask<Paper>(`/api/collections/${collectionId}/papers/${paperId}`, { method: 'DELETE' })
+
 /** Say which paper a PDF is, with its title, a link or a DOI. */
 export function correctPdf(paperId: number, text: string): Promise<UploadReply> {
-  return ask(`/api/uploads/${paperId}/paper`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
-  })
+  return ask(`/api/uploads/${paperId}/paper`, withJson('PUT', { text }))
 }
 
 export async function hasOpenAlexKey(): Promise<boolean> {
@@ -77,11 +105,15 @@ export async function hasOpenAlexKey(): Promise<boolean> {
 }
 
 export async function saveOpenAlexKey(key: string): Promise<void> {
-  await ask('/api/openalex-key', {
-    method: 'PUT',
+  await ask('/api/openalex-key', withJson('PUT', { key }))
+}
+
+function withJson(method: string, body: unknown): RequestInit {
+  return {
+    method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ key }),
-  })
+    body: JSON.stringify(body),
+  }
 }
 
 async function ask<Reply>(address: string, options?: RequestInit): Promise<Reply> {
@@ -91,6 +123,8 @@ async function ask<Reply>(address: string, options?: RequestInit): Promise<Reply
   } catch {
     throw new Problem('unreachable', 'Cannot reach the backend. Is it running?')
   }
+  // 204 means that it worked and there is nothing to send back.
+  if (response.status === 204) return null as Reply
   if (response.ok) return (await response.json()) as Reply
 
   const body = (await response.json().catch(() => null)) as {

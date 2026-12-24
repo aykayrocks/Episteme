@@ -1,0 +1,108 @@
+"""Check saving papers and grouping them, the way the page does it."""
+
+from pathlib import Path
+
+import pytest
+from alembic import command
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, select
+from sqlalchemy.orm import Session
+from test_uploads import make_pdf, send
+
+from episteme.database import migration_config, upgrade_database
+from episteme.models import Collection, Paper
+
+
+@pytest.fixture
+def papers(client: TestClient) -> list[int]:
+    found = client.get("/api/search", params={"q": "protein"}).json()["papers"]
+    return [paper["id"] for paper in found]
+
+
+def listed(client: TestClient, collection: int | None = None) -> list[int]:
+    papers = client.get("/api/papers").json()
+    return [
+        paper["id"]
+        for paper in papers
+        if collection is None or collection in paper["collection_ids"]
+    ]
+
+
+def make_collection(client: TestClient, name: str) -> int:
+    id_: int = client.post("/api/collections", json={"name": name}).json()["id"]
+    return id_
+
+
+def test_saves_and_removes_a_paper(client: TestClient, papers: list[int]) -> None:
+    first, second, _ = papers
+    client.put(f"/api/papers/{first}/saved")
+    assert client.put(f"/api/papers/{second}/saved").json()["is_saved"] is True
+    assert listed(client) == [second, first]
+
+    assert client.delete(f"/api/papers/{second}/saved").json()["is_saved"] is False
+    assert listed(client) == [first]
+
+
+def test_a_paper_can_be_in_two_collections(client: TestClient, papers: list[int]) -> None:
+    thesis, later = make_collection(client, "Thesis"), make_collection(client, "Read later")
+
+    for collection in (thesis, later, later):
+        reply = client.put(f"/api/collections/{collection}/papers/{papers[0]}").json()
+
+    assert reply["is_saved"] is True
+    assert sorted(reply["collection_ids"]) == [thesis, later]
+    names = [collection["name"] for collection in client.get("/api/collections").json()]
+    assert names == ["Read later", "Thesis"]
+
+    client.delete(f"/api/collections/{later}/papers/{papers[0]}")
+    assert listed(client, later) == []
+    assert listed(client, thesis) == listed(client) == [papers[0]]
+
+
+def test_deleting_a_collection_keeps_the_papers(client: TestClient, papers: list[int]) -> None:
+    thesis = make_collection(client, "Thesis")
+    client.put(f"/api/collections/{thesis}/papers/{papers[0]}")
+
+    assert client.delete(f"/api/collections/{thesis}").status_code == 204
+
+    assert listed(client) == [papers[0]]
+    assert client.get("/api/collections").json() == []
+
+
+def test_renames_a_collection_and_refuses_a_name_twice(client: TestClient) -> None:
+    thesis = make_collection(client, "Thesis")
+    make_collection(client, "Air")
+
+    new = {"name": " My thesis ", "description": "Chapter 2"}
+    reply = client.put(f"/api/collections/{thesis}", json=new).json()
+    assert (reply["name"], reply["description"]) == ("My thesis", "Chapter 2")
+
+    assert client.put(f"/api/collections/{thesis}", json={"name": "AIR"}).status_code == 409
+    taken = client.post("/api/collections", json={"name": "air"})
+    assert taken.json()["detail"]["code"] == "name_taken"
+    assert client.post("/api/collections", json={"name": "  "}).status_code == 422
+
+
+def test_an_uploaded_pdf_is_listed_and_can_be_removed(client: TestClient, tmp_path: Path) -> None:
+    paper = send(client, make_pdf("Draft"), "draft.pdf").json()["paper"]
+    assert listed(client) == [paper["id"]]
+
+    client.delete(f"/api/papers/{paper['id']}/saved")
+
+    assert listed(client) == []
+    assert list((tmp_path / "pdfs").iterdir()) == []
+
+
+def test_the_update_bookmarks_papers_kept_before(engine: Engine) -> None:
+    command.downgrade(migration_config(engine), "0003")
+    with Session(engine) as session:
+        session.add(Paper(title="PDF", authors=[], file_hash="a" * 64))
+        session.add(Collection(name="Air", papers=[Paper(title="Collected", authors=[])]))
+        session.add(Paper(title="Only searched", authors=[]))
+        session.commit()
+
+    upgrade_database(engine)
+
+    with Session(engine) as session:
+        kept = session.scalars(select(Paper.title).where(Paper.bookmarked_at.is_not(None)))
+        assert set(kept) == {"PDF", "Collected"}
