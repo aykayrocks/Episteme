@@ -8,19 +8,20 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from episteme.errors import SourceError, explain, refuse
 from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import Paper
-from episteme.openalex import OpenAlex, PaperRecord, SearchRequest, SourceError
+from episteme.openalex import OpenAlex, PaperRecord, SearchRequest
 from episteme.paper_text import clean
 from episteme.pdf import PdfClues, is_title_near_start, letters, read_clues, read_pdf
-from episteme.search import PaperReply, explain, save_papers
+from episteme.search import PaperReply, save_papers
 
 LARGEST_PDF = 50 * 1024 * 1024
 # Longer than nearly every paper. A whole book would keep the backend busy for minutes.
@@ -59,15 +60,15 @@ class Correction(BaseModel):
 async def upload(request: Request, name: Annotated[str, Query(max_length=300)]) -> UploadReply:
     # A web page elsewhere cannot send this content type here without the browser asking us first.
     if request.headers.get("content-type") != "application/pdf":
-        raise _refuse(415, "not_a_pdf", "Choose a PDF file.")
+        raise refuse(415, "not_a_pdf", "Choose a PDF file.")
     content = bytearray()
     async for piece in request.stream():
         content += piece
         if len(content) > LARGEST_PDF:
-            raise _refuse(413, "too_large", "This PDF is larger than 50 MB, which is the limit.")
+            raise refuse(413, "too_large", "This PDF is larger than 50 MB, which is the limit.")
     # Every PDF has this mark near its start, whatever the file is called.
     if b"%PDF-" not in content[:1024]:
-        raise _refuse(415, "not_a_pdf", "This file is not a PDF, or it is damaged.")
+        raise refuse(415, "not_a_pdf", "This file is not a PDF, or it is damaged.")
 
     # Reading a PDF takes a moment. A separate thread keeps the backend free to answer others.
     state = request.app.state
@@ -131,14 +132,14 @@ def read_text(paper_id: int, request: Request) -> TextReply:
 def _get_paper(session: Session, paper_id: int) -> Paper:
     paper = session.get(Paper, paper_id)
     if paper is None or paper.file_hash is None:
-        raise _refuse(404, "not_found", "Episteme does not have this PDF.")
+        raise refuse(404, "not_found", "Episteme does not have this PDF.")
     return paper
 
 
 def _find_file(request: Request, paper: Paper) -> Path:
     path = pdf_path(request.app.state.pdf_folder, paper.file_hash)
     if path is None or not path.is_file():
-        raise _refuse(404, "not_found", "Episteme does not have this PDF.")
+        raise refuse(404, "not_found", "Episteme does not have this PDF.")
     return path
 
 
@@ -186,11 +187,11 @@ def _find(openalex: OpenAlex, text: str) -> PaperRecord | None:
         if isinstance(wanted, Identifier):
             record = openalex.find(wanted)
             if record is None:
-                raise _refuse(404, "not_found", "OpenAlex does not have a paper with this link.")
+                raise refuse(404, "not_found", "OpenAlex does not have a paper with this link.")
             return record
         found = openalex.search(SearchRequest(wanted.text)).records
     except UnknownLink as error:
-        raise _refuse(422, "unknown_link", str(error)) from error
+        raise refuse(422, "unknown_link", str(error)) from error
     except SourceError as error:
         raise explain(error) from error
     same_title = [one for one in found if letters(one.title) == letters(wanted.text)]
@@ -202,6 +203,8 @@ def _take_out(session: Session, wrong: Paper) -> Paper:
     """Move the PDF away from a paper it does not belong to."""
     paper = Paper(title="", authors=[], file_hash=wrong.file_hash, file_name=wrong.file_name)
     paper.keep()
+    # The user made these while they had the PDF in front of them.
+    paper.take_over(wrong)
     wrong.file_hash = wrong.file_name = None
     if not wrong.collections:
         # It was most likely kept only because of this PDF.
@@ -221,6 +224,7 @@ def _join(session: Session, folder: Path, uploaded: Paper, record: PaperRecord) 
         file_hash, file_name = uploaded.file_hash, uploaded.file_name
         known.collections += [one for one in uploaded.collections if one not in known.collections]
         known.keep()
+        known.take_over(uploaded)
         session.delete(uploaded)
         session.flush()  # Two papers may not hold the same file, not even for a moment.
         if old_file := pdf_path(folder, known.file_hash):
@@ -254,7 +258,3 @@ def _reply(paper: Paper, problem: str | None = None) -> UploadReply:
         recognised=paper.openalex_id is not None,
         problem=problem,
     )
-
-
-def _refuse(status: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status, {"code": code, "message": message})

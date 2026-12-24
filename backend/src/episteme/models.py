@@ -1,6 +1,7 @@
 """The database tables, described as Python classes."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import JSON, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -67,6 +68,12 @@ class Paper(Base):
     file_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     file_name: Mapped[str | None] = mapped_column(Text)
 
+    # What the user made with this paper. profile.py describes the profile and the questions.
+    profile: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    questions: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    saved_method: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    note: Mapped[str | None] = mapped_column(Text)
+
     # Set for every paper the user keeps. Uploading a PDF or adding the paper to a collection
     # also sets it. Papers without it are cleared out when no recent search needs them.
     bookmarked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -84,8 +91,21 @@ class Paper(Base):
     def collection_ids(self) -> list[int]:
         return [collection.id for collection in self.collections]
 
+    @property
+    def has_profile(self) -> bool:
+        return self.profile is not None
+
     def keep(self) -> None:
         self.bookmarked_at = self.bookmarked_at or now()
+
+    def take_over(self, other: "Paper") -> None:
+        """Move what the user made with another record of this paper to this one."""
+        self.profile = other.profile or self.profile
+        self.saved_method = other.saved_method or self.saved_method
+        self.questions = [*(self.questions or []), *(other.questions or [])]
+        self.note = "\n\n".join(note for note in (self.note, other.note) if note) or None
+        other.profile = other.saved_method = other.note = None
+        other.questions = []
 
 
 class Collection(Base):

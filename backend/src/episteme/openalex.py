@@ -13,6 +13,7 @@ from urllib.parse import quote
 
 import httpx2
 
+from episteme.errors import KeyRefused, LimitReached, SourceError
 from episteme.links import Identifier, clean_doi
 
 BASE_URL = "https://api.openalex.org"
@@ -53,18 +54,6 @@ class SearchRequest:
     year_to: int | None = None
     author: str | None = None
     page: int = 1
-
-
-class SourceError(RuntimeError):
-    """OpenAlex gave no usable answer. The message is written for the user."""
-
-
-class KeyRefused(SourceError):
-    """OpenAlex does not accept the key."""
-
-
-class LimitReached(SourceError):
-    """OpenAlex allows no more searches for now. A key may help."""
 
 
 class OpenAlex:

@@ -5,12 +5,12 @@ from pathlib import Path
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 from test_uploads import make_pdf, send
 
 from episteme.database import migration_config, upgrade_database
-from episteme.models import Collection, Paper
+from episteme.models import Collection, CollectionPaper, Paper
 
 
 @pytest.fixture
@@ -96,9 +96,22 @@ def test_an_uploaded_pdf_is_listed_and_can_be_removed(client: TestClient, tmp_pa
 def test_the_update_bookmarks_papers_kept_before(engine: Engine) -> None:
     command.downgrade(migration_config(engine), "0003")
     with Session(engine) as session:
-        session.add(Paper(title="PDF", authors=[], file_hash="a" * 64))
-        session.add(Collection(name="Air", papers=[Paper(title="Collected", authors=[])]))
-        session.add(Paper(title="Only searched", authors=[]))
+        session.add(Collection(id=1, name="Air"))
+        session.flush()
+        # Plain SQL, because the Paper class already has the columns of later versions.
+        for id_, title, file_hash in [
+            (1, "PDF", "a" * 64),
+            (2, "Collected", None),
+            (3, "Only searched", None),
+        ]:
+            session.execute(
+                text(
+                    "INSERT INTO papers (id, title, authors, is_retracted, file_hash, added_at) "
+                    "VALUES (:id, :title, '[]', 0, :file_hash, '2026-01-01')"
+                ),
+                {"id": id_, "title": title, "file_hash": file_hash},
+            )
+        session.add(CollectionPaper(collection_id=1, paper_id=2))
         session.commit()
 
     upgrade_database(engine)

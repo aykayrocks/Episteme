@@ -11,17 +11,16 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from episteme.answers import Answer
+from episteme.errors import SourceError, explain
 from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import Paper, SavedSearch, now
 from episteme.openalex import (
     PAGE_SIZE,
-    KeyRefused,
-    LimitReached,
     OpenAlex,
     PaperRecord,
     SearchRequest,
     SearchResult,
-    SourceError,
 )
 
 KEEP_SEARCHES_FOR = timedelta(days=1)
@@ -51,6 +50,9 @@ class PaperReply(BaseModel):
     file_name: str | None
     is_saved: bool
     collection_ids: list[int]
+    has_profile: bool
+    note: str | None
+    saved_method: Answer | None
 
 
 class SearchReply(BaseModel):
@@ -163,12 +165,3 @@ def save_papers(session: Session, records: list[PaperRecord]) -> list[Paper]:
             setattr(paper, field, value)
     session.flush()  # Gives new papers their IDs.
     return [known[id_] for id_ in dict.fromkeys(ids)]
-
-
-def explain(error: SourceError) -> HTTPException:
-    """Turn a problem with OpenAlex into a reply that the page can show."""
-    if isinstance(error, KeyRefused):
-        return HTTPException(400, {"code": "key_refused", "message": str(error)})
-    if isinstance(error, LimitReached):
-        return HTTPException(429, {"code": "limit_reached", "message": str(error)})
-    return HTTPException(502, {"code": "source_problem", "message": str(error)})

@@ -5,6 +5,8 @@ import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 
+from episteme.sections import FRONT, heading_kind
+
 # Journals print their name, the authors or the page number in the first and last lines of a page.
 EDGE_LINES = 3
 SHORT_LINE = 0.8
@@ -24,6 +26,9 @@ REPLACEMENTS = str.maketrans(
 class Paragraph:
     page: int
     text: str
+    # The part of the paper it belongs to, such as "methods". See sections.py.
+    section: str = FRONT
+    is_heading: bool = False
 
 
 def clean(raw_pages: list[str]) -> list[Paragraph]:
@@ -31,11 +36,13 @@ def clean(raw_pages: list[str]) -> list[Paragraph]:
     pages = [_split_lines(page) for page in raw_pages]
     pages = _without_page_edges(pages)
     words = _count_words(pages)
-    return [
-        Paragraph(number, text)
-        for number, lines in enumerate(pages, start=1)
-        for text in _join_paragraphs(lines, words)
-    ]
+    paragraphs = []
+    section = FRONT
+    for number, lines in enumerate(pages, start=1):
+        for text, kind in _join_paragraphs(lines, words):
+            section = kind or section
+            paragraphs.append(Paragraph(number, text, section, is_heading=kind is not None))
+    return paragraphs
 
 
 def _split_lines(page: str) -> list[str]:
@@ -89,18 +96,25 @@ def _count_words(pages: list[list[str]]) -> Counter[str]:
     return words
 
 
-def _join_paragraphs(lines: list[str], words: Counter[str]) -> list[str]:
+def _join_paragraphs(lines: list[str], words: Counter[str]) -> list[tuple[str, str | None]]:
+    """Join lines into paragraphs. Each comes with the kind of heading it is, or None."""
     if not lines:
         return []
     # Tables and figures have many short lines, so the longer lines show how wide the text is.
     lengths = sorted(len(line) for line in lines)
     full_line = lengths[len(lengths) * 3 // 4] * SHORT_LINE
-    paragraphs = [lines[0]]
+    paragraphs = [(lines[0], heading_kind(lines[0], ""))]
     for before, line in zip(lines, lines[1:], strict=False):
-        if _starts_paragraph(before, line, full_line):
-            paragraphs.append(line)
+        text, before_kind = paragraphs[-1]
+        kind = heading_kind(line, before)
+        if (
+            kind is not None
+            or before_kind is not None
+            or _starts_paragraph(before, line, full_line)
+        ):
+            paragraphs.append((line, kind))
         else:
-            paragraphs[-1] = join_lines(paragraphs[-1], line, words)
+            paragraphs[-1] = (join_lines(text, line, words), None)
     return paragraphs
 
 

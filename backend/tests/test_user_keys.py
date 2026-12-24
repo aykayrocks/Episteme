@@ -59,18 +59,18 @@ def client(engine: Engine, tmp_path: Path, store: MemoryStore) -> Iterator[TestC
 
 
 def test_saves_a_good_key_and_forgets_it(client: TestClient, store: MemoryStore) -> None:
-    assert client.get("/api/openalex-key").json() == {"saved": False}
+    assert client.get("/api/keys/openalex").json() == {"saved": False}
 
-    response = client.put("/api/openalex-key", json={"key": " good-key\n"})
+    response = client.put("/api/keys/openalex", json={"key": " good-key\n"})
 
     assert response.json() == {"saved": True}
     assert store.saved == {("Episteme", "openalex"): "good-key"}
-    assert client.delete("/api/openalex-key").json() == {"saved": False}
+    assert client.delete("/api/keys/openalex").json() == {"saved": False}
 
 
 @pytest.mark.parametrize("key", ["bad-key", "", "two words", "ключ"])
 def test_does_not_save_a_bad_key(client: TestClient, store: MemoryStore, key: str) -> None:
-    response = client.put("/api/openalex-key", json={"key": key})
+    response = client.put("/api/keys/openalex", json={"key": key})
 
     assert response.status_code in {400, 422}
     assert response.json()["detail"]["code"] == "key_refused"

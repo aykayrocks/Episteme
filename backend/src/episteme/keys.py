@@ -10,6 +10,7 @@ from keyring.errors import KeyringError, PasswordDeleteError
 
 SERVICE = "Episteme"
 OPENALEX = "openalex"
+GEMINI = "gemini"
 
 
 class KeyStoreError(RuntimeError):

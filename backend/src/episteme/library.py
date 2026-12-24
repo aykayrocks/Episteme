@@ -4,12 +4,13 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from episteme.errors import refuse
 from episteme.models import Collection, Paper
 from episteme.search import PaperReply
 from episteme.uploads import pdf_path
@@ -28,6 +29,10 @@ class CollectionReply(BaseModel):
 class CollectionForm(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
+
+
+class Note(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20_000)]
 
 
 @router.get("/api/papers")
@@ -54,18 +59,54 @@ def save_paper(paper_id: int, request: Request) -> PaperReply:
 
 @router.delete("/api/papers/{paper_id}/saved")
 def remove_paper(paper_id: int, request: Request) -> PaperReply:
-    """Stop keeping a paper. It leaves every collection, and Episteme's copy of its PDF goes too."""
+    """Stop keeping a paper. It leaves every collection, and everything made with it goes too."""
     folder: Path = request.app.state.pdf_folder
     with Session(request.app.state.engine) as session:
         paper = _get(session, Paper, paper_id)
         file = pdf_path(folder, paper.file_hash)
         paper.bookmarked_at = paper.file_hash = paper.file_name = None
         paper.collections.clear()
+        paper.note = paper.saved_method = paper.profile = None
+        paper.questions = []
         session.commit()
         if file:
             # Windows refuses to delete a file that is open. An extra file does no harm.
             with suppress(OSError):
                 file.unlink()
+        return PaperReply.model_validate(paper)
+
+
+@router.put("/api/papers/{paper_id}/note")
+def write_note(paper_id: int, note: Note, request: Request) -> PaperReply:
+    """Save the user's own note about a paper. An empty text removes it."""
+    with Session(request.app.state.engine) as session:
+        paper = _get(session, Paper, paper_id)
+        paper.note = note.text or None
+        paper.keep()
+        session.commit()
+        return PaperReply.model_validate(paper)
+
+
+@router.put("/api/papers/{paper_id}/saved-method")
+def save_method(paper_id: int, request: Request) -> PaperReply:
+    """Keep a copy of the methodology. It stays as it is, even if the profile is made again."""
+    with Session(request.app.state.engine) as session:
+        paper = _get(session, Paper, paper_id)
+        method = (paper.profile or {}).get("answers", {}).get("methodology")
+        if method is None or method["state"] != "found":
+            raise refuse(409, "no_method", "This paper has no methodology to save yet.")
+        paper.saved_method = method
+        paper.keep()
+        session.commit()
+        return PaperReply.model_validate(paper)
+
+
+@router.delete("/api/papers/{paper_id}/saved-method")
+def forget_method(paper_id: int, request: Request) -> PaperReply:
+    with Session(request.app.state.engine) as session:
+        paper = _get(session, Paper, paper_id)
+        paper.saved_method = None
+        session.commit()
         return PaperReply.model_validate(paper)
 
 
@@ -131,7 +172,7 @@ def _get[Row: (Paper, Collection)](session: Session, table: type[Row], id_: int)
     row = session.get(table, id_)
     if row is None:
         message = f"This {table.__name__.lower()} no longer exists. Reload the page."
-        raise HTTPException(404, {"code": "not_found", "message": message})
+        raise refuse(404, "not_found", message)
     return row
 
 
@@ -140,4 +181,4 @@ def _commit_name(session: Session, name: str) -> None:
         session.commit()
     except IntegrityError as error:
         message = f"You already have a collection called “{name}”."
-        raise HTTPException(409, {"code": "name_taken", "message": message}) from error
+        raise refuse(409, "name_taken", message) from error

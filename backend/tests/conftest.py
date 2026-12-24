@@ -5,12 +5,14 @@ from pathlib import Path
 
 import httpx2
 import pytest
+from fake_gemini import FakeGemini
 from fake_openalex import FakeOpenAlex
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from episteme.app import create_app
 from episteme.database import create_database_engine, upgrade_database
+from episteme.gemini import Gemini
 from episteme.openalex import OpenAlex
 
 
@@ -33,8 +35,17 @@ def website() -> FakeOpenAlex:
 
 
 @pytest.fixture
-def client(engine: Engine, tmp_path: Path, website: FakeOpenAlex) -> Iterator[TestClient]:
+def google() -> FakeGemini:
+    return FakeGemini()
+
+
+@pytest.fixture
+def client(
+    engine: Engine, tmp_path: Path, website: FakeOpenAlex, google: FakeGemini
+) -> Iterator[TestClient]:
     openalex = OpenAlex(lambda: "my-key", transport=httpx2.MockTransport(website))
-    app = create_app(engine, tmp_path / "pdfs", openalex)
+    gemini = Gemini(lambda: "my-gemini-key", transport=httpx2.MockTransport(google))
+    gemini.wait = 0
+    app = create_app(engine, tmp_path / "pdfs", openalex, gemini)
     with TestClient(app, base_url="http://127.0.0.1") as client:
         yield client

@@ -9,8 +9,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select, update
 from sqlalchemy.orm import Session
 
+from episteme.errors import LimitReached
 from episteme.models import Paper, SavedSearch, now
-from episteme.openalex import LimitReached, OpenAlex, SearchRequest, read_work
+from episteme.openalex import OpenAlex, SearchRequest, read_work
 
 
 def test_finds_papers_and_keeps_them(client: TestClient, engine: Engine) -> None:
