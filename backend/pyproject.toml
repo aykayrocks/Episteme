@@ -1,0 +1,40 @@
+[project]
+name = "episteme"
+version = "0.1.0"
+description = "Discover, understand and compare academic research on your own computer."
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20",
+    "fastapi>=0.168",
+    "platformdirs>=4.16",
+    "sqlalchemy>=2.1",
+    "uvicorn>=0.58",
+]
+
+[project.scripts]
+episteme = "episteme.__main__:main"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.2",
+    "mypy>=2.5",
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
