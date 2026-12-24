@@ -1,4 +1,4 @@
-import type { Answer, Paper } from './api.ts'
+import type { Answer, Paper, Quote } from './api.ts'
 
 // The backend uses these names when a paper's own headings do not tell us more.
 const UNKNOWN_SECTIONS = ['front', 'other']
@@ -22,20 +22,27 @@ export function AnswerText({ answer, paper }: Props) {
         <summary>
           {answer.quotes.length === 1 ? 'Quote' : 'Quotes'} from the paper ({answer.quotes.length})
         </summary>
-        {answer.quotes.map((quote) => (
-          <blockquote key={quote.text}>
-            {quote.text}
-            <footer>
-              <QuotePlace page={quote.page} section={quote.section} paper={paper} />
-            </footer>
-          </blockquote>
-        ))}
+        <Quotes quotes={answer.quotes} paper={paper} />
       </details>
     </>
   )
 }
 
-type PlaceProps = { page: number | null; section: string; paper: Paper }
+type QuotesProps = { quotes: Quote[]; paper: Pick<Paper, 'id' | 'file_name'> }
+
+/** The paper's own sentences, each with a link to its page. */
+export function Quotes({ quotes, paper }: QuotesProps) {
+  return quotes.map((quote) => (
+    <blockquote key={quote.text}>
+      {quote.text}
+      <footer>
+        <QuotePlace page={quote.page} section={quote.section} paper={paper} />
+      </footer>
+    </blockquote>
+  ))
+}
+
+type PlaceProps = { page: number | null; section: string; paper: QuotesProps['paper'] }
 
 function QuotePlace({ page, section, paper }: PlaceProps) {
   if (page === null) return 'From the abstract'

@@ -366,3 +366,148 @@ section > .row .chip {
 .facts .link {
   margin: 0;
 }
+
+fieldset {
+  margin: 1rem 0;
+  padding: 0;
+  border: none;
+}
+
+legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.picks {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0 1rem;
+  max-height: 24rem;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.picks li + li {
+  border-top: 1px solid var(--line);
+}
+
+.picks label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.6rem 0;
+  overflow-wrap: anywhere;
+}
+
+.picks .facts {
+  display: block;
+}
+
+.topic {
+  margin-top: 2rem;
+}
+
+.topic h2 {
+  margin-bottom: 0.5rem;
+}
+
+/* A chart of counts. All bars start at the same line, so their lengths are easy to compare. */
+.bar summary {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  color: var(--text);
+}
+
+/* Shows that a row opens. */
+.bar-name::before {
+  content: '▸ ' / '';
+  color: var(--accent);
+}
+
+[open] > summary > .bar-name::before {
+  content: '▾ ' / '';
+}
+
+.bar summary:hover .bar-name,
+.name summary:hover .bar-name {
+  text-decoration: underline;
+}
+
+.bar-name {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.bar-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  /* Leaves room for the number after a bar of full length. */
+  padding-right: 2rem;
+  border-left: 1px solid var(--line);
+}
+
+.bar-fill {
+  flex: none;
+  height: 0.9rem;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0;
+}
+
+.bar-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.bar ul,
+.name ul {
+  margin: 0.25rem 0 1rem;
+  padding: 0.75rem 1rem 0.75rem 2rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.bar li p,
+.name li p {
+  margin: 0.25rem 0;
+}
+
+.singles {
+  margin-top: 0.75rem;
+}
+
+.name summary {
+  padding: 0.2rem 0 0.2rem 1rem;
+  color: var(--text);
+  list-style: none;
+}
+
+.for-screen-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 30rem) {
+  nav {
+    gap: 1rem;
+    font-size: 0.95rem;
+  }
+
+  .bar summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+  }
+
+  .bar-name {
+    text-align: left;
+  }
+}

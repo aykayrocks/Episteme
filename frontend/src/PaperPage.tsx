@@ -84,6 +84,13 @@ export function PaperPage({ paperId }: { paperId: number }) {
   return (
     <>
       <PaperCard paper={paper} />
+      {/* Only a paper that OpenAlex knows has a citation count, and only such a paper has a list
+          of references. */}
+      {paper.cited_by_count !== null && (
+        <p>
+          <a href={`#compare/${paperId}`}>Compare it with the papers it cites</a>
+        </p>
+      )}
 
       {(!profile || reply.is_outdated || wantsNew) && !waitingFor && !needsKey && (
         <MakeProfile

@@ -134,7 +134,7 @@ def get_profile(paper_id: int, request: Request) -> ProfileReply:
 
 @router.post("/profile")
 def make_profile(paper_id: int, request: Request) -> ProfileReply:
-    sentences, source = _read_paper(request, paper_id)
+    sentences, source = read_paper(request, paper_id)
     reply, model = _ask(request, PROFILE_TASK, sentences)
     finder = QuoteFinder(sentences)
     try:
@@ -159,7 +159,7 @@ def make_profile(paper_id: int, request: Request) -> ProfileReply:
 @router.post("/questions")
 def ask_question(paper_id: int, new: NewQuestion, request: Request) -> ProfileReply:
     """Answer the user's own question from the paper. The same question again replaces the old."""
-    sentences, source = _read_paper(request, paper_id)
+    sentences, source = read_paper(request, paper_id)
     form = DRAFT_FORM | {"description": "The answer to the reader's question."}
     reply, _ = _ask(request, f"{QUESTION_TASK}\nThe question: {new.text}", sentences, form)
     try:
@@ -202,7 +202,7 @@ def _reply(paper: Paper) -> ProfileReply:
     )
 
 
-def _read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]:
+def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]:
     """Read the user's PDF. Without one, or if it is a scan, the abstract has to do."""
     folder: Path = request.app.state.pdf_folder
     with Session(request.app.state.engine) as session:

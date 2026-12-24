@@ -6,7 +6,8 @@ runs on your own computer.
 **Status:** Paper discovery works: search any topic, paste a link or upload a PDF, then save
 papers and group them into collections. The paper profile works too: short answers about a paper,
 each with a quote that Episteme has looked up in the paper, plus your questions, notes and saved
-methodologies. Comparing papers is next.
+methodologies. You can also compare up to 15 papers and see which methods, datasets, measures,
+regions and assumptions they share. Trends and research gaps are next.
 
 ## How it fits together
 
@@ -32,7 +33,18 @@ When you ask for a profile:
    part. If the paper does not say something, the page shows "Not stated".
 4. `answers.py` looks up each quote. If it is not in the paper, the page does not show the answer.
 
-**What goes to Google:** the text of the paper, only after you press the button. On a free key,
+When you compare papers:
+
+1. Each paper needs a profile. Finished profiles are used again, so they cost nothing. The page says
+   how many Gemini requests are left to make before it starts.
+2. In one request, Gemini reads the profiles and says which words mean the same thing, such as
+   "ANOVA" and "analysis of variance".
+3. `compare.py` looks up those words in each paper and does the counting. Click a bar in the chart to
+   see the papers and quotes behind it.
+
+A count is only about the papers you picked, never about a whole field.
+
+**What goes to Google:** the text of the paper, and the profiles when you compare, only after you press the button. On a free key,
 Google may use that text to improve its products and people may read it, so do not send a paper that
 is secret or not published yet. Google also says that you must be 18 or older, that the service is
 not for consumer use, and that free use is not allowed for apps offered to people in the EEA,
@@ -91,14 +103,16 @@ You can search straight away. OpenAlex allows about 100 searches a day without a
 Credential Manager, never in the project.
 
 The page asks for a free [Gemini key](https://aistudio.google.com/apikey) when you make your first
-profile. In December 2026 a free key allowed 20 requests a day for each AI model. A profile or a
-question is one request.
+profile. In December 2026 a free key allowed 20 requests a day for each AI model. A profile, a
+question or a comparison is one request.
 
 ## Known limitations
 
 - **A daily limit on profiles and questions.** Episteme uses Gemini's free plan, so nobody has to
   pay. When the better models are used up for the day, a simpler one takes over and makes more
   mistakes. When that one is used up too, you have to wait until the next day.
+- **A comparison can miss things.** It only knows what the profiles say, so a count can be too low.
+  Papers without a PDF are read from their abstract, which leaves a lot out.
 - **Symbols, tables and scans.** Some Greek letters come out wrong, most tables and formulas are left
   out, and a scan has no text to read.
 
@@ -143,6 +157,7 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/gemini.py` | Talks to Gemini |
 | `backend/src/episteme/answers.py` | Looks up every quote in the paper |
 | `backend/src/episteme/profile.py` | Makes profiles and answers questions |
+| `backend/src/episteme/compare.py` | Compares papers and counts what they share |
 | `backend/src/episteme/links.py` | Finds the paper's ID in a link |
 | `backend/src/episteme/openalex.py` | Talks to OpenAlex |
 | `backend/src/episteme/user_keys.py`, `keys.py` | Save the user's own keys safely |
@@ -155,6 +170,8 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `frontend/src/SearchFilters.tsx` | The order and the filters of a search |
 | `frontend/src/LibraryPage.tsx` | My papers: everything the user saved |
 | `frontend/src/PaperPage.tsx`, `AnswerText.tsx` | The profile, questions and note of one paper |
+| `frontend/src/ComparePage.tsx` | Pick papers to compare |
+| `frontend/src/ComparisonPage.tsx` | The charts of one comparison |
 | `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |
 | `frontend/src/library.ts`, `LibraryProvider.tsx` | Tell every part of the page what is saved |
 | `frontend/src/PaperCard.tsx`, `PaperActions.tsx` | One paper, with its buttons |
