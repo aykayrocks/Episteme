@@ -3,6 +3,7 @@
 The PDF stays on this computer. OpenAlex only sees a DOI we found in it, or what the user typed.
 """
 
+import copy
 import hashlib
 from contextlib import suppress
 from pathlib import Path
@@ -17,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from episteme.errors import SourceError, explain, refuse
 from episteme.links import Identifier, UnknownLink, read_input
-from episteme.models import Paper
+from episteme.models import Comparison, Paper
 from episteme.openalex import OpenAlex, PaperRecord, SearchRequest
 from episteme.paper_text import clean
 from episteme.pdf import PdfClues, is_title_near_start, letters, read_clues, read_pdf
@@ -229,6 +230,7 @@ def _join(session: Session, folder: Path, uploaded: Paper, record: PaperRecord) 
         known.collections += [one for one in uploaded.collections if one not in known.collections]
         known.keep()
         known.take_over(uploaded)
+        _move_comparisons(session, uploaded.id, known.id)
         session.delete(uploaded)
         session.flush()  # Two papers may not hold the same file, not even for a moment.
         if old_file := pdf_path(folder, known.file_hash):
@@ -239,6 +241,23 @@ def _join(session: Session, folder: Path, uploaded: Paper, record: PaperRecord) 
     session.flush()
     [paper] = save_papers(session, [record])
     return paper
+
+
+def _move_comparisons(session: Session, old_id: int, new_id: int) -> None:
+    """Let comparisons that are about one record of a paper point to another record of it."""
+    for comparison in session.scalars(select(Comparison)):
+        result = copy.deepcopy(comparison.result)
+        mentions = [
+            one for items in result["topics"].values() for item in items for one in item["mentions"]
+        ]
+        for paper in result["papers"]:
+            if paper["id"] == old_id:
+                paper["id"] = new_id
+        for mention in mentions:
+            if mention["paper_id"] == old_id:
+                mention["paper_id"] = new_id
+        if result != comparison.result:
+            comparison.result = result
 
 
 def _save_file(folder: Path, file_hash: str, content: bytes) -> None:

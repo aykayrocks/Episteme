@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from episteme.answers import Answer
 from episteme.errors import SourceError, explain, refuse
 from episteme.links import Identifier, UnknownLink, read_input
-from episteme.models import Paper, SavedSearch, now
+from episteme.models import Comparison, Paper, SavedSearch, now
 from episteme.openalex import (
     PAGE_SIZE,
     Kind,
@@ -177,15 +177,17 @@ def _remember(
 def remove_unused_papers(session: Session) -> None:
     """Delete papers that only appeared in old searches, so the database does not fill up.
 
-    A paper stays if a recent search found it or the user kept it. Everything the user can do with
-    a paper, such as adding it to a collection, must also call Paper.keep().
+    A paper stays if a recent search found it, a comparison is about it or the user kept it. Without
+    its row, a new paper could get the same ID, and the comparison would show the wrong paper.
+    Everything the user can do with a paper, such as adding it to a collection, must also call
+    Paper.keep().
     """
     session.flush()
-    in_recent_searches = {
-        id_ for ids in session.scalars(select(SavedSearch.paper_ids)) for id_ in ids
-    }
+    in_use = {id_ for ids in session.scalars(select(SavedSearch.paper_ids)) for id_ in ids}
+    for comparison in session.scalars(select(Comparison)):
+        in_use |= {paper["id"] for paper in comparison.result["papers"]}
     not_kept = session.scalars(select(Paper.id).where(Paper.bookmarked_at.is_(None)))
-    unused = [id_ for id_ in not_kept if id_ not in in_recent_searches]
+    unused = [id_ for id_ in not_kept if id_ not in in_use]
     for start in range(0, len(unused), 500):
         session.execute(delete(Paper).where(Paper.id.in_(unused[start : start + 500])))
 

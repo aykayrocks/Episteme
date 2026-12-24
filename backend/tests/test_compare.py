@@ -1,17 +1,20 @@
 """Check that a comparison counts only what the papers really say."""
 
+import copy
 from typing import Any
 
 import httpx2
+import pytest
 from fake_gemini import FakeGemini
 from fake_openalex import RECORDED, FakeOpenAlex
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
+from test_uploads import make_pdf, send
 
 from episteme.answers import Answer, Quote
-from episteme.compare import TOPICS
+from episteme.compare import TOPICS, _says
 from episteme.models import Paper
 from episteme.profile import PARTS, Profile, Source
 
@@ -134,3 +137,69 @@ def test_lists_the_references_of_a_paper(client: TestClient, website: FakeOpenAl
 
     assert len(references) == len(RECORDED["results"])
     assert website.requests[-1].url.params["filter"] == "openalex:W1|W2"
+
+
+@pytest.mark.parametrize(
+    ("text", "words", "is_there"),
+    [
+        ("We used unsupervised learning.", "supervised learning", False),
+        ("The inaccuracy was high.", "accuracy", False),
+        ("We used super- vised learning.", "supervised learning", True),
+        ("We ran two linear regressions.", "linear regression", True),
+    ],
+)
+def test_long_words_must_begin_where_a_word_begins(text: str, words: str, is_there: bool) -> None:
+    assert _says(text, words) is is_there
+
+
+def test_says_that_its_times_are_in_utc(
+    client: TestClient, engine: Engine, google: FakeGemini
+) -> None:
+    ids = [add_paper(engine, title, "ANOVA") for title in ("Sleep", "Memory")]
+    google.written = written()
+    client.post("/api/comparisons", json={"paper_ids": ids})
+
+    [comparison] = client.get("/api/comparisons").json()
+
+    assert comparison["made_at"].endswith("Z")
+
+
+def test_a_compared_paper_keeps_its_place_after_it_is_removed(
+    client: TestClient, engine: Engine, google: FakeGemini
+) -> None:
+    ids = [add_paper(engine, title, "ANOVA") for title in ("Sleep", "Memory")]
+    google.written = written()
+    client.post("/api/comparisons", json={"paper_ids": ids})
+    client.delete(f"/api/papers/{ids[1]}/saved")
+
+    # A search clears out unused papers. A new paper must not get the ID of the removed one.
+    client.get("/api/search", params={"q": "protein"})
+
+    assert client.get(f"/api/papers/{ids[1]}/profile").json()["paper"]["title"] == "Memory"
+
+
+def test_a_comparison_follows_a_pdf_that_the_user_identifies(
+    client: TestClient, engine: Engine, website: FakeOpenAlex, google: FakeGemini
+) -> None:
+    work = RECORDED["results"][1]
+    known = client.get("/api/search", params={"q": "protein"}).json()["papers"][1]["id"]
+    website.answer = lambda: httpx2.Response(404)
+    uploaded = send(client, make_pdf("Draft")).json()["paper"]["id"]
+    with Session(engine) as session:
+        other = session.get_one(Paper, add_paper(engine, "Sleep", "ANOVA"))
+        paper = session.get_one(Paper, uploaded)
+        profile = copy.deepcopy(other.profile) or {}
+        profile["source"]["file_hash"] = paper.file_hash
+        paper.profile = profile
+        ids = [other.id, paper.id]
+        session.commit()
+    google.written = written(("ANOVA", [(1, "ANOVA"), (2, "ANOVA")]))
+    client.post("/api/comparisons", json={"paper_ids": ids})
+
+    website.answer = lambda: httpx2.Response(200, json=work)
+    client.put(f"/api/uploads/{uploaded}/paper", json={"text": work["doi"]})
+
+    [comparison] = client.get("/api/comparisons").json()
+    assert [one["id"] for one in comparison["result"]["papers"]] == [ids[0], known]
+    [anova] = comparison["result"]["topics"]["techniques"]
+    assert [one["paper_id"] for one in anova["mentions"]] == [ids[0], known]
