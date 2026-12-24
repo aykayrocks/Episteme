@@ -130,7 +130,9 @@ export function SearchPage() {
     if (results && wanted.words.trim()) search(wanted, 1)
   }
 
-  const needsKey = problem?.code === 'key_refused' || problem?.code === 'limit_reached'
+  // Someone who has a key already can only wait when the allowance is used up.
+  const needsKey =
+    problem?.code === 'key_refused' || (problem?.code === 'limit_reached' && !hasKey)
   // Searching works without a key, so we ask for one only when the free searches run out.
   const showKeyForm = isKeyFormOpen || needsKey
 

@@ -76,6 +76,10 @@ beforeEach(() => {
       current = { ...current, paper: { ...paper, saved_method: method } }
       return Promise.resolve(Response.json(current.paper))
     }
+    if (address.endsWith('/saved')) {
+      current = { paper: { ...paper, is_saved: false }, profile: null, questions: [], is_outdated: false }
+      return Promise.resolve(Response.json(current.paper))
+    }
     if (address.endsWith('/note')) return Promise.resolve(Response.json(current.paper))
     return Promise.resolve(Response.json(current))
   })
@@ -154,4 +158,41 @@ test('saves the methodology and a note', async () => {
   await waitFor(() =>
     expect(sent).toEqual(['PUT /api/papers/7/saved-method', 'PUT /api/papers/7/note']),
   )
+})
+
+test('empties the page when the user removes the paper', async () => {
+  vi.stubGlobal('confirm', () => true)
+  current = { ...current, paper: { ...paper, note: 'Good.' }, profile }
+  show()
+  await screen.findByText('Students kept a diary.')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+  await waitFor(() => expect(screen.queryByText('Students kept a diary.')).toBeNull())
+  const note = await screen.findByLabelText<HTMLTextAreaElement>('Your note')
+  expect(note.value).toBe('')
+})
+
+test('keeps a note that is not saved yet when the user visits another page', async () => {
+  show()
+  fireEvent.change(await screen.findByLabelText('Your note'), { target: { value: 'Half a tho' } })
+  cleanup()
+
+  show()
+
+  const note = await screen.findByLabelText<HTMLTextAreaElement>('Your note')
+  expect(note.value).toBe('Half a tho')
+  expect(screen.getByText('Not saved yet')).toBeTruthy()
+})
+
+test('empties the question box after an answer', async () => {
+  current = { ...current, profile }
+  show()
+  const box = await screen.findByLabelText<HTMLInputElement>('Your own question')
+  fireEvent.change(box, { target: { value: 'Who paid?' } })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+
+  await screen.findByRole('heading', { name: 'Who paid?' })
+  await waitFor(() => expect(box.value).toBe(''))
 })

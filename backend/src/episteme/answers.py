@@ -18,6 +18,9 @@ SHORTEST_QUOTE = 15
 MOST_SENTENCES = 4
 
 
+NUMBER_WORDS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+
+
 class Quote(BaseModel):
     text: str
     page: int | None
@@ -49,7 +52,11 @@ class QuoteFinder:
         for sentence in sentences:
             self._starts.append(len(self._row))
             self._row += letters(sentence.text)
-        self._numbers = set(re.findall(r"\d+", " ".join(one.text for one in sentences)))
+        text = " ".join(one.text for one in sentences)
+        # The AI may write "three" as 3, and 1234 as 1,234 or the other way round.
+        self._numbers = set(re.findall(r"\d+", text) + re.findall(r"\d+", _join_thousands(text)))
+        words = set(re.findall(r"[a-z]+", text.lower()))
+        self._numbers |= {str(n) for n, word in enumerate(NUMBER_WORDS, start=2) if word in words}
 
     def find(self, quote: str) -> Quote | None:
         """Return the whole sentences that hold this quote, or None if the paper does not."""
@@ -81,8 +88,13 @@ class QuoteFinder:
         # numbers begin, because "0.9523" can be 0.95 with a reference to source 23 stuck to it.
         has_strange_number = any(
             not any(known.startswith(number) for known in self._numbers)
-            for number in re.findall(r"\d+", text)
+            for number in re.findall(r"\d+", _join_thousands(text))
         )
         if not quotes or has_strange_number:
             return Answer(state="unconfirmed")
         return Answer(state="found", text=text, quotes=quotes)
+
+
+def _join_thousands(text: str) -> str:
+    """Write 1,234 as 1234."""
+    return re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)

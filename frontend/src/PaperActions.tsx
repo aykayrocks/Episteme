@@ -10,8 +10,10 @@ import {
 } from './api.ts'
 import { useLibrary } from './library.ts'
 
+type Props = { paper: Paper; onRemoved?: () => void }
+
 /** The buttons under a paper: save it, remove it, and choose its collections. */
-export function PaperActions({ paper }: { paper: Paper }) {
+export function PaperActions({ paper, onRemoved }: Props) {
   const { collections, reload } = useLibrary()
   const [isChoosing, setIsChoosing] = useState(false)
   const [isBusy, setIsBusy] = useState(false)
@@ -38,7 +40,11 @@ export function PaperActions({ paper }: { paper: Paper }) {
       paper.file_name && 'Episteme will delete its copy of the PDF. Your own file is not touched.',
     ].filter(Boolean)
     const question = ['Remove this paper from My papers?', ...losses].join(' ')
-    if (losses.length === 0 || window.confirm(question)) void run(() => removePaper(paper.id))
+    if (losses.length > 0 && !window.confirm(question)) return
+    void run(async () => {
+      await removePaper(paper.id)
+      onRemoved?.()
+    })
   }
 
   function addNew(event: FormEvent) {

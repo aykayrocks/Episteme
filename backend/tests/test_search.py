@@ -1,6 +1,10 @@
 """Check topic search with a recorded OpenAlex reply, so tests are repeatable and cost nothing."""
 
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from pathlib import Path
+from threading import Barrier
 
 import httpx2
 import pytest
@@ -222,3 +226,33 @@ def test_reads_an_incomplete_paper() -> None:
     assert record.abstract == "Words come back"
     assert record.url is None
     assert record.authors == []
+
+
+def test_the_user_can_save_a_paper_while_a_search_is_waiting(
+    client: TestClient, database_path: Path, website: FakeOpenAlex
+) -> None:
+    client.get("/api/search", params={"q": "protein"})
+
+    def answer() -> httpx2.Response:
+        # Another part of Episteme changes the database before OpenAlex answers.
+        with sqlite3.connect(database_path, timeout=0) as other:
+            other.execute("UPDATE papers SET note = 'Read this'")
+        return httpx2.Response(200, json=RECORDED)
+
+    website.answer = answer
+
+    assert client.get("/api/search", params={"q": "sleep"}).status_code == 200
+
+
+def test_the_same_search_twice_at_once(client: TestClient, website: FakeOpenAlex) -> None:
+    both_are_waiting = Barrier(2, timeout=5)
+
+    def answer() -> httpx2.Response:
+        both_are_waiting.wait()
+        return httpx2.Response(200, json=RECORDED)
+
+    website.answer = answer
+    with ThreadPoolExecutor() as pool:
+        replies = list(pool.map(lambda q: client.get(f"/api/search?q={q}"), ["air", "air"]))
+
+    assert [reply.status_code for reply in replies] == [200, 200]

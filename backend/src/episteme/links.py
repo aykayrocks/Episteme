@@ -61,7 +61,7 @@ def read_input(text: str) -> Identifier | Words:
 
 def clean_doi(text: str) -> str:
     """Write a DOI in one standard way, so that the same paper always matches itself."""
-    doi = text.lower().rstrip(".,;:'\"”’*")
+    doi = text.lower().rstrip(".,;:'\"”’*/")
     # A closing bracket belongs to the DOI only if the DOI also opened one.
     while doi.endswith((")", "]")) and doi.count("(") + doi.count("[") < (
         doi.count(")") + doi.count("]")

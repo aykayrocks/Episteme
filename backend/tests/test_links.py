@@ -12,6 +12,7 @@ LIAR_ARXIV = "10.48550/arxiv.1705.00648"
     ("text", "kind", "value"),
     [
         ("https://doi.org/10.18653/v1/P17-2067", "doi", LIAR),
+        ("https://doi.org/10.18653/v1/P17-2067/", "doi", LIAR),
         ("  doi: 10.18653/v1/P17-2067. ", "doi", LIAR),
         ("https://aclanthology.org/P17-2067/", "doi", LIAR),
         ("https://aclanthology.org/P17-2067.pdf", "doi", LIAR),

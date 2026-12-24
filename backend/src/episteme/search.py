@@ -146,9 +146,10 @@ def _remember(
     session: Session, name: str, ask: Callable[[], SearchResult]
 ) -> tuple[int, list[Paper]]:
     """Return the saved answer from the last day, or ask OpenAlex and save what it says."""
-    session.execute(delete(SavedSearch).where(SavedSearch.fetched_at < now() - KEEP_SEARCHES_FOR))
-
-    saved = session.get(SavedSearch, name)
+    oldest = now() - KEEP_SEARCHES_FOR
+    saved = session.scalar(
+        select(SavedSearch).where(SavedSearch.request == name, SavedSearch.fetched_at >= oldest)
+    )
     if saved:
         found = session.scalars(select(Paper).where(Paper.id.in_(saved.paper_ids)))
         by_id = {paper.id: paper for paper in found}
@@ -158,6 +159,12 @@ def _remember(
         result = ask()
     except SourceError as error:
         raise explain(error) from error
+    # The first change locks the database for everyone else until the commit. So nothing may change
+    # before OpenAlex has answered, which can take many seconds. The same search may have been
+    # saved while we waited.
+    session.execute(
+        delete(SavedSearch).where((SavedSearch.fetched_at < oldest) | (SavedSearch.request == name))
+    )
     papers = save_papers(session, result.records)
     session.add(
         SavedSearch(request=name, total=result.total, paper_ids=[paper.id for paper in papers])

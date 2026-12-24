@@ -39,6 +39,8 @@ class PdfFile:
     # The raw text of each page we read, in order.
     pages: list[str]
     page_count: int
+    # True if one or more pages are missing, because they are damaged or the file is too long.
+    is_partial: bool
 
 
 def read_clues(content: bytes, file_name: str) -> PdfClues:
@@ -80,6 +82,7 @@ def read_pdf(content: bytes, most_pages: int) -> PdfFile:
     properties: dict[str, str] = {}
     pages: list[str] = []
     page_count = 0
+    damaged_pages = 0
     # Damaged and locked files make pypdf fail in many different ways. The user can still keep
     # such a file, so we carry on with whatever we could read.
     try:
@@ -89,10 +92,17 @@ def read_pdf(content: bytes, most_pages: int) -> PdfFile:
             properties["all"] = "\n".join(str(value) for value in details.values())
         page_count = len(reader.pages)
         for page in reader.pages[:most_pages]:
-            pages.append(_read_page(page))
+            try:
+                pages.append(_read_page(page))
+            except Exception as error:
+                # One damaged page must not cost the user the pages after it.
+                logging.getLogger(__name__).warning("Could not read a page of a PDF: %r", error)
+                pages.append("")
+                damaged_pages += 1
     except Exception as error:
         logging.getLogger(__name__).warning("Could not read all of a PDF: %r", error)
-    return PdfFile(properties, pages, page_count)
+    is_partial = damaged_pages > 0 or len(pages) < page_count
+    return PdfFile(properties, pages, page_count, is_partial)
 
 
 def _read_page(page: PageObject) -> str:

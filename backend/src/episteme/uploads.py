@@ -103,7 +103,11 @@ def open_pdf(paper_id: int, request: Request) -> FileResponse:
             media_type="application/pdf",
             filename=paper.file_name,
             content_disposition_type="inline",
-            headers={"X-Content-Type-Options": "nosniff"},
+            headers={
+                "X-Content-Type-Options": "nosniff",
+                # Otherwise the browser could keep a copy of a PDF that the user has removed.
+                "Cache-Control": "no-store",
+            },
         )
 
 
