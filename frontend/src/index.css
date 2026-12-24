@@ -356,3 +356,7 @@ section > .row .chip {
 .problem {
   color: light-dark(#a32020, #ffa3a3);
 }
+
+.facts .link {
+  margin: 0;
+}
