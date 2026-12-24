@@ -30,7 +30,12 @@ export function PaperCard({ paper: given }: { paper: Paper }) {
             {paper.cited_by_count === 1 ? 'time' : 'times'}
           </span>
         )}
-        {paper.file_name && <PaperLink href={`/api/uploads/${paper.id}/pdf`}>Your PDF</PaperLink>}
+        {paper.file_name && (
+          <>
+            <PaperLink href={`/api/uploads/${paper.id}/pdf`}>Your PDF</PaperLink>
+            <a href={`#text/${paper.id}`}>Text of your PDF</a>
+          </>
+        )}
         {paper.pdf_url && <PaperLink href={paper.pdf_url}>Free PDF</PaperLink>}
       </p>
       <PaperActions paper={paper} />

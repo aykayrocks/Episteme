@@ -39,6 +39,12 @@ export type UploadReply = {
   problem: string | null
 }
 
+export type PaperText = {
+  title: string
+  page_count: number
+  pages: { number: number; before: string; paragraphs: string[] }[]
+}
+
 export type SearchForm = { words: string; author: string; yearFrom: string; yearTo: string }
 
 /** A problem the backend explained in words that the user can read. */
@@ -94,6 +100,8 @@ export const addToCollection = (collectionId: number, paperId: number) =>
 
 export const takeFromCollection = (collectionId: number, paperId: number) =>
   ask<Paper>(`/api/collections/${collectionId}/papers/${paperId}`, { method: 'DELETE' })
+
+export const readPdfText = (paperId: number) => ask<PaperText>(`/api/uploads/${paperId}/text`)
 
 /** Say which paper a PDF is, with its title, a link or a DOI. */
 export function correctPdf(paperId: number, text: string): Promise<UploadReply> {

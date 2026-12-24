@@ -195,6 +195,24 @@ nav a[aria-current] {
   overflow-wrap: anywhere;
 }
 
+.raw {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.page-text p {
+  overflow-wrap: anywhere;
+}
+
+.page-text h3 {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+  color: var(--quiet);
+}
+
 .panel label {
   display: block;
   margin-bottom: 0.75rem;

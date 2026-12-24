@@ -18,10 +18,13 @@ from sqlalchemy.orm import Session
 from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import Paper
 from episteme.openalex import OpenAlex, PaperRecord, SearchRequest, SourceError
-from episteme.pdf import PdfClues, is_title_near_start, letters, read_clues
+from episteme.paper_text import clean
+from episteme.pdf import PdfClues, is_title_near_start, letters, read_clues, read_pdf
 from episteme.search import PaperReply, explain, save_papers
 
 LARGEST_PDF = 50 * 1024 * 1024
+# Longer than nearly every paper. A whole book would keep the backend busy for minutes.
+MOST_PAGES = 200
 
 router = APIRouter()
 
@@ -32,6 +35,19 @@ class UploadReply(BaseModel):
     recognised: bool
     # Set when OpenAlex could not be asked. The PDF is kept all the same.
     problem: str | None = None
+
+
+class PageText(BaseModel):
+    number: int
+    before: str
+    paragraphs: list[str]
+
+
+class TextReply(BaseModel):
+    title: str
+    # The number of pages in the file. We read at most MOST_PAGES of them.
+    page_count: int
+    pages: list[PageText]
 
 
 class Correction(BaseModel):
@@ -66,9 +82,7 @@ def correct(paper_id: int, correction: Correction, request: Request) -> UploadRe
     state = request.app.state
     record = _find(state.openalex, correction.text)
     with Session(state.engine) as session:
-        paper = session.get(Paper, paper_id)
-        if paper is None or paper.file_hash is None:
-            raise _refuse(404, "not_found", "Episteme does not have this PDF.")
+        paper = _get_paper(session, paper_id)
         if paper.openalex_id and not (record and record.openalex_id == paper.openalex_id):
             paper = _take_out(session, paper)
         if record:
@@ -82,17 +96,50 @@ def correct(paper_id: int, correction: Correction, request: Request) -> UploadRe
 @router.get("/api/uploads/{paper_id}/pdf")
 def open_pdf(paper_id: int, request: Request) -> FileResponse:
     with Session(request.app.state.engine) as session:
-        paper = session.get(Paper, paper_id)
-        path = pdf_path(request.app.state.pdf_folder, paper.file_hash) if paper else None
-        if paper is None or path is None or not path.is_file():
-            raise _refuse(404, "not_found", "Episteme does not have this PDF.")
+        paper = _get_paper(session, paper_id)
         return FileResponse(
-            path,
+            _find_file(request, paper),
             media_type="application/pdf",
             filename=paper.file_name,
             content_disposition_type="inline",
             headers={"X-Content-Type-Options": "nosniff"},
         )
+
+
+@router.get("/api/uploads/{paper_id}/text")
+def read_text(paper_id: int, request: Request) -> TextReply:
+    """Give the text of a PDF page by page, before and after cleaning."""
+    with Session(request.app.state.engine) as session:
+        paper = _get_paper(session, paper_id)
+        title, path = paper.title, _find_file(request, paper)
+    file = read_pdf(path.read_bytes(), MOST_PAGES)
+    paragraphs = clean(file.pages)
+    return TextReply(
+        title=title,
+        page_count=file.page_count,
+        pages=[
+            PageText(
+                number=number,
+                before=raw,
+                paragraphs=[one.text for one in paragraphs if one.page == number],
+            )
+            for number, raw in enumerate(file.pages, start=1)
+        ],
+    )
+
+
+def _get_paper(session: Session, paper_id: int) -> Paper:
+    paper = session.get(Paper, paper_id)
+    if paper is None or paper.file_hash is None:
+        raise _refuse(404, "not_found", "Episteme does not have this PDF.")
+    return paper
+
+
+def _find_file(request: Request, paper: Paper) -> Path:
+    path = pdf_path(request.app.state.pdf_folder, paper.file_hash)
+    if path is None or not path.is_file():
+        raise _refuse(404, "not_found", "Episteme does not have this PDF.")
+    return path
 
 
 def _keep(

@@ -3,6 +3,7 @@ import { fetchHealth, type Health } from './health.ts'
 import { LibraryPage } from './LibraryPage.tsx'
 import { LibraryProvider } from './LibraryProvider.tsx'
 import { SearchPage } from './SearchPage.tsx'
+import { TextPage } from './TextPage.tsx'
 
 const MY_PAPERS = '#my-papers'
 
@@ -15,7 +16,9 @@ type State =
 export function App() {
   const [state, setState] = useState<State>({ step: 'checking' })
   const [attempt, setAttempt] = useState(1)
-  const showsMyPapers = usePlace() === MY_PAPERS
+  const place = usePlace()
+  const textOf = place.match(/^#text\/(\d+)$/)?.[1]
+  const showsSearch = place !== MY_PAPERS && !textOf
 
   // React runs this after drawing the page, and again whenever `attempt` changes.
   useEffect(() => {
@@ -42,20 +45,21 @@ export function App() {
         <h1>Episteme</h1>
         <p>Find research papers in any field.</p>
         <nav>
-          <a href="#" aria-current={showsMyPapers ? undefined : 'page'}>
+          <a href="#" aria-current={showsSearch ? 'page' : undefined}>
             Find papers
           </a>
-          <a href={MY_PAPERS} aria-current={showsMyPapers ? 'page' : undefined}>
+          <a href={MY_PAPERS} aria-current={place === MY_PAPERS ? 'page' : undefined}>
             My papers
           </a>
         </nav>
       </header>
       <LibraryProvider>
         {/* Hidden, not removed, so the user's search is still there when they come back. */}
-        <div hidden={showsMyPapers}>
+        <div hidden={!showsSearch}>
           <SearchPage />
         </div>
-        {showsMyPapers && <LibraryPage />}
+        {place === MY_PAPERS && <LibraryPage />}
+        {textOf && <TextPage key={textOf} paperId={Number(textOf)} />}
       </LibraryProvider>
       <footer>
         <div role="status" aria-label="System status">

@@ -8,13 +8,14 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import PurePath
 
-from pypdf import PdfReader
+from pypdf import PageObject, PdfReader
 
 from episteme.links import ARXIV_ID, DOI, arxiv_doi, clean_doi
 
 # Some files start with a cover page, so the paper's own first page can be the second one.
 PAGES_TO_READ = 2
 MOST_DOIS = 5
+MANY_GLUED_WORDS = 3
 # How far into the text a paper's own title can be. Titles in the reference list come later.
 OPENING_LETTERS = 3000
 
@@ -32,9 +33,18 @@ class PdfClues:
     title: str
 
 
+@dataclass(frozen=True)
+class PdfFile:
+    properties: dict[str, str]
+    # The raw text of each page we read, in order.
+    pages: list[str]
+    page_count: int
+
+
 def read_clues(content: bytes, file_name: str) -> PdfClues:
-    properties, pages = _read(content)
-    text = "\n".join(pages)
+    file = read_pdf(content, PAGES_TO_READ)
+    properties = file.properties
+    text = "\n".join(file.pages)
 
     found = [clean_doi(match[0]) for match in DOI.finditer(properties.get("all", ""))]
     # arXiv prints "arXiv:1706.03762v7" along the side of the first page.
@@ -65,10 +75,11 @@ def letters(text: str) -> str:
     return "".join(letter for letter in simple if letter.isalnum())
 
 
-def _read(content: bytes) -> tuple[dict[str, str], list[str]]:
-    """Return the file's properties and the text of its first pages, as far as they can be read."""
+def read_pdf(content: bytes, most_pages: int) -> PdfFile:
+    """Read a file's properties and the text of its first pages, as far as possible."""
     properties: dict[str, str] = {}
     pages: list[str] = []
+    page_count = 0
     # Damaged and locked files make pypdf fail in many different ways. The user can still keep
     # such a file, so we carry on with whatever we could read.
     try:
@@ -76,11 +87,27 @@ def _read(content: bytes) -> tuple[dict[str, str], list[str]]:
         if details := reader.metadata:
             properties["title"] = str(details.get("/Title") or "")
             properties["all"] = "\n".join(str(value) for value in details.values())
-        for page in reader.pages[:PAGES_TO_READ]:
-            pages.append(page.extract_text())
+        page_count = len(reader.pages)
+        for page in reader.pages[:most_pages]:
+            pages.append(_read_page(page))
     except Exception as error:
         logging.getLogger(__name__).warning("Could not read all of a PDF: %r", error)
-    return properties, pages
+    return PdfFile(properties, pages, page_count)
+
+
+def _read_page(page: PageObject) -> str:
+    """Read one page. A PDF has no real spaces: they are guessed from the gaps between letters."""
+    text = page.extract_text()
+    glued = _count_glued_words(text)
+    if glued < MANY_GLUED_WORDS:
+        return text
+    # The usual guess left "wordsgluedtogetherlikethis", so try again with smaller gaps.
+    second_try = page.extract_text(space_width=200)
+    return second_try if _count_glued_words(second_try) < glued else text
+
+
+def _count_glued_words(text: str) -> int:
+    return len(re.findall(r"[^\W\d_]{25,}", text))
 
 
 def _guess_title(title: str, file_name: str) -> str:

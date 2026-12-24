@@ -3,8 +3,9 @@
 Episteme will help students and new researchers find, understand and compare academic papers. It
 runs on your own computer.
 
-**Status:** Phase 2, in progress. Paper discovery works: search any topic, paste a link or
-upload a PDF, then save papers and group them into collections.
+**Status:** Paper discovery works: search any topic, paste a link or upload a PDF, then save
+papers and group them into collections. The paper profile is next, and its first step works:
+getting clean text out of a PDF.
 
 ## How it fits together
 
@@ -106,7 +107,8 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/search.py` | Answers `/api/search` and stores the papers |
 | `backend/src/episteme/uploads.py` | Keeps uploaded PDFs and finds which paper each one is |
 | `backend/src/episteme/library.py` | Saves papers and groups them into collections |
-| `backend/src/episteme/pdf.py` | Reads the first pages of a PDF |
+| `backend/src/episteme/pdf.py` | Reads the raw text of a PDF |
+| `backend/src/episteme/paper_text.py` | Turns raw text into clean paragraphs with page numbers |
 | `backend/src/episteme/links.py` | Finds the paper's ID in a link |
 | `backend/src/episteme/openalex.py` | Talks to OpenAlex |
 | `backend/src/episteme/openalex_key.py`, `keys.py` | Save the OpenAlex key safely |
@@ -117,6 +119,7 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `frontend/src/App.tsx` | The page |
 | `frontend/src/SearchPage.tsx` | The search box and the results |
 | `frontend/src/LibraryPage.tsx` | My papers: everything the user saved |
+| `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |
 | `frontend/src/library.ts`, `LibraryProvider.tsx` | Tell every part of the page what is saved |
 | `frontend/src/PaperCard.tsx`, `PaperActions.tsx` | One paper, with its buttons |
 | `frontend/src/UploadedPaper.tsx` | An uploaded PDF, and the form to correct its paper |
