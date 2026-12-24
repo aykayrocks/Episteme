@@ -94,6 +94,14 @@ The page asks for a free [Gemini key](https://aistudio.google.com/apikey) when y
 profile. In December 2026 a free key allowed 20 requests a day for each AI model. A profile or a
 question is one request.
 
+## Known limitations
+
+- **A daily limit on profiles and questions.** Episteme uses Gemini's free plan, so nobody has to
+  pay. When the better models are used up for the day, a simpler one takes over and makes more
+  mistakes. When that one is used up too, you have to wait until the next day.
+- **Symbols, tables and scans.** Some Greek letters come out wrong, most tables and formulas are left
+  out, and a scan has no text to read.
+
 `npm.cmd` is the same tool as `npm`. Windows often blocks the plain `npm` command in PowerShell
 because it is a script.
 
@@ -144,6 +152,7 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/tests/` | Backend tests |
 | `frontend/src/App.tsx` | The page |
 | `frontend/src/SearchPage.tsx` | The search box and the results |
+| `frontend/src/SearchFilters.tsx` | The order and the filters of a search |
 | `frontend/src/LibraryPage.tsx` | My papers: everything the user saved |
 | `frontend/src/PaperPage.tsx`, `AnswerText.tsx` | The profile, questions and note of one paper |
 | `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |

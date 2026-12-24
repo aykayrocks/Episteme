@@ -34,6 +34,7 @@ a {
 }
 
 input,
+select,
 textarea,
 button {
   font: inherit;
@@ -95,8 +96,13 @@ button:disabled {
   color: var(--quiet);
 }
 
-.filters input {
+.filters input,
+.filters select {
   padding: 0.3rem 0.5rem;
+}
+
+.filters select {
+  max-width: 13rem;
 }
 
 .filters input[type='number'] {

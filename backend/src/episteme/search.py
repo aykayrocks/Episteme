@@ -17,10 +17,12 @@ from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import Paper, SavedSearch, now
 from episteme.openalex import (
     PAGE_SIZE,
+    Kind,
     OpenAlex,
     PaperRecord,
     SearchRequest,
     SearchResult,
+    Sort,
 )
 
 KEEP_SEARCHES_FOR = timedelta(days=1)
@@ -71,6 +73,11 @@ def search(
     year_to: Annotated[int | None, Query(ge=1000, le=2999)] = None,
     author: Annotated[str | None, Query(max_length=100)] = None,
     page: Annotated[int, Query(ge=1, le=LAST_PAGE)] = 1,
+    sort: Sort = "best",
+    kind: Kind | None = None,
+    field: Annotated[int | None, Query(ge=11, le=36)] = None,
+    has_pdf: bool = False,
+    has_abstract: bool = False,
 ) -> SearchReply:
     if not q.strip():
         raise HTTPException(422, {"code": "empty", "message": "Type a topic or paste a link."})
@@ -88,7 +95,18 @@ def search(
             has_more = False
         else:
             author_name = " ".join((author or "").split())
-            details = SearchRequest(wanted.text, year_from, year_to, author_name, page)
+            details = SearchRequest(
+                words=wanted.text,
+                year_from=year_from,
+                year_to=year_to,
+                author=author_name,
+                page=page,
+                sort=sort,
+                kind=kind,
+                field=field,
+                has_pdf=has_pdf,
+                has_abstract=has_abstract,
+            )
             name = json.dumps(asdict(details) | {"words": wanted.text.lower()}, sort_keys=True)
             total, papers = _remember(session, name, lambda: openalex.search(details))
             has_more = page < LAST_PAGE and page * PAGE_SIZE < total

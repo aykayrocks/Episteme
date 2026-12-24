@@ -6,8 +6,11 @@ import { PaperCard } from './PaperCard.tsx'
 
 type View = 'all' | 'pdfs' | 'methods' | number // A number is the ID of a collection.
 
+type Order = 'saved' | 'newest' | 'cited' | 'title'
+
 export function LibraryPage() {
   const { papers, collections, problem } = useLibrary()
+  const [order, setOrder] = useState<Order>('saved')
   const [chosen, setChosen] = useState<View>('all')
 
   if (problem) return <p className="problem">{problem}</p>
@@ -16,7 +19,10 @@ export function LibraryPage() {
   // The chosen collection may have been deleted.
   const collection = collections.find((one) => one.id === chosen)
   const view = typeof chosen === 'number' && !collection ? 'all' : chosen
-  const shown = papers.filter((paper) => belongs(paper, view))
+  const shown = sortPapers(
+    papers.filter((paper) => belongs(paper, view)),
+    order,
+  )
   const views: { view: View; name: string }[] = [
     { view: 'all', name: 'All papers' },
     { view: 'pdfs', name: 'Your PDFs' },
@@ -42,6 +48,20 @@ export function LibraryPage() {
 
       {collection && <CollectionHeader key={collection.id} collection={collection} />}
 
+      {shown.length > 1 && (
+        <div className="filters">
+          <label>
+            Sort by
+            <select value={order} onChange={(event) => setOrder(event.target.value as Order)}>
+              <option value="saved">Last saved</option>
+              <option value="newest">Newest</option>
+              <option value="cited">Most cited</option>
+              <option value="title">Title</option>
+            </select>
+          </label>
+        </div>
+      )}
+
       {shown.length === 0 ? (
         <p>{explainEmpty(view)}</p>
       ) : (
@@ -60,6 +80,16 @@ export function LibraryPage() {
       )}
     </>
   )
+}
+
+/** The backend already sends the last saved paper first. A paper without a year goes last. */
+function sortPapers(papers: Paper[], order: Order): Paper[] {
+  if (order === 'saved') return papers
+  return papers.toSorted((a, b) => {
+    if (order === 'title') return a.title.localeCompare(b.title)
+    if (order === 'newest') return (b.year ?? 0) - (a.year ?? 0)
+    return (b.cited_by_count ?? -1) - (a.cited_by_count ?? -1)
+  })
 }
 
 function belongs(paper: Paper, view: View): boolean {

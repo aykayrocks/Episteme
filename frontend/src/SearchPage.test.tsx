@@ -79,6 +79,25 @@ test('shows the papers it finds, with a warning on a withdrawn one', async () =>
   expect(searches).toEqual(['/api/search?q=air+%26+noise&page=1'])
 })
 
+test('searches again when the user picks an order or a filter', async () => {
+  const reply = { found_by: 'words', total: 1, has_more: false, papers: [paper] }
+  answers = [Response.json(reply), Response.json(reply), Response.json(reply)]
+  show()
+  // Nothing to sort yet, so this waits for the first search.
+  fireEvent.click(screen.getByLabelText('Free PDF'))
+  expect(searches).toEqual([])
+  search('air')
+  await screen.findByText('Clean air')
+
+  fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'cited' } })
+
+  expect(await screen.findByText(/must be in the title/)).toBeTruthy()
+  expect(searches).toEqual([
+    '/api/search?q=air&page=1&has_pdf=true',
+    '/api/search?q=air&page=1&sort=cited&has_pdf=true',
+  ])
+})
+
 test('adds the next page below the first', async () => {
   answers = [
     Response.json({ found_by: 'words', total: 21, has_more: true, papers: [paper] }),

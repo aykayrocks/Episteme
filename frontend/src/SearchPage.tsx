@@ -11,6 +11,7 @@ import {
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { PaperCard } from './PaperCard.tsx'
+import { SearchFilters } from './SearchFilters.tsx'
 import { UploadedPaper } from './UploadedPaper.tsx'
 
 type Results = {
@@ -22,7 +23,17 @@ type Results = {
   papers: Paper[]
 }
 
-const EMPTY_FORM: SearchForm = { words: '', author: '', yearFrom: '', yearTo: '' }
+const EMPTY_FORM: SearchForm = {
+  words: '',
+  author: '',
+  yearFrom: '',
+  yearTo: '',
+  sort: 'best',
+  kind: '',
+  field: '',
+  hasPdf: false,
+  hasAbstract: false,
+}
 const EXAMPLES = ['protein folding', 'air pollution prediction', 'sleep and memory']
 
 export function SearchPage() {
@@ -112,8 +123,12 @@ export function SearchPage() {
     search(example, 1)
   }
 
-  const change = (field: keyof SearchForm) => (event: { target: { value: string } }) =>
-    setForm({ ...form, [field]: event.target.value })
+  /** Choosing from a list or ticking a box searches again. Typing waits for the Search button. */
+  function choose(changed: Partial<SearchForm>) {
+    const wanted = { ...form, ...changed }
+    setForm(wanted)
+    if (results && wanted.words.trim()) search(wanted, 1)
+  }
 
   const needsKey = problem?.code === 'key_refused' || problem?.code === 'limit_reached'
   // Searching works without a key, so we ask for one only when the free searches run out.
@@ -128,7 +143,7 @@ export function SearchPage() {
             id="words"
             type="search"
             value={form.words}
-            onChange={change('words')}
+            onChange={(event) => setForm({ ...form, words: event.target.value })}
             maxLength={2000}
             placeholder="A topic, or a link to a paper"
           />
@@ -136,32 +151,11 @@ export function SearchPage() {
             Search
           </button>
         </div>
-        <div className="filters">
-          <label>
-            From year
-            <input
-              type="number"
-              min="1000"
-              max="2999"
-              value={form.yearFrom}
-              onChange={change('yearFrom')}
-            />
-          </label>
-          <label>
-            To year
-            <input
-              type="number"
-              min="1000"
-              max="2999"
-              value={form.yearTo}
-              onChange={change('yearTo')}
-            />
-          </label>
-          <label>
-            Author
-            <input type="text" maxLength={100} value={form.author} onChange={change('author')} />
-          </label>
-        </div>
+        <SearchFilters
+          form={form}
+          onType={(changed) => setForm({ ...form, ...changed })}
+          onChoose={choose}
+        />
       </form>
 
       <p className="upload">
@@ -245,12 +239,13 @@ export function SearchPage() {
 }
 
 function Summary({ results }: { results: Results }) {
-  if (results.total === 0) return <p>No papers found. Try fewer or simpler words.</p>
+  if (results.total === 0) return <p>No papers found. Try fewer words or fewer filters.</p>
   if (results.foundBy === 'link') return <p>This is the paper your link points to.</p>
   return (
     <p>
       {results.total.toLocaleString('en')} papers found for “{results.form.words.trim()}”. Showing
-      the best {results.papers.length}.
+      {results.form.sort === 'best' ? ' the best' : ' the first'} {results.papers.length}.
+      {results.form.sort !== 'best' && ' In this order, all your words must be in the title.'}
     </p>
   )
 }

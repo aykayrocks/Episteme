@@ -112,11 +112,53 @@ def test_sends_the_filters_and_hides_the_key(client: TestClient, website: FakeOp
 
     [request] = website.requests
     assert request.url.params["filter"] == (
-        "type:!dataset,type:!paratext,publication_year:>2018,publication_year:<2022,"
+        "type:!dataset,type:!paratext,type:!peer-review,type:!supplementary-materials,"
+        "publication_year:>2018,publication_year:<2022,"
         "raw_author_name.search:Li Wei type x"
     )
     assert request.headers["Authorization"] == "Bearer my-key"
     assert "my-key" not in str(request.url)
+
+
+def test_filters_the_whole_search(client: TestClient, website: FakeOpenAlex) -> None:
+    filters: dict[str, str | int] = {"q": "air", "kind": "book", "field": 27}
+    client.get("/api/search", params=filters | {"has_pdf": True, "has_abstract": True})
+
+    [request] = website.requests
+    assert request.url.params["search"] == "air"
+    assert "sort" not in request.url.params
+    assert request.url.params["filter"].endswith(
+        "type:book|book-chapter,primary_topic.field.id:27,has_pdf_url:true,"
+        "open_access.is_oa:true,has_abstract:true"
+    )
+
+
+def test_another_order_looks_for_the_words_in_the_title(
+    client: TestClient, website: FakeOpenAlex
+) -> None:
+    client.get("/api/search", params={"q": "sleep, memory", "sort": "cited"})
+    client.get("/api/search", params={"q": "sleep, memory", "sort": "newest"})
+
+    cited, newest = (request.url.params for request in website.requests)
+    assert cited["sort"] == "cited_by_count:desc"
+    assert "search" not in cited
+    assert "title.search:sleep memory" in cited["filter"]
+    assert newest["sort"] == "publication_date:desc"
+    assert "to_publication_date:" in newest["filter"]
+
+
+def test_refuses_an_unknown_order(client: TestClient, website: FakeOpenAlex) -> None:
+    assert client.get("/api/search", params={"q": "air", "sort": "luck"}).status_code == 422
+    assert website.requests == []
+
+
+def test_finds_a_free_pdf_in_another_place() -> None:
+    page_only = {"is_oa": True, "pdf_url": None}
+    not_free = {"is_oa": False, "pdf_url": "https://shop.org/a.pdf"}
+    free = {"is_oa": True, "pdf_url": "https://archive.org/a.pdf"}
+    work = {"id": "W1", "best_oa_location": page_only, "locations": [not_free, free]}
+
+    assert read_work(work).pdf_url == "https://archive.org/a.pdf"
 
 
 @pytest.mark.parametrize(

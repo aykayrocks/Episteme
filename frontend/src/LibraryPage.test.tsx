@@ -84,6 +84,13 @@ test('lists saved papers, PDFs and one collection', async () => {
   expect(screen.getByText('Chapter 2')).toBeTruthy()
 })
 
+test('sorts the papers', async () => {
+  show()
+  fireEvent.change(await screen.findByLabelText('Sort by'), { target: { value: 'title' } })
+
+  expect(shownTitles()).toEqual(['Clean air', 'My draft'])
+})
+
 test('asks before removing a paper with a PDF', async () => {
   const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true)
   vi.stubGlobal('confirm', confirm)

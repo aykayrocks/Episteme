@@ -162,7 +162,7 @@ function MakeProfile({ paper, isOutdated, onMake }: MakeProps) {
         <h2 id="make">Episteme cannot read this paper yet</h2>
         <p>
           There is no abstract. Download the PDF and add it under <a href="#">Find papers</a>.
-          Then open this page again.
+          Then open this page again. <WhereToGetPdf paper={paper} />
         </p>
       </section>
     )
@@ -183,13 +183,29 @@ function MakeProfile({ paper, isOutdated, onMake }: MakeProps) {
       ) : (
         <p>
           An abstract is short, so many parts will say “Not stated”. For a full profile, first add
-          the PDF under <a href="#">Find papers</a>.
+          the PDF under <a href="#">Find papers</a>. <WhereToGetPdf paper={paper} />
         </p>
       )}
       <button type="button" className="primary" onClick={onMake}>
         {paper.file_name ? 'Send it and make the profile' : 'Make the profile'}
       </button>
     </section>
+  )
+}
+
+function WhereToGetPdf({ paper }: { paper: Paper }) {
+  const scholar = `https://scholar.google.com/scholar?${new URLSearchParams({ q: paper.title })}`
+  return paper.pdf_url ? (
+    <a href={paper.pdf_url} target="_blank" rel="noreferrer">
+      Download the free PDF
+    </a>
+  ) : (
+    <>
+      OpenAlex knows no free PDF of this paper.{' '}
+      <a href={scholar} target="_blank" rel="noreferrer">
+        Look for one on Google Scholar
+      </a>
+    </>
   )
 }
 

@@ -8,7 +8,8 @@ import html
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from datetime import date
+from typing import Any, Literal
 from urllib.parse import quote
 
 import httpx2
@@ -19,9 +20,25 @@ from episteme.links import Identifier, clean_doi
 BASE_URL = "https://api.openalex.org"
 PAGE_SIZE = 20
 FIELDS = (
-    "id,doi,title,authorships,publication_year,primary_location,best_oa_location,"
+    "id,doi,title,authorships,publication_year,primary_location,best_oa_location,locations,"
     "cited_by_count,is_retracted,abstract_inverted_index"
 )
+
+Sort = Literal["best", "newest", "cited"]
+SORTS: dict[Sort, str] = {"newest": "publication_date:desc", "cited": "cited_by_count:desc"}
+
+# What the user can choose, and OpenAlex's names for it. A "|" means "or".
+Kind = Literal["article", "conference", "review", "preprint", "book", "thesis"]
+KINDS: dict[Kind, str] = {
+    "article": "article",
+    "conference": "conference-paper",
+    "review": "review",
+    "preprint": "preprint",
+    "book": "book|book-chapter",
+    "thesis": "dissertation",
+}
+# OpenAlex also lists things that are not papers.
+NOT_PAPERS = ("dataset", "paratext", "peer-review", "supplementary-materials")
 
 
 @dataclass(frozen=True)
@@ -54,6 +71,11 @@ class SearchRequest:
     year_to: int | None = None
     author: str | None = None
     page: int = 1
+    sort: Sort = "best"
+    kind: Kind | None = None
+    field: int | None = None  # OpenAlex numbers its 26 fields from 11 to 36.
+    has_pdf: bool = False
+    has_abstract: bool = False
 
 
 class OpenAlex:
@@ -73,9 +95,27 @@ class OpenAlex:
         self._client.close()
 
     def search(self, request: SearchRequest) -> SearchResult:
-        """Find papers about some words, best match first."""
-        # Datasets and journal covers are not papers.
-        filters = ["type:!dataset", "type:!paratext"]
+        """Find papers about some words. OpenAlex filters and sorts all of its papers for us."""
+        filters = [f"type:!{one}" for one in NOT_PAPERS]
+        order: dict[str, str] = {}
+        if request.sort == "best":
+            order["search"] = request.words
+        else:
+            # A normal search also finds papers that name the words only once, somewhere in the
+            # text. Best match puts those last, but another order would put famous ones first.
+            filters.append(f"title.search:{_words_only(request.words)}")
+            order["sort"] = SORTS[request.sort]
+        if request.sort == "newest":
+            # Some papers have a wrong date, years from now.
+            filters.append(f"to_publication_date:{date.today().isoformat()}")
+        if request.kind:
+            filters.append(f"type:{KINDS[request.kind]}")
+        if request.field:
+            filters.append(f"primary_topic.field.id:{request.field}")
+        if request.has_pdf:
+            filters += ["has_pdf_url:true", "open_access.is_oa:true"]
+        if request.has_abstract:
+            filters.append("has_abstract:true")
         if request.year_from:
             filters.append(f"publication_year:>{request.year_from - 1}")
         if request.year_to:
@@ -85,7 +125,7 @@ class OpenAlex:
         reply = self._get(
             "/works",
             {
-                "search": request.words,
+                **order,
                 "filter": ",".join(filters),
                 "page": request.page,
                 "per-page": PAGE_SIZE,
@@ -136,7 +176,9 @@ class OpenAlex:
 def read_work(work: dict[str, Any]) -> PaperRecord:
     """Turn OpenAlex's description of a paper into ours."""
     main_place = work.get("primary_location") or {}
-    free_place = work.get("best_oa_location") or {}
+    # The best free place may have only a web page, while another free place has the PDF.
+    places = [work.get("best_oa_location"), *(work.get("locations") or [])]
+    free_pdfs = [one["pdf_url"] for one in places if one and one.get("is_oa") and one["pdf_url"]]
     doi = work.get("doi")
     return PaperRecord(
         openalex_id=work["id"].rsplit("/", 1)[-1],
@@ -152,7 +194,7 @@ def read_work(work: dict[str, Any]) -> PaperRecord:
         or main_place.get("raw_source_name"),
         abstract=_read_abstract(work.get("abstract_inverted_index")),
         url=_web_link(main_place.get("landing_page_url")) or _web_link(doi),
-        pdf_url=_web_link(free_place.get("pdf_url")),
+        pdf_url=next(filter(None, map(_web_link, free_pdfs)), None),
         cited_by_count=work.get("cited_by_count"),
         is_retracted=bool(work.get("is_retracted")),
     )

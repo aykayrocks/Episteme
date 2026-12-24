@@ -75,7 +75,17 @@ export type PaperText = {
   pages: { number: number; before: string; paragraphs: string[] }[]
 }
 
-export type SearchForm = { words: string; author: string; yearFrom: string; yearTo: string }
+export type SearchForm = {
+  words: string
+  author: string
+  yearFrom: string
+  yearTo: string
+  sort: string
+  kind: string
+  field: string
+  hasPdf: boolean
+  hasAbstract: boolean
+}
 
 /** A problem the backend explained in words that the user can read. */
 export class Problem extends Error {
@@ -92,6 +102,11 @@ export function searchPapers(form: SearchForm, page: number): Promise<SearchRepl
   if (form.author.trim()) params.set('author', form.author)
   if (form.yearFrom) params.set('year_from', form.yearFrom)
   if (form.yearTo) params.set('year_to', form.yearTo)
+  if (form.sort !== 'best') params.set('sort', form.sort)
+  if (form.kind) params.set('kind', form.kind)
+  if (form.field) params.set('field', form.field)
+  if (form.hasPdf) params.set('has_pdf', 'true')
+  if (form.hasAbstract) params.set('has_abstract', 'true')
   return ask(`/api/search?${params}`)
 }
 
