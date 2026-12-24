@@ -17,7 +17,7 @@ episteme = "episteme.__main__:main"
 [dependency-groups]
 dev = [
     "httpx2>=2.18.2",
-    "mypy>=2.5",
+    "mypy==2.3.0",
     "pytest>=9.2",
     "ruff>=0.17",
 ]
@@ -25,6 +25,11 @@ dev = [
 [build-system]
 requires = ["uv_build>=0.11,<0.12"]
 build-backend = "uv_build"
+
+[tool.uv]
+# Use the Python installed from python.org before one uv downloads. Windows Smart App Control
+# blocks uv's copy because it is not signed.
+python-preference = "system"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
