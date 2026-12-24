@@ -19,11 +19,12 @@ React, port 5173  --->  FastAPI, port 8000 ---> SQLite, one file
 
 ## Run it on Windows
 
-You need [Git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/) and
-[Node.js](https://nodejs.org/) 24.15 or newer. Open PowerShell and check what you have:
+You need [Git](https://git-scm.com/), [Python](https://www.python.org/) 3.12,
+[uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 24.15 or newer. Open PowerShell and check what you have:
 
 ```powershell
 git --version
+py -3.12 --version
 uv --version
 node --version
 ```
@@ -32,6 +33,7 @@ Install whichever is missing, then close PowerShell and open it again:
 
 ```powershell
 winget install --id Git.Git -e
+winget install --id Python.Python.3.12 -e
 winget install --id astral-sh.uv -e
 winget install --id OpenJS.NodeJS.LTS -e
 ```
@@ -45,11 +47,11 @@ git clone https://github.com/aykayrocks/episteme.git
 cd episteme
 ```
 
-**Terminal 1: the backend.** The first run downloads Python and the packages.
+**Terminal 1: the backend.** The first run downloads the packages.
 
 ```powershell
 cd C:\dev\episteme\backend
-uv run episteme
+uv run python -m episteme
 ```
 
 **Terminal 2: the page.** Leave the first terminal running and open a second one.
@@ -72,8 +74,8 @@ because it is a script.
 cd C:\dev\episteme\backend
 uv run ruff format .    # tidy the layout of the code
 uv run ruff check .     # look for common mistakes
-uv run mypy             # check that data types fit together
-uv run pytest           # run the tests
+uv run python -m mypy             # check that data types fit together
+uv run python -m pytest           # run the tests
 
 cd C:\dev\episteme\frontend
 npm.cmd run lint
@@ -82,6 +84,9 @@ npm.cmd test
 ```
 
 GitHub runs the same checks after every push.
+
+Commands start with `python -m` because Windows Smart App Control blocks the small `.exe` files
+that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allows.md) explains it.
 
 ## Where things are
 

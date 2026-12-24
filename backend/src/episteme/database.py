@@ -34,5 +34,6 @@ def upgrade_database(engine: Engine) -> None:
 def read_schema_version(engine: Engine) -> str:
     """Return the ID of the last migration applied. Raises SQLAlchemyError if it cannot."""
     with engine.connect() as connection:
-        version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-    return str(version)
+        query = text("SELECT version_num FROM alembic_version")
+        version: str = connection.execute(query).scalar_one()
+    return version
