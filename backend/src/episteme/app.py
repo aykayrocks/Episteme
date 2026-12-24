@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from sqlalchemy import Engine
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from episteme import health, keys, library, profile, search, uploads, user_keys
+from episteme import compare, health, keys, library, profile, search, uploads, user_keys
 from episteme.gemini import Gemini
 from episteme.openalex import OpenAlex
 
@@ -33,5 +33,6 @@ def create_app(
     app.include_router(uploads.router)
     app.include_router(library.router)
     app.include_router(profile.router)
+    app.include_router(compare.router)
     app.include_router(user_keys.router)
     return app

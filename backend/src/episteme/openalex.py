@@ -146,6 +146,25 @@ class OpenAlex:
         work = self._get(f"/works/{quote(name, safe=':/')}", {"select": FIELDS})
         return read_work(work) if work else None
 
+    def find_references(self, openalex_id: str) -> SearchResult:
+        """Find the papers that a paper cites, the best known ones first."""
+        work = self._get(f"/works/{openalex_id}", {"select": "referenced_works"}) or {}
+        ids = [link.rsplit("/", 1)[-1] for link in work.get("referenced_works") or []]
+        if not ids:
+            return SearchResult(total=0, records=[])
+        reply = self._get(
+            "/works",
+            {
+                # OpenAlex accepts at most 100 IDs at once.
+                "filter": f"openalex:{'|'.join(ids[:100])}",
+                "sort": SORTS["cited"],
+                "per-page": 50,
+                "select": FIELDS,
+            },
+        )
+        records = [read_work(one) for one in reply["results"]] if reply else []
+        return SearchResult(total=len(ids), records=records)
+
     def check_key(self, key: str) -> None:
         """Raise KeyRefused if OpenAlex does not accept this key."""
         self._get("/works/W2741809807", {"select": "id"}, key=key)

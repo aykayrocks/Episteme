@@ -14,9 +14,10 @@ import httpx2
 from episteme.errors import KeyMissing, KeyRefused, LimitReached, SourceError
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
-# Google gives a free key about 20 requests a day for each of the first two. The next model in the
-# row helps out when one is too busy or used up for today. The last one is quicker but simpler.
-MODELS = ("gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite")
+# All of these are free, and Google gives each one an allowance of its own: about 20 requests a day.
+# The next model in the row helps out when one is too busy or used up for today. The last one is
+# quicker but simpler.
+MODELS = ("gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
 TRIES = 2
 
 
@@ -27,7 +28,7 @@ class Gemini:
         self._read_key = read_key
         self.wait = 3.0  # Seconds before trying again. Tests set it to 0.
         self._client = httpx2.Client(
-            timeout=120, headers={"User-Agent": "Episteme"}, transport=transport
+            timeout=180, headers={"User-Agent": "Episteme"}, transport=transport
         )
 
     def check_key(self, key: str) -> None:

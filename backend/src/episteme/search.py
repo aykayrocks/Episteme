@@ -12,7 +12,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from episteme.answers import Answer
-from episteme.errors import SourceError, explain
+from episteme.errors import SourceError, explain, refuse
 from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import Paper, SavedSearch, now
 from episteme.openalex import (
@@ -116,6 +116,22 @@ def search(
             has_more=has_more,
             papers=[PaperReply.model_validate(paper) for paper in papers],
         )
+
+
+@router.get("/api/papers/{paper_id}/references")
+def list_references(paper_id: int, request: Request) -> list[PaperReply]:
+    """List the papers that this paper cites, as far as OpenAlex knows them."""
+    openalex: OpenAlex = request.app.state.openalex
+    with Session(request.app.state.engine) as session:
+        paper = session.get(Paper, paper_id)
+        if paper is None:
+            raise refuse(404, "not_found", "This paper no longer exists. Reload the page.")
+        id_ = paper.openalex_id
+        if id_ is None:
+            return []
+        name = f"references:{id_}"
+        _, papers = _remember(session, name, lambda: openalex.find_references(id_))
+        return [PaperReply.model_validate(one) for one in papers]
 
 
 def _look_up(openalex: OpenAlex, identifier: Identifier) -> SearchResult:

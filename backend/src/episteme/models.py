@@ -93,7 +93,8 @@ class Paper(Base):
 
     @property
     def has_profile(self) -> bool:
-        return self.profile is not None
+        """False as well if the user added another PDF after the profile was made."""
+        return self.profile is not None and self.profile["source"]["file_hash"] == self.file_hash
 
     def keep(self) -> None:
         self.bookmarked_at = self.bookmarked_at or now()
@@ -123,6 +124,16 @@ class Collection(Base):
         back_populates="collections",
         order_by=CollectionPaper.added_at.desc(),
     )
+
+
+class Comparison(Base):
+    """A finished comparison of several papers. compare.py describes the result."""
+
+    __tablename__ = "comparisons"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    result: Mapped[dict[str, Any]] = mapped_column(JSON)
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class SavedSearch(Base):
