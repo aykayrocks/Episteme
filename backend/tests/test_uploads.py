@@ -19,7 +19,10 @@ DOI = WORK["doi"].removeprefix("https://doi.org/")
 NOTHING = {"meta": {"count": 0}, "results": []}
 
 
-def make_pdf(*lines: str, title: str = "") -> bytes:
+HELVETICA = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+
+
+def make_pdf(*lines: str, title: str = "", font: str = HELVETICA) -> bytes:
     """Write the smallest PDF that shows these lines on one page."""
     shown = " T* ".join(f"({_escape(line)}) Tj" for line in lines)
     drawing = f"BT /F1 12 Tf 14 TL 50 700 Td {shown} ET"
@@ -29,7 +32,7 @@ def make_pdf(*lines: str, title: str = "") -> bytes:
         "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R "
         "/Resources << /Font << /F1 5 0 R >> >> >>",
         f"<< /Length {len(drawing)} >>\nstream\n{drawing}\nendstream",
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        font,
         f"<< /Title ({_escape(title)}) >>",
     ]
     pdf = "%PDF-1.4\n"

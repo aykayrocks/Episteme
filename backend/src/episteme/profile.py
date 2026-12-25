@@ -46,6 +46,8 @@ For each answer, first copy one to three quotes from the text that prove it. The
   Explain a difficult term in a few words, or avoid it.
 - If the text does not state something, leave quotes empty and answer empty. An empty answer is
   a good answer. Never guess, and never work it out from general knowledge.
+- The sign � stands for a symbol that could not be read. Keep it in a quote. Never guess what it
+  was, and leave a number out of your answer if the sign belongs to it.
 """
 PROFILE_TASK = f"""{RULES}
 Fill in every part of the form. "limitations" and "assumptions" count only if the authors state

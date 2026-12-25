@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Problem, readPdfText, type PaperText } from './api.ts'
+import { Problem, readPdfText, UNREADABLE, type PaperText } from './api.ts'
 
 /** Shows what Episteme can read in a PDF, so the user can compare it with the PDF itself. */
 export function TextPage({ paperId }: { paperId: number }) {
@@ -23,6 +23,9 @@ export function TextPage({ paperId }: { paperId: number }) {
   if (!text) return <p role="status">Reading your PDF…</p>
 
   const isEmpty = text.pages.every((page) => page.paragraphs.length === 0)
+  const unreadable = text.pages
+    .filter((page) => page.paragraphs.some((paragraph) => paragraph.includes(UNREADABLE)))
+    .map((page) => page.number)
   return (
     <article className="page-text">
       <h2>{text.title}</h2>
@@ -53,6 +56,13 @@ export function TextPage({ paperId }: { paperId: number }) {
           {text.pages.length < text.page_count && (
             <p>
               This shows the first {text.pages.length} of {text.page_count} pages.
+            </p>
+          )}
+          {unreadable.length > 0 && (
+            <p>
+              Episteme could not read some symbols. They show as {UNREADABLE} on{' '}
+              {unreadable.length === 1 ? 'page' : 'pages'} {unreadable.join(', ')}. Look them up in
+              the PDF.
             </p>
           )}
           {text.pages.map((page) => (

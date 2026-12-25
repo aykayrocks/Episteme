@@ -12,6 +12,7 @@ from pathlib import Path, PurePath
 from pypdf import PageObject, PdfReader
 
 from episteme.links import ARXIV_ID, DOI, arxiv_doi, clean_doi
+from episteme.symbols import repair_fonts
 
 # Some files start with a cover page, so the paper's own first page can be the second one.
 PAGES_TO_READ = 2
@@ -108,6 +109,7 @@ def read_pdf(content: bytes, most_pages: int) -> PdfFile:
             properties["title"] = str(details.get("/Title") or "")
             properties["all"] = "\n".join(str(value) for value in details.values())
         page_count = len(reader.pages)
+        repair_fonts(reader, most_pages)
         for page in reader.pages[:most_pages]:
             try:
                 pages.append(_read_page(page))
