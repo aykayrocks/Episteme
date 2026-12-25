@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Comparison, Paper, ProfileReply, SearchReply } from '../src/api.ts'
+import type { Comparison, Paper, ProfileReply, SearchReply, TrendReport } from '../src/api.ts'
 import { App } from '../src/App.tsx'
 import { createBackend } from './backend.ts'
-import { loadTexts, samples } from './samples.ts'
+import { loadTexts, loadTrends, samples } from './samples.ts'
 
 let backend: ReturnType<typeof createBackend>
 
@@ -27,7 +27,7 @@ const letters = (text: string) => text.normalize('NFKD').toLowerCase().replace(/
 
 test('we may show every sample, and none of them holds a key', async () => {
   expect(samples.papers.every((one) => ['CC BY', 'CC0'].includes(one.licence))).toBe(true)
-  const everything = JSON.stringify([samples, await loadTexts()])
+  const everything = JSON.stringify([samples, await loadTexts(), await loadTrends()])
   expect(everything).not.toMatch(/AIza[\w-]{20}|api_key=/)
 })
 
@@ -112,4 +112,16 @@ test('the quotes on the first pages are really in the text of the paper', async 
     // A page break can put a footnote inside a sentence, so we look at its beginning.
     for (const quote of quotes) expect(first).toContain(letters(quote.text).slice(0, 40))
   }
+})
+
+test('the recorded trends open, and another topic says that it is missing', async () => {
+  const { report } = await loadTrends()
+  const topic = { words: report.words, field: null, years: 10 }
+  expect((await ask<TrendReport>('/api/trends', 'POST', topic)).id).toBe(report.id)
+  await expect(ask('/api/trends', 'POST', { ...topic, words: 'tea' })).rejects.toThrow('not_in_demo')
+
+  // The welcome box links to this address.
+  window.location.hash = '#trends/1'
+  render(<App />)
+  await screen.findByRole('heading', { name: `Trends in “${report.words}”` })
 })

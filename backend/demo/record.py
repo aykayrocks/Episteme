@@ -13,14 +13,20 @@ import json
 import re
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import httpx2
 from fastapi.testclient import TestClient
 
+from episteme.answers import QuoteFinder
 from episteme.app import create_app
 from episteme.database import create_database_engine, upgrade_database
+from episteme.paper_text import clean
+from episteme.pdf import read_pdf
+from episteme.sentences import split_paper
+from episteme.uploads import MOST_PAGES
 
 HERE = Path(__file__).parent
 WORK = HERE / "recording"  # Git ignores it.
@@ -36,6 +42,7 @@ TOPICS = {
     "sleep and memory": ["sleep and memory"],
 }
 PAPERS_PER_TOPIC = 14
+TRENDS_IN = "air pollution prediction"
 QUESTIONS_PER_PAPER = 2
 PAGES_OF_TEXT = 3  # Enough to see how the cleaning works, without a very large file.
 
@@ -69,6 +76,14 @@ def main() -> None:
     # The app refuses requests under any other name than this computer's own.
     episteme = TestClient(create_app(engine, WORK / "pdfs"), base_url="http://127.0.0.1")
 
+    # First, because it is the part that needs most of OpenAlex.
+    report = next(iter(ask(episteme, "GET", "/api/trends")), None)
+    if report:
+        report = ask(episteme, "GET", f"/api/trends/{report['id']}")
+    else:
+        print("Looking for trends", flush=True)
+        report = ask(episteme, "POST", "/api/trends", json={"words": TRENDS_IN})
+
     papers: dict[int, dict[str, Any]] = {}
     ids: dict[str, int] = {}
 
@@ -80,7 +95,11 @@ def main() -> None:
             time.sleep(0.3)
             ids[openalex_id] = paper["id"]
             facts = {name: paper[name] for name in FACTS}
-            papers[paper["id"]] = {**facts, "licence": licences[openalex_id]}
+            papers[paper["id"]] = {
+                "openalex_id": openalex_id,
+                **facts,
+                "licence": licences[openalex_id],
+            }
         return ids[openalex_id]
 
     licences = find_licences(READ)
@@ -89,6 +108,7 @@ def main() -> None:
 
     profiles: dict[int, Any] = {}
     texts: dict[int, Any] = {}
+    finders: dict[int, QuoteFinder] = {}
     for openalex_id in READ:
         id_ = add(openalex_id)
         print("Reading", papers[id_]["title"], flush=True)
@@ -98,6 +118,10 @@ def main() -> None:
         text = ask(episteme, "GET", f"/api/uploads/{id_}/text")
         texts[id_] = {**text, "pages": text["pages"][:PAGES_OF_TEXT]}
         profiles[id_] = reply
+        file = next((WORK / "pdfs").glob(f"{reply['profile']['source']['file_hash']}*"))
+        finders[id_] = QuoteFinder(
+            split_paper(clean(read_pdf(file.read_bytes(), MOST_PAGES).pages))
+        )
 
     comparisons = ask(episteme, "GET", "/api/comparisons")
     if not comparisons:
@@ -113,6 +137,11 @@ def main() -> None:
                 profiles[id_] = ask(
                     episteme, "POST", f"/api/papers/{id_}/questions", json={"text": text}
                 )
+
+    for id_, reply in profiles.items():
+        correct_pages([reply["profile"], reply["questions"]], finders[id_])
+    for mention in list_evidence(comparisons[-1]):
+        correct_pages(mention, finders[mention["paper_id"]])
 
     topics = {}
     for words, searches in TOPICS.items():
@@ -130,6 +159,18 @@ def main() -> None:
         found = find_licences(cited_by(openalex_id))
         licences |= found
         references[ids[openalex_id]] = [add(one) for one in found]
+
+    shown = report["result"]["papers"]
+    behind = list(
+        dict.fromkeys(shown[one["paper"]]["openalex_id"] for one in list_evidence(report))
+    )
+    free = find_licences(behind)
+    licences |= free
+    for one in free:
+        add(one)
+    # Trends shows one sentence of a paper, not the whole abstract.
+    others = find_open_journal_papers([one for one in behind if one not in free])
+    leave_out_quotes(report, {*free, *others})
 
     for id_, paper in papers.items():
         paper["citations"] = {
@@ -156,7 +197,26 @@ def main() -> None:
         },
     )
     write("texts.json", texts)
+    write("trends.json", {"report": report, "sources": list(others.values())})
     print(f"{len(papers)} papers")
+
+
+def list_evidence(part: Any) -> list[dict[str, Any]]:
+    """Find every paper that a report shows with its own words, wherever that is in the report."""
+    if isinstance(part, dict):
+        if "quotes" in part:
+            return [part]
+        part = list(part.values())
+    return [one for piece in part for one in list_evidence(piece)] if isinstance(part, list) else []
+
+
+def leave_out_quotes(report: dict[str, Any], free: set[str]) -> None:
+    """Keep all counts and titles, but only the sentences that we may show in public."""
+    result = report["result"]
+    for one in list_evidence(report):
+        if result["papers"][one["paper"]]["openalex_id"] not in free:
+            one["quotes"] = []
+    result["questions"] = [one for one in result["questions"] if one["quotes"]]
 
 
 def write(name: str, content: Any) -> None:
@@ -178,10 +238,43 @@ def find_free_papers(words: str) -> dict[str, str]:
 
 
 def find_licences(openalex_ids: list[str]) -> dict[str, str]:
-    if not openalex_ids:
-        return {}
-    wanted = f"openalex:{'|'.join(openalex_ids[:100])},has_abstract:true"
-    return _licences_of({"filter": wanted, "per-page": 100, "sort": "cited_by_count:desc"})
+    ids = list(dict.fromkeys(openalex_ids))
+    found: dict[str, str] = {}
+    for start in range(0, len(ids), 100):
+        wanted = f"openalex:{'|'.join(ids[start : start + 100])},has_abstract:true"
+        query = {"filter": wanted, "per-page": 100, "sort": "cited_by_count:desc"}
+        found |= _licences_of(query)
+    return found
+
+
+def find_open_journal_papers(openalex_ids: list[str]) -> dict[str, dict[str, Any]]:
+    """Find papers that OpenAlex calls CC BY and whose journal the DOAJ lists as fully open."""
+    found = {}
+    fields = "id,title,authorships,publication_year,primary_location"
+    for start in range(0, len(openalex_ids), 100):
+        wanted = f"openalex:{'|'.join(openalex_ids[start : start + 100])}"
+        query = {"filter": wanted, "per-page": 100, "select": fields}
+        for work in _openalex("", query)["results"]:
+            place = work["primary_location"] or {}
+            journal = place.get("source") or {}
+            if place.get("license") == "cc-by" and journal.get("is_in_doaj"):
+                found[work["id"].rsplit("/", 1)[-1]] = {
+                    "title": work["title"],
+                    "authors": [one["author"]["display_name"] for one in work["authorships"]],
+                    "year": work["publication_year"],
+                    "venue": journal["display_name"],
+                    "url": place["landing_page_url"],
+                    "licence": "CC BY",
+                }
+    return found
+
+
+def correct_pages(part: Any, finder: QuoteFinder) -> None:
+    """Look every recorded quote up again, because Episteme got better at finding its page."""
+    for one in list_evidence(part):
+        for quote in one["quotes"]:
+            if found := finder.find(quote["text"]):
+                quote |= {"page": found.page, "section": found.section}
 
 
 def cited_by(openalex_id: str) -> list[str]:
@@ -190,17 +283,23 @@ def cited_by(openalex_id: str) -> list[str]:
 
 
 def _licences_of(query: dict[str, Any]) -> dict[str, str]:
-    found = {}
+    numbers = {}
     for work in _openalex("", {**query, "select": "id,locations"})["results"]:
         links = (str(one.get("landing_page_url")) for one in work["locations"])
-        number = next((match[1] for link in links if (match := PMC_ID.search(link))), None)
-        if number is None:
-            continue
-        reply = web.get(f"{PMC}/PMC{number}.1.json")
-        code = reply.json().get("license_code") if reply.status_code == 200 else None
-        if code in FREE_LICENCES:
-            found[work["id"].rsplit("/", 1)[-1]] = code
-    return found
+        if match := next(filter(None, map(PMC_ID.search, links)), None):
+            numbers[work["id"].rsplit("/", 1)[-1]] = match[1]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        codes = pool.map(_licence, numbers.values())
+    return {
+        id_: code
+        for id_, code in zip(numbers, codes, strict=True)
+        if code and code in FREE_LICENCES
+    }
+
+
+def _licence(number: str) -> str | None:
+    reply = web.get(f"{PMC}/PMC{number}.1.json")
+    return reply.json().get("license_code") if reply.status_code == 200 else None
 
 
 def _openalex(path: str, query: dict[str, Any]) -> Any:

@@ -1,6 +1,7 @@
 {
  "papers": [
   {
+   "openalex_id": "W3168781061",
    "id": 1,
    "doi": "10.1038/s41598-021-91253-9",
    "title": "PM10 and PM2.5 real-time prediction models using an interpolated convolutional neural network",
@@ -31,6 +32,7 @@
    }
   },
   {
+   "openalex_id": "W4200457728",
    "id": 2,
    "doi": "10.1038/s41598-021-03650-9",
    "title": "Air quality assessment and pollution forecasting using artificial neural networks in Metropolitan Lima-Peru",
@@ -60,6 +62,7 @@
    }
   },
   {
+   "openalex_id": "W4306882681",
    "id": 3,
    "doi": "10.1038/s41598-022-21769-1",
    "title": "PM2.5 forecasting for an urban area based on deep learning and decomposition method",
@@ -88,6 +91,7 @@
    }
   },
   {
+   "openalex_id": "W4389135534",
    "id": 4,
    "doi": "10.1038/s41598-023-47492-z",
    "title": "Improving PM2.5 prediction in New Delhi using a hybrid extreme learning machine coupled with snake optimization algorithm",
@@ -119,6 +123,7 @@
    }
   },
   {
+   "openalex_id": "W4405236766",
    "id": 5,
    "doi": "10.1371/journal.pone.0313356",
    "title": "Forecasting air pollution with deep learning with a focus on impact of urban traffic on PM10 and noise pollution",
@@ -150,6 +155,7 @@
    }
   },
   {
+   "openalex_id": "W2001633314",
    "id": 6,
    "doi": "10.1371/journal.pone.0042191",
    "title": "Sleep Improves Memory: The Effect of Sleep on Long Term Memory in Early Adolescence",
@@ -175,6 +181,7 @@
    }
   },
   {
+   "openalex_id": "W4200026345",
    "id": 7,
    "doi": "10.1186/s40537-021-00548-1",
    "title": "Air-pollution prediction in smart city, deep learning approach",
@@ -203,6 +210,7 @@
    }
   },
   {
+   "openalex_id": "W2199497720",
    "id": 8,
    "doi": "10.5620/eht.e2015010",
    "title": "Computation of geographic variables for air pollution prediction models in South Korea",
@@ -232,6 +240,7 @@
    }
   },
   {
+   "openalex_id": "W2093868922",
    "id": 9,
    "doi": "10.1016/j.atmosenv.2012.05.034",
    "title": "One way coupling of CMAQ and a road source dispersion model for fine scale air pollution predictions",
@@ -260,6 +269,7 @@
    }
   },
   {
+   "openalex_id": "W7125375868",
    "id": 53,
    "doi": "10.1016/j.isci.2026.114770",
    "title": "Evaluating deep learning time series models for PM2.5 forecasting across diverse horizons",
@@ -288,6 +298,7 @@
    }
   },
   {
+   "openalex_id": "W7117754445",
    "id": 54,
    "doi": "10.3390/toxics14010044",
    "title": "Forecasting Daily Ambient PM2.5 Concentrations in Qingdao City Using Deep Learning and Hybrid Interpretable Models and Analysis of Driving Factors Using SHAP",
@@ -317,6 +328,7 @@
    }
   },
   {
+   "openalex_id": "W2812669263",
    "id": 50,
    "doi": "10.3390/s18072220",
    "title": "A Deep CNN-LSTM Model for Particulate Matter (PM2.5) Forecasting in Smart Cities",
@@ -342,6 +354,7 @@
    }
   },
   {
+   "openalex_id": "W4415009064",
    "id": 55,
    "doi": "10.1371/journal.pone.0333489",
    "title": "Regional PM2.5 pollution forecasting using a hybrid model based on multi-scales feature fusion and deep learning algorithms",
@@ -370,6 +383,7 @@
    }
   },
   {
+   "openalex_id": "W3109716077",
    "id": 56,
    "doi": "10.1038/s41598-020-77757-w",
    "title": "An improved deep learning model for predicting daily PM2.5 concentration",
@@ -399,6 +413,7 @@
    }
   },
   {
+   "openalex_id": "W4380080060",
    "id": 57,
    "doi": "10.3389/fdata.2023.1175259",
    "title": "Ensemble-based classification approach for PM2.5 concentration forecasting using meteorological data",
@@ -425,6 +440,7 @@
    }
   },
   {
+   "openalex_id": "W1968832338",
    "id": 10,
    "doi": "10.3390/ijms9122515",
    "title": "Protein Folding and Misfolding on Surfaces",
@@ -449,6 +465,7 @@
    }
   },
   {
+   "openalex_id": "W4220887281",
    "id": 11,
    "doi": "10.1038/s41467-021-27838-9",
    "title": "Harnessing protein folding neural networks for peptide–protein docking",
@@ -479,6 +496,7 @@
    }
   },
   {
+   "openalex_id": "W4281790889",
    "id": 12,
    "doi": "10.1038/s41592-022-01488-1",
    "title": "ColabFold: making protein folding accessible to all",
@@ -508,6 +526,7 @@
    }
   },
   {
+   "openalex_id": "W2953302413",
    "id": 13,
    "doi": "10.1186/s12859-018-2507-5",
    "title": "Deep clustering of protein folding simulations",
@@ -536,6 +555,7 @@
    }
   },
   {
+   "openalex_id": "W2020511782",
    "id": 14,
    "doi": "10.1371/journal.pcbi.1000921",
    "title": "Is Protein Folding Sub-Diffusive?",
@@ -561,6 +581,7 @@
    }
   },
   {
+   "openalex_id": "W2027845835",
    "id": 15,
    "doi": "10.1371/journal.pcbi.1002861",
    "title": "Evolutionary Optimization of Protein Folding",
@@ -588,6 +609,7 @@
    }
   },
   {
+   "openalex_id": "W2475393252",
    "id": 16,
    "doi": "10.1038/srep28285",
    "title": "Towards a structural biology of the hydrophobic effect in protein folding",
@@ -620,6 +642,7 @@
    }
   },
   {
+   "openalex_id": "W2855790114",
    "id": 17,
    "doi": "10.1186/s13062-018-0217-6",
    "title": "Modeling protein folding in vivo",
@@ -645,6 +668,7 @@
    }
   },
   {
+   "openalex_id": "W3159842754",
    "id": 18,
    "doi": "10.1002/pro.4096",
    "title": "Protein folding ‐ seeing is deceiving",
@@ -669,6 +693,7 @@
    }
   },
   {
+   "openalex_id": "W1977157584",
    "id": 19,
    "doi": "10.1016/j.jmb.2010.01.074",
    "title": "Protein Folding Requires Crowd Control in a Simulated Cell",
@@ -695,6 +720,7 @@
    }
   },
   {
+   "openalex_id": "W1910438362",
    "id": 20,
    "doi": "10.1016/j.celrep.2015.07.065",
    "title": "Cotranslational Protein Folding inside the Ribosome Exit Tunnel",
@@ -730,6 +756,7 @@
    }
   },
   {
+   "openalex_id": "W2075346310",
    "id": 21,
    "doi": "10.3390/genes2030608",
    "title": "Protein Folding Absent Selection",
@@ -757,6 +784,7 @@
    }
   },
   {
+   "openalex_id": "W2171283513",
    "id": 22,
    "doi": "10.1186/1471-2105-8-342",
    "title": "A replica exchange Monte Carlo algorithm for protein folding in the HP model",
@@ -783,6 +811,7 @@
    }
   },
   {
+   "openalex_id": "W3118721219",
    "id": 23,
    "doi": "10.12688/f1000research.28175.1",
    "title": "Energy-dependent protein folding: modeling how a protein folding machine may work",
@@ -810,6 +839,7 @@
    }
   },
   {
+   "openalex_id": "W2134369263",
    "id": 24,
    "doi": "10.1016/j.cortex.2014.02.009",
    "title": "Sleep-dependent memory consolidation and accelerated forgetting",
@@ -837,6 +867,7 @@
    }
   },
   {
+   "openalex_id": "W2157991741",
    "id": 25,
    "doi": "10.7554/elife.03868",
    "title": "A single pair of neurons links sleep to memory consolidation in Drosophila melanogaster",
@@ -863,6 +894,7 @@
    }
   },
   {
+   "openalex_id": "W2520148703",
    "id": 26,
    "doi": "10.3389/fpsyg.2016.01368",
    "title": "The Limited Capacity of Sleep-Dependent Memory Consolidation",
@@ -889,6 +921,7 @@
    }
   },
   {
+   "openalex_id": "W4382501316",
    "id": 27,
    "doi": "10.3758/s13423-023-02264-8",
    "title": "The role of sleep for memory consolidation: does sleep protect memories from retroactive interference?",
@@ -917,6 +950,7 @@
    }
   },
   {
+   "openalex_id": "W3047040351",
    "id": 28,
    "doi": "10.7554/elife.51005",
    "title": "Can sleep protect memories from catastrophic forgetting?",
@@ -945,6 +979,7 @@
    }
   },
   {
+   "openalex_id": "W2087141833",
    "id": 29,
    "doi": "10.3389/fnbeh.2014.00065",
    "title": "Does Sleep Improve Memory Organization?",
@@ -976,6 +1011,7 @@
    }
   },
   {
+   "openalex_id": "W2890289946",
    "id": 30,
    "doi": "10.1111/desc.12706",
    "title": "Developmental changes of sleep spindles and their impact on sleep‐dependent memory consolidation and general cognitive abilities: A longitudinal approach",
@@ -1008,6 +1044,7 @@
    }
   },
   {
+   "openalex_id": "W2008061087",
    "id": 31,
    "doi": "10.7717/peerj.434",
    "title": "Immune stimulation reduces sleep and memory ability in Drosophila melanogaster",
@@ -1036,6 +1073,7 @@
    }
   },
   {
+   "openalex_id": "W3005970542",
    "id": 32,
    "doi": "10.1371/journal.pone.0220419",
    "title": "Does sleep protect memories against interference? A failure to replicate",
@@ -1063,6 +1101,7 @@
    }
   },
   {
+   "openalex_id": "W2952174774",
    "id": 33,
    "doi": "10.1038/s41598-017-12884-5",
    "title": "Sleep Benefits Memory for Semantic Category Structure While Preserving Exemplar-Specific Information",
@@ -1092,6 +1131,7 @@
    }
   },
   {
+   "openalex_id": "W2167851519",
    "id": 34,
    "doi": "10.3389/fneur.2013.00143",
    "title": "Sleep-Dependent Synaptic Down-Selection (I): Modeling the Benefits of Sleep on Memory Consolidation and Integration",
@@ -1119,6 +1159,7 @@
    }
   },
   {
+   "openalex_id": "W4387737715",
    "id": 35,
    "doi": "10.3390/children10101702",
    "title": "Sleep Stage Transitions and Sleep-Dependent Memory Consolidation in Children with Narcolepsy–Cataplexy",
@@ -1153,6 +1194,7 @@
    }
   },
   {
+   "openalex_id": "W1566466927",
    "id": 36,
    "doi": "10.1371/journal.pone.0139069",
    "title": "Sleep Supports Memory of Odors in Adults but Not in Children",
@@ -1181,6 +1223,7 @@
    }
   },
   {
+   "openalex_id": "W2579495707",
    "id": 37,
    "doi": "10.3390/s17040818",
    "title": "Learning Traffic as Images: A Deep Convolutional Neural Network for Large-Scale Transportation Network Speed Prediction",
@@ -1212,6 +1255,7 @@
    }
   },
   {
+   "openalex_id": "W1989771767",
    "id": 38,
    "doi": "10.1289/ehp.1104100",
    "title": "Air Pollution and Symptoms of Depression in Elderly Adults",
@@ -1242,6 +1286,7 @@
    }
   },
   {
+   "openalex_id": "W2134742846",
    "id": 39,
    "doi": "10.1289/ehp.1307301",
    "title": "Long-Term Exposure to Ambient Air Pollution and Incidence of Cerebrovascular Events: Results from 11 European Cohorts within the ESCAPE Project",
@@ -1312,6 +1357,7 @@
    }
   },
   {
+   "openalex_id": "W2089625383",
    "id": 40,
    "doi": "10.3390/ijerph110909101",
    "title": "Fast Inverse Distance Weighting-Based Spatiotemporal Interpolation: A Web-Based Application of Interpolating Daily Fine Particulate Matter PM2.5 in the Contiguous U.S. Using Parallel Programming and k-d Tree",
@@ -1340,6 +1386,7 @@
    }
   },
   {
+   "openalex_id": "W3110870618",
    "id": 41,
    "doi": "10.3390/e22121412",
    "title": "A Systematic Review of Statistical and Machine Learning Methods for Electrical Power Forecasting with Reported MAPE Score",
@@ -1368,6 +1415,7 @@
    }
   },
   {
+   "openalex_id": "W3043715393",
    "id": 42,
    "doi": "10.1038/s41598-020-68636-5",
    "title": "Evolution and forecasting of PM10 concentration at the Port of Gijon (Spain)",
@@ -1396,6 +1444,7 @@
    }
   },
   {
+   "openalex_id": "W2983489878",
    "id": 43,
    "doi": "10.3390/e21111082",
    "title": "Polynomial and Wavelet-Type Transfer Function Models to Improve Fisheries’ Landing Forecasting with Exogenous Variables",
@@ -1425,6 +1474,7 @@
    }
   },
   {
+   "openalex_id": "W2581215590",
    "id": 44,
    "doi": "10.3390/ijerph14020114",
    "title": "Prediction of Air Pollutants Concentration Based on an Extreme Learning Machine: The Case of Hong Kong",
@@ -1451,6 +1501,7 @@
    }
   },
   {
+   "openalex_id": "W2902899139",
    "id": 45,
    "doi": "10.1016/s2542-5196(18)30261-4",
    "title": "The impact of air pollution on deaths, disease burden, and life expectancy across the states of India: the Global Burden of Disease Study 2017",
@@ -1550,6 +1601,7 @@
    }
   },
   {
+   "openalex_id": "W2883612219",
    "id": 46,
    "doi": "10.1371/journal.pone.0201011",
    "title": "Short period PM2.5 prediction based on multivariate linear regression model",
@@ -1579,6 +1631,7 @@
    }
   },
   {
+   "openalex_id": "W3132797441",
    "id": 47,
    "doi": "10.1038/s41598-021-83467-8",
    "title": "Performance of high resolution (400 m) PM2.5 forecast over Delhi",
@@ -1613,6 +1666,7 @@
    }
   },
   {
+   "openalex_id": "W3215370699",
    "id": 48,
    "doi": "10.1038/s41598-021-02232-z",
    "title": "Valuing burden of premature mortality attributable to air pollution in major million-plus non-attainment cities of India",
@@ -1642,6 +1696,7 @@
    }
   },
   {
+   "openalex_id": "W4308077988",
    "id": 49,
    "doi": "10.1371/journal.pone.0277079",
    "title": "Data-driven models for atmospheric air temperature forecasting at a continental climate region",
@@ -1675,6 +1730,7 @@
    }
   },
   {
+   "openalex_id": "W3040543281",
    "id": 51,
    "doi": "10.1007/s11356-020-09838-2",
    "title": "Major air pollutants seasonal variation analysis and long-range transport of PM10 in an urban environment with specific climate condition in Transylvania (Romania)",
@@ -1703,6 +1759,7 @@
    }
   },
   {
+   "openalex_id": "W3126881694",
    "id": 52,
    "doi": "10.3390/s21041235",
    "title": "Multi-Horizon Air Pollution Forecasting with Deep Neural Networks",
@@ -1733,6 +1790,543 @@
     "ris": "TY  - JOUR\r\nAU  - Arsov, Mirche\r\nAU  - Zdravevski, Eftim\r\nAU  - Lameski, Petre\r\nAU  - Corizzo, Roberto\r\nAU  - Koteli, Nikola\r\nAU  - Gramatikov, Sasho\r\nAU  - Mitreski, Kosta\r\nAU  - Trajkovik, Vladimir\r\nTI  - Multi-Horizon Air Pollution Forecasting with Deep Neural Networks\r\nT2  - Sensors\r\nPY  - 2021\r\nVL  - 21\r\nIS  - 4\r\nSP  - 1235\r\nDO  - 10.3390/s21041235\r\nUR  - https://doi.org/10.3390/s21041235\r\nER  - \r\n",
     "bibtex": "@article{arsov2021multihorizon,\n  author = {Arsov, Mirche and Zdravevski, Eftim and Lameski, Petre and Corizzo, Roberto and Koteli, Nikola and Gramatikov, Sasho and Mitreski, Kosta and Trajkovik, Vladimir},\n  title = {{Multi-Horizon Air Pollution Forecasting with Deep Neural Networks}},\n  journal = {Sensors},\n  year = {2021},\n  volume = {21},\n  number = {4},\n  pages = {1235},\n  doi = {10.3390/s21041235},\n  url = {https://doi.org/10.3390/s21041235},\n}\n"
    }
+  },
+  {
+   "openalex_id": "W4318589291",
+   "id": 60,
+   "doi": "10.3390/e25020247",
+   "title": "Deep Spatio-Temporal Graph Network with Self-Optimization for Air Quality Prediction",
+   "authors": [
+    "Xuebo Jin",
+    "Zhong-Yao Wang",
+    "Jianlei Kong",
+    "Yuting Bai",
+    "Tingli Su",
+    "Huijun Ma",
+    "Prąsun Chakrabarti"
+   ],
+   "year": 2023,
+   "venue": "Entropy",
+   "abstract": "The environment and development are major issues of general concern. After much suffering from the harm of environmental pollution, human beings began to pay attention to environmental protection and started to carry out pollutant prediction research. A large number of air pollutant predictions have tried to predict pollutants by revealing their evolution patterns, emphasizing the fitting analysis of time series but ignoring the spatial transmission effect of adjacent areas, leading to low prediction accuracy. To solve this problem, we propose a time series prediction network with the self-optimization ability of a spatio-temporal graph neural network (BGGRU) to mine the changing pattern of the time series and the spatial propagation effect. The proposed network includes spatial and temporal modules. The spatial module uses a graph sampling and aggregation network (GraphSAGE) in order to extract the spatial information of the data. The temporal module uses a Bayesian graph gated recurrent unit (BGraphGRU), which applies a graph network to the gated recurrent unit (GRU) so as to fit the data's temporal information. In addition, this study used Bayesian optimization to solve the problem of the model's inaccuracy caused by inappropriate hyperparameters of the model. The high accuracy of the proposed method was verified by the actual PM2.5 data of Beijing, China, which provided an effective method for predicting the PM2.5 concentration.",
+   "url": "https://doi.org/10.3390/e25020247",
+   "pdf_url": "https://www.mdpi.com/1099-4300/25/2/247/pdf?version=1675068389",
+   "cited_by_count": 107,
+   "is_retracted": false,
+   "field_ids": [
+    23,
+    33
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Jin, X., Wang, Z.-Y., Kong, J., Bai, Y., Su, T., Ma, H., & Chakrabarti, P. (2023). Deep Spatio-Temporal Graph Network with Self-Optimization for Air Quality Prediction. Entropy, 25(2), 247. https://doi.org/10.3390/e25020247",
+    "ris": "TY  - JOUR\r\nAU  - Jin, Xuebo\r\nAU  - Wang, Zhong-Yao\r\nAU  - Kong, Jianlei\r\nAU  - Bai, Yuting\r\nAU  - Su, Tingli\r\nAU  - Ma, Huijun\r\nAU  - Chakrabarti, Prąsun\r\nTI  - Deep Spatio-Temporal Graph Network with Self-Optimization for Air Quality Prediction\r\nT2  - Entropy\r\nPY  - 2023\r\nVL  - 25\r\nIS  - 2\r\nSP  - 247\r\nDO  - 10.3390/e25020247\r\nUR  - https://doi.org/10.3390/e25020247\r\nER  - \r\n",
+    "bibtex": "@article{jin2023deep,\n  author = {Jin, Xuebo and Wang, Zhong-Yao and Kong, Jianlei and Bai, Yuting and Su, Tingli and Ma, Huijun and Chakrabarti, Prąsun},\n  title = {{Deep Spatio-Temporal Graph Network with Self-Optimization for Air Quality Prediction}},\n  journal = {Entropy},\n  year = {2023},\n  volume = {25},\n  number = {2},\n  pages = {247},\n  doi = {10.3390/e25020247},\n  url = {https://doi.org/10.3390/e25020247},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W2954409367",
+   "id": 61,
+   "doi": "10.1001/jamanetworkopen.2019.6553",
+   "title": "Association of Estimated Long-term Exposure to Air Pollution and Traffic Proximity With a Marker for Coronary Atherosclerosis in a Nationwide Study in China",
+   "authors": [
+    "Meng Wang",
+    "Zhihui Hou",
+    "Hao Xu",
+    "Yang Liu",
+    "Matthew Jay Budoff",
+    "Adam A. Szpiro",
+    "Joel D. Kaufman",
+    "Sverre Vedal",
+    "Bin Lü"
+   ],
+   "year": 2019,
+   "venue": "JAMA Network Open",
+   "abstract": "Importance: Epidemiologic evidence of the mechanisms of the association between long-term exposure to air pollution and coronary heart disease (CHD) is limited and relies heavily on studies performed in Europe and the United States, where air pollution levels are relatively low. In particular, the association between air pollution and CHD in patients with underlying risks for CHD is understudied. Objective: To determine whether air pollution and proximity to traffic are associated with the coronary artery calcium (CAC) score, a key atherosclerotic marker. Design, Setting, and Participants: In this prospective, population-based cross-sectional study in a large-scale setting in China, 8867 consecutive patients aged 25 to 92 years with suspected CHD were recruited between November 17, 2015, and September 13, 2017. Participants were excluded if they had previous myocardial infarction, stenting, or coronary artery bypass grafting or incomplete risk factors and exposure data. Each participant underwent assessment of CAC and CHD risk factors at baseline. Data were analyzed from December 2017 to November 2018. Exposures: Annual means of fine particulate matter with aerodynamic diameter less than 2.5 μm (PM2.5), nitrogen dioxide (NO2), and ozone (O3) were estimated at the participants' residences using a validated geostatistical prediction model. Exposure to a nearby roadway was also estimated. Main Outcomes and Measures: Computed tomography measurement of CAC score. Results: The mean (SD) age of the 8867 participants was 56.9 (10.4) years; 4378 (53.6%) were men. Annual mean (SD) PM2.5, NO2, and O3 measurements were 70.1 (20.0), 41.4 (14.7), and 93.9 (10.5) μg/m3, respectively. The mean (SD) CAC score was 91.4 (322.2) Agatston units. Exposure to PM2.5 and NO2, adjusting for CHD risk factors and multiple pollutants, were independently associated with increases in CAC scores of 27.2% (95% CI, 10.8% to 46.1%) per 30 μg/m3 PM2.5 and 24.5% (95% CI, 3.6% to 49.7%) per 20 μg/m3 NO2. For PM2.5, odds of both detectable CAC (Agatston score >0; odds ratio, 1.28; 95% CI, 1.13 to 1.45) and severe CAC (Agatston score >400; odds ratio, 1.59; 95% CI, 1.20 to 2.12) were increased. Associations of CAC with PM2.5 and NO2 were greater among male participants (PM2.5: 42.2%; 95% CI, 24.3% to 62.7%; NO2: 45.7%; 95% CI, 25.3% to 69.5%) and elderly participants (PM2.5: 50.1%; 95% CI, 28.8% to 75.0%; NO2: 55.5%; 95% CI, 31.8% to 83.6%) and those with diabetes (PM2.5: 62.2%; 95% CI, 30.9% to 101.0%; NO2: 31.2%; 95% CI, 13.9% to 51.0%). Independent association with CAC score was 9.0% (95% CI, -1.4% to 20.4%) for O3 per 15 μg/m3 and 2.4% (95% CI, -0.6% to 5.4%) for distance near roadway per 50% decrease. Conclusions and Relevance: In this large Chinese study, long-term exposures to PM2.5 and NO2 were independently associated with severity of CAC. This finding may provide support for the pathophysiological role of coronary atherosclerosis through which air pollution exposure may be associated with CHD.",
+   "url": "https://doi.org/10.1001/jamanetworkopen.2019.6553",
+   "pdf_url": "https://jamanetwork.com/journals/jamanetworkopen/articlepdf/2736939/wang_2019_oi_190261.pdf",
+   "cited_by_count": 92,
+   "is_retracted": false,
+   "field_ids": [
+    23,
+    33
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Wang, M., Hou, Z., Xu, H., Liu, Y., Budoff, M. J., Szpiro, A. A., Kaufman, J. D., Vedal, S., & Lü, B. (2019). Association of Estimated Long-term Exposure to Air Pollution and Traffic Proximity With a Marker for Coronary Atherosclerosis in a Nationwide Study in China. JAMA Network Open, 2(6), e196553. https://doi.org/10.1001/jamanetworkopen.2019.6553",
+    "ris": "TY  - JOUR\r\nAU  - Wang, Meng\r\nAU  - Hou, Zhihui\r\nAU  - Xu, Hao\r\nAU  - Liu, Yang\r\nAU  - Budoff, Matthew Jay\r\nAU  - Szpiro, Adam A.\r\nAU  - Kaufman, Joel D.\r\nAU  - Vedal, Sverre\r\nAU  - Lü, Bin\r\nTI  - Association of Estimated Long-term Exposure to Air Pollution and Traffic Proximity With a Marker for Coronary Atherosclerosis in a Nationwide Study in China\r\nT2  - JAMA Network Open\r\nPY  - 2019\r\nVL  - 2\r\nIS  - 6\r\nSP  - e196553\r\nDO  - 10.1001/jamanetworkopen.2019.6553\r\nUR  - https://doi.org/10.1001/jamanetworkopen.2019.6553\r\nER  - \r\n",
+    "bibtex": "@article{wang2019association,\n  author = {Wang, Meng and Hou, Zhihui and Xu, Hao and Liu, Yang and Budoff, Matthew Jay and Szpiro, Adam A. and Kaufman, Joel D. and Vedal, Sverre and Lü, Bin},\n  title = {{Association of Estimated Long-term Exposure to Air Pollution and Traffic Proximity With a Marker for Coronary Atherosclerosis in a Nationwide Study in China}},\n  journal = {JAMA Network Open},\n  year = {2019},\n  volume = {2},\n  number = {6},\n  pages = {e196553},\n  doi = {10.1001/jamanetworkopen.2019.6553},\n  url = {https://doi.org/10.1001/jamanetworkopen.2019.6553},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W2802587164",
+   "id": 62,
+   "doi": "10.1007/s10661-018-6659-6",
+   "title": "LaSVM-based big data learning system for dynamic prediction of air pollution in Tehran",
+   "authors": [
+    "Zeinab Ghaemi",
+    "Abbas Alimohammadi",
+    "Mahdi Farnaghi"
+   ],
+   "year": 2018,
+   "venue": "Environmental Monitoring and Assessment",
+   "abstract": "Due to critical impacts of air pollution, prediction and monitoring of air quality in urban areas are important tasks. However, because of the dynamic nature and high spatio-temporal variability, prediction of the air pollutant concentrations is a complex spatio-temporal problem. Distribution of pollutant concentration is influenced by various factors such as the historical pollution data and weather conditions. Conventional methods such as the support vector machine (SVM) or artificial neural networks (ANN) show some deficiencies when huge amount of streaming data have to be analyzed for urban air pollution prediction. In order to overcome the limitations of the conventional methods and improve the performance of urban air pollution prediction in Tehran, a spatio-temporal system is designed using a LaSVM-based online algorithm. Pollutant concentration and meteorological data along with geographical parameters are continually fed to the developed online forecasting system. Performance of the system is evaluated by comparing the prediction results of the Air Quality Index (AQI) with those of a traditional SVM algorithm. Results show an outstanding increase of speed by the online algorithm while preserving the accuracy of the SVM classifier. Comparison of the hourly predictions for next coming 24 h, with those of the measured pollution data in Tehran pollution monitoring stations shows an overall accuracy of 0.71, root mean square error of 0.54 and coefficient of determination of 0.81. These results are indicators of the practical usefulness of the online algorithm for real-time spatial and temporal prediction of the urban air quality.",
+   "url": "https://doi.org/10.1007/s10661-018-6659-6",
+   "pdf_url": "https://link.springer.com/content/pdf/10.1007/s10661-018-6659-6.pdf",
+   "cited_by_count": 60,
+   "is_retracted": false,
+   "field_ids": [
+    23,
+    33
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Ghaemi, Z., Alimohammadi, A., & Farnaghi, M. (2018). LaSVM-based big data learning system for dynamic prediction of air pollution in Tehran. Environmental Monitoring and Assessment, 190(5), 300. https://doi.org/10.1007/s10661-018-6659-6",
+    "ris": "TY  - JOUR\r\nAU  - Ghaemi, Zeinab\r\nAU  - Alimohammadi, Abbas\r\nAU  - Farnaghi, Mahdi\r\nTI  - LaSVM-based big data learning system for dynamic prediction of air pollution in Tehran\r\nT2  - Environmental Monitoring and Assessment\r\nPY  - 2018\r\nVL  - 190\r\nIS  - 5\r\nSP  - 300\r\nDO  - 10.1007/s10661-018-6659-6\r\nUR  - https://doi.org/10.1007/s10661-018-6659-6\r\nER  - \r\n",
+    "bibtex": "@article{ghaemi2018lasvmbased,\n  author = {Ghaemi, Zeinab and Alimohammadi, Abbas and Farnaghi, Mahdi},\n  title = {{LaSVM-based big data learning system for dynamic prediction of air pollution in Tehran}},\n  journal = {Environmental Monitoring and Assessment},\n  year = {2018},\n  volume = {190},\n  number = {5},\n  pages = {300},\n  doi = {10.1007/s10661-018-6659-6},\n  url = {https://doi.org/10.1007/s10661-018-6659-6},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W2775622026",
+   "id": 63,
+   "doi": "10.3390/ijerph14121580",
+   "title": "Design of an Air Pollution Monitoring Campaign in Beijing for Application to Cohort Health Studies",
+   "authors": [
+    "Sverre Vedal",
+    "Bin Han",
+    "Jia Xu",
+    "Adam A. Szpiro",
+    "Zhipeng Bai"
+   ],
+   "year": 2017,
+   "venue": "International Journal of Environmental Research and Public Health",
+   "abstract": "No cohort studies in China on the health effects of long-term air pollution exposure have employed exposure estimates at the fine spatial scales desirable for cohort studies with individual-level health outcome data. Here we assess an array of modern air pollution exposure estimation approaches for assigning within-city exposure estimates in Beijing for individual pollutants and pollutant sources to individual members of a cohort. Issues considered in selecting specific monitoring data or new monitoring campaigns include: needed spatial resolution, exposure measurement error and its impact on health effect estimates, spatial alignment and compatibility with the cohort, and feasibility and expense. Sources of existing data largely include administrative monitoring data, predictions from air dispersion or chemical transport models and remote sensing (specifically satellite) data. New air monitoring campaigns include additional fixed site monitoring, snapshot monitoring, passive badge or micro-sensor saturation monitoring and mobile monitoring, as well as combinations of these. Each of these has relative advantages and disadvantages. It is concluded that a campaign in Beijing that at least includes a mobile monitoring component, when coupled with currently available spatio-temporal modeling methods, should be strongly considered. Such a campaign is economical and capable of providing the desired fine-scale spatial resolution for pollutants and sources.",
+   "url": "https://doi.org/10.3390/ijerph14121580",
+   "pdf_url": "https://www.mdpi.com/1660-4601/14/12/1580/pdf?version=1513349502",
+   "cited_by_count": 15,
+   "is_retracted": false,
+   "field_ids": [
+    23,
+    33
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Vedal, S., Han, B., Xu, J., Szpiro, A. A., & Bai, Z. (2017). Design of an Air Pollution Monitoring Campaign in Beijing for Application to Cohort Health Studies. International Journal of Environmental Research and Public Health, 14(12), 1580. https://doi.org/10.3390/ijerph14121580",
+    "ris": "TY  - JOUR\r\nAU  - Vedal, Sverre\r\nAU  - Han, Bin\r\nAU  - Xu, Jia\r\nAU  - Szpiro, Adam A.\r\nAU  - Bai, Zhipeng\r\nTI  - Design of an Air Pollution Monitoring Campaign in Beijing for Application to Cohort Health Studies\r\nT2  - International Journal of Environmental Research and Public Health\r\nPY  - 2017\r\nVL  - 14\r\nIS  - 12\r\nSP  - 1580\r\nDO  - 10.3390/ijerph14121580\r\nUR  - https://doi.org/10.3390/ijerph14121580\r\nER  - \r\n",
+    "bibtex": "@article{vedal2017design,\n  author = {Vedal, Sverre and Han, Bin and Xu, Jia and Szpiro, Adam A. and Bai, Zhipeng},\n  title = {{Design of an Air Pollution Monitoring Campaign in Beijing for Application to Cohort Health Studies}},\n  journal = {International Journal of Environmental Research and Public Health},\n  year = {2017},\n  volume = {14},\n  number = {12},\n  pages = {1580},\n  doi = {10.3390/ijerph14121580},\n  url = {https://doi.org/10.3390/ijerph14121580},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W2803171074",
+   "id": 64,
+   "doi": "10.1016/j.dib.2018.05.078",
+   "title": "Data analysis on the level of exposure to pollutions in industrial zone: A case study of Ewekoro and Ota Township",
+   "authors": [
+    "Gloria U. Fayomi",
+    "Onipede Wusu",
+    "Simphiwe Enoch Mini",
+    "O.S.I. Fayomi",
+    "O. Kilanko"
+   ],
+   "year": 2018,
+   "venue": "Data in Brief",
+   "abstract": "This study focused on a comparative analysis of exposure to pollution in Ota and Ewekoro Township where we have concentration of industries that emits pollutant to the air. This was with a view to proffer solution to the negative effects of industrial activities on residents within industrial location. The study involved empirical observation and interview of residents. About 652 questionnaires were administered randomly on the residents. Analysis involved descriptive statistical tools including chi-square techniques. The results suggest that air pollution was most frequently reported in Ewekoro and Ota and this can help in the prediction of stringent factor in which industrial activities could pose to society.",
+   "url": "https://doi.org/10.1016/j.dib.2018.05.078",
+   "pdf_url": "https://www.sciencedirect.com/science/article/pii/S2352340918305845/pdf",
+   "cited_by_count": 6,
+   "is_retracted": false,
+   "field_ids": [
+    23,
+    33
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Fayomi, G. U., Wusu, O., Mini, S. E., Fayomi, O. S. I., & Kilanko, O. (2018). Data analysis on the level of exposure to pollutions in industrial zone: A case study of Ewekoro and Ota Township. Data in Brief, 19, 859–864. https://doi.org/10.1016/j.dib.2018.05.078",
+    "ris": "TY  - GEN\r\nAU  - Fayomi, Gloria U.\r\nAU  - Wusu, Onipede\r\nAU  - Mini, Simphiwe Enoch\r\nAU  - Fayomi, O.S.I.\r\nAU  - Kilanko, O.\r\nTI  - Data analysis on the level of exposure to pollutions in industrial zone: A case study of Ewekoro and Ota Township\r\nT2  - Data in Brief\r\nPY  - 2018\r\nVL  - 19\r\nSP  - 859\r\nEP  - 864\r\nDO  - 10.1016/j.dib.2018.05.078\r\nUR  - https://doi.org/10.1016/j.dib.2018.05.078\r\nER  - \r\n",
+    "bibtex": "@misc{fayomi2018data,\n  author = {Fayomi, Gloria U. and Wusu, Onipede and Mini, Simphiwe Enoch and Fayomi, O.S.I. and Kilanko, O.},\n  title = {{Data analysis on the level of exposure to pollutions in industrial zone: A case study of Ewekoro and Ota Township}},\n  howpublished = {Data in Brief},\n  year = {2018},\n  volume = {19},\n  pages = {859--864},\n  doi = {10.1016/j.dib.2018.05.078},\n  url = {https://doi.org/10.1016/j.dib.2018.05.078},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W4393043407",
+   "id": 65,
+   "doi": "10.1038/s41598-024-54807-1",
+   "title": "Optimized machine learning model for air quality index prediction in major cities in India",
+   "authors": [
+    "Suresh Kumar Natarajan",
+    "Prakash Shanmurthy",
+    "Daniel Arockiam",
+    "Balamurugan Balusamy",
+    "Shitharth Selvarajan"
+   ],
+   "year": 2024,
+   "venue": "Scientific Reports",
+   "abstract": "Industrial advancements and utilization of large amount of fossil fuels, vehicle pollution, and other calamities increases the Air Quality Index (AQI) of major cities in a drastic manner. Major cities AQI analysis is essential so that the government can take proper preventive, proactive measures to reduce air pollution. This research incorporates artificial intelligence in AQI prediction based on air pollution data. An optimized machine learning model which combines Grey Wolf Optimization (GWO) with the Decision Tree (DT) algorithm for accurate prediction of AQI in major cities of India. Air quality data available in the Kaggle repository is used for experimentation, and major cities like Delhi, Hyderabad, Kolkata, Bangalore, Visakhapatnam, and Chennai are considered for analysis. The proposed model performance is experimentally verified through metrics like R-Square, RMSE, MSE, MAE, and accuracy. Existing machine learning models, like k-nearest Neighbor, Random Forest regressor, and Support vector regressor, are compared with the proposed model. The proposed model attains better prediction performance compared to traditional machine learning algorithms with maximum accuracy of 88.98% for New Delhi city, 91.49% for Bangalore city, 94.48% for Kolkata, 97.66% for Hyderabad, 95.22% for Chennai and 97.68% for Visakhapatnam city.",
+   "url": "https://doi.org/10.1038/s41598-024-54807-1",
+   "pdf_url": "https://www.nature.com/articles/s41598-024-54807-1.pdf",
+   "cited_by_count": 234,
+   "is_retracted": false,
+   "field_ids": [
+    23
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Natarajan, S. K., Shanmurthy, P., Arockiam, D., Balusamy, B., & Selvarajan, S. (2024). Optimized machine learning model for air quality index prediction in major cities in India. Scientific Reports, 14(1), 6795. https://doi.org/10.1038/s41598-024-54807-1",
+    "ris": "TY  - JOUR\r\nAU  - Natarajan, Suresh Kumar\r\nAU  - Shanmurthy, Prakash\r\nAU  - Arockiam, Daniel\r\nAU  - Balusamy, Balamurugan\r\nAU  - Selvarajan, Shitharth\r\nTI  - Optimized machine learning model for air quality index prediction in major cities in India\r\nT2  - Scientific Reports\r\nPY  - 2024\r\nVL  - 14\r\nIS  - 1\r\nSP  - 6795\r\nDO  - 10.1038/s41598-024-54807-1\r\nUR  - https://doi.org/10.1038/s41598-024-54807-1\r\nER  - \r\n",
+    "bibtex": "@article{natarajan2024optimized,\n  author = {Natarajan, Suresh Kumar and Shanmurthy, Prakash and Arockiam, Daniel and Balusamy, Balamurugan and Selvarajan, Shitharth},\n  title = {{Optimized machine learning model for air quality index prediction in major cities in India}},\n  journal = {Scientific Reports},\n  year = {2024},\n  volume = {14},\n  number = {1},\n  pages = {6795},\n  doi = {10.1038/s41598-024-54807-1},\n  url = {https://doi.org/10.1038/s41598-024-54807-1},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W2809296804",
+   "id": 66,
+   "doi": "10.3390/rs10070978",
+   "title": "Intercomparison of MODIS AQUA and VIIRS I-Band Fires and Emissions in an Agricultural Landscape—Implications for Air Pollution Research",
+   "authors": [
+    "Krishna Prasad Vadrevu",
+    "Kristofer Lasko"
+   ],
+   "year": 2018,
+   "venue": "Remote Sensing",
+   "abstract": "Quantifying emissions from crop residue burning is crucial as it is a significant source of air pollution. In this study, we first compared the fire products from two different sensors, the Visible Infrared Imaging Radiometer Suite (VIIRS) 375 m active fire product (VNP14IMG) and Moderate Resolution Imaging Spectroradiometer (MODIS) 1 km fire product (MCD14ML) in an agricultural landscape, Punjab, India. We then performed an intercomparison of three different approaches for estimating total particulate matter (TPM) emissions which includes the fire radiative power (FRP) based approach using VIIRS and MODIS data, the Global Fire Emissions Database (GFED) burnt area emissions and a bottom-up emissions approach involving agricultural census data. Results revealed that VIIRS detected fires were higher by a factor of 4.8 compared to MODIS Aqua and Terra sensors. Further, VIIRS detected fires were higher by a factor of 6.5 than Aqua. The mean monthly MODIS Aqua FRP was found to be higher than the VIIRS FRP; however, the sum of FRP from VIIRS was higher than MODIS data due to the large number of fires detected by the VIIRS. Besides, the VIIRS sum of FRP was 2.5 times more than the MODIS sum of FRP. MODIS and VIIRS monthly FRP data were found to be strongly correlated (r2 = 0.98). The bottom-up approach suggested TPM emissions in the range of 88.19-91.19 Gg compared to 42.0-61.71 Gg, 42.59-58.75 Gg and 93.98-111.72 Gg using the GFED, MODIS FRP, and VIIRS FRP based approaches, respectively. Of the different approaches, VIIRS FRP TPM emissions were highest. Since VIIRS data are only available since 2012 compared to MODIS Aqua data which have been available since May 2002, a prediction model combining MODIS and VIIRS FRP was derived to obtain potential TPM emissions from 2003-2016. The results suggested a range of 2.56-63.66 (Gg) TPM emissions per month, with the highest crop residue emissions during November of each year. Our results on TPM emissions for seasonality matched the ground-based data from the literature. As a mitigation option, stringent policy measures are recommended to curtail agricultural residue burning in the study area.",
+   "url": "https://doi.org/10.3390/rs10070978",
+   "pdf_url": "https://www.mdpi.com/2072-4292/10/7/978/pdf?version=1529551857",
+   "cited_by_count": 102,
+   "is_retracted": false,
+   "field_ids": [
+    23,
+    19
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Vadrevu, K. P., & Lasko, K. (2018). Intercomparison of MODIS AQUA and VIIRS I-Band Fires and Emissions in an Agricultural Landscape—Implications for Air Pollution Research. Remote Sensing, 10(7), 978. https://doi.org/10.3390/rs10070978",
+    "ris": "TY  - JOUR\r\nAU  - Vadrevu, Krishna Prasad\r\nAU  - Lasko, Kristofer\r\nTI  - Intercomparison of MODIS AQUA and VIIRS I-Band Fires and Emissions in an Agricultural Landscape—Implications for Air Pollution Research\r\nT2  - Remote Sensing\r\nPY  - 2018\r\nVL  - 10\r\nIS  - 7\r\nSP  - 978\r\nDO  - 10.3390/rs10070978\r\nUR  - https://doi.org/10.3390/rs10070978\r\nER  - \r\n",
+    "bibtex": "@article{vadrevu2018intercomparison,\n  author = {Vadrevu, Krishna Prasad and Lasko, Kristofer},\n  title = {{Intercomparison of MODIS AQUA and VIIRS I-Band Fires and Emissions in an Agricultural Landscape—Implications for Air Pollution Research}},\n  journal = {Remote Sensing},\n  year = {2018},\n  volume = {10},\n  number = {7},\n  pages = {978},\n  doi = {10.3390/rs10070978},\n  url = {https://doi.org/10.3390/rs10070978},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W2887188343",
+   "id": 67,
+   "doi": "10.3390/ijerph15081660",
+   "title": "Meta-Prediction of MTHFR Gene Polymorphism and Air Pollution on the Risks of Congenital Heart Defects Worldwide: A Transgenerational Analysis",
+   "authors": [
+    "Hsiao‐Ling Yang",
+    "Ya‐Ling Yang",
+    "Chong Ho Yu",
+    "Shyang-Yun Pamela K. Shiao"
+   ],
+   "year": 2018,
+   "venue": "International Journal of Environmental Research and Public Health",
+   "abstract": "Congenital heart disease (CHD) is the leading cause of death in children, and is affected by genetic and environmental factors. To investigate the association of air pollution with methylene-tetrahydrofolate reductase (MTHFR) polymorphisms and the risk of CHD, we included 58 study groups of children and parents, with 12,347 cases and 18,106 controls worldwide. Both MTHFR C677T (rs 1801133) and A1298C (rs 1801131) gene polymorphisms were risks for CHD in children with transgenerational effects from their parents. Countries with greater risks of CHD with a pooled risk ratio (RR) > 2 from MTHFR 677 polymorphisms included Germany, Portugal, China, and Egypt for children; and Brazil, Puerto Rico, Mexico, China, and Egypt for mothers. Whereas, countries with greater risk of CHD with RR > 2 from MTHFR 1298 polymorphisms included Taiwan, Turkey, and Egypt for children; and Brazil, China, and Egypt for mothers. Additionally, meta-prediction analysis revealed that the percentages of MTHFR 677TT and TT plus CT polymorphisms together were increased in countries with higher levels of air pollution, with a trend of increased CHD risks with higher levels of air pollution for children (p = 0.07). Our findings may have significant implications for inflammatory pathways in association with MTHFR polymorphisms and future intervention studies to correct for folate-related enzyme deficits resultied from MTHFR polymorphisms to prevent CHDs for future generations.",
+   "url": "http://dx.doi.org/10.3390/ijerph15081660",
+   "pdf_url": "https://www.mdpi.com/1660-4601/15/8/1660/pdf",
+   "cited_by_count": 14,
+   "is_retracted": false,
+   "field_ids": [
+    29,
+    23,
+    13
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Yang, H., Yang, Y., Yu, C. H., & Shiao, S.-Y. P. K. (2018). Meta-Prediction of MTHFR Gene Polymorphism and Air Pollution on the Risks of Congenital Heart Defects Worldwide: A Transgenerational Analysis. International Journal of Environmental Research and Public Health, 15(8), 1660. https://doi.org/10.3390/ijerph15081660",
+    "ris": "TY  - JOUR\r\nAU  - Yang, Hsiao‐Ling\r\nAU  - Yang, Ya‐Ling\r\nAU  - Yu, Chong Ho\r\nAU  - Shiao, Shyang-Yun Pamela K.\r\nTI  - Meta-Prediction of MTHFR Gene Polymorphism and Air Pollution on the Risks of Congenital Heart Defects Worldwide: A Transgenerational Analysis\r\nT2  - International Journal of Environmental Research and Public Health\r\nPY  - 2018\r\nVL  - 15\r\nIS  - 8\r\nSP  - 1660\r\nDO  - 10.3390/ijerph15081660\r\nUR  - https://doi.org/10.3390/ijerph15081660\r\nER  - \r\n",
+    "bibtex": "@article{yang2018metaprediction,\n  author = {Yang, Hsiao‐Ling and Yang, Ya‐Ling and Yu, Chong Ho and Shiao, Shyang-Yun Pamela K.},\n  title = {{Meta-Prediction of MTHFR Gene Polymorphism and Air Pollution on the Risks of Congenital Heart Defects Worldwide: A Transgenerational Analysis}},\n  journal = {International Journal of Environmental Research and Public Health},\n  year = {2018},\n  volume = {15},\n  number = {8},\n  pages = {1660},\n  doi = {10.3390/ijerph15081660},\n  url = {https://doi.org/10.3390/ijerph15081660},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W2884578529",
+   "id": 68,
+   "doi": "10.18632/oncotarget.25693",
+   "title": "Lung cancer susceptibility from GSTM1 deletion and air pollution with smoking status: a meta-prediction of worldwide populations",
+   "authors": [
+    "Po‐Jui Yu",
+    "Joyce D. Kusuma",
+    "Maria Aurora R. Suarez",
+    "Shyang-Yun Pamela K. Shiao"
+   ],
+   "year": 2018,
+   "venue": "Oncotarget",
+   "abstract": "// Pojui Yu 1, 2 , Joyce D. Kusuma 3 , Maria Aurora R. Suarez 4 and Shyang-Yun Pamela Koong Shiao 5 1 Department of Nursing, Fu Jen Catholic University Hospital, New Taipei City, Taiwan (R.O.C.) 2 School of Nursing, College of Medicine, National Taiwan University, Taipei, Taiwan (R.O.C.) 3 Heritage Victor Valley Medical Group, Big Bear Lake, CA, USA 4 Department of Critical Care and Telemetry, Citrus Valley Health Partners, West Covina, CA, USA 5 College of Nursing and Medical College of Georgia, Augusta University, Augusta, GA, USA Correspondence to: Shyang-Yun Pamela Koong Shiao, email: pshiao@msn.com Keywords: Glutathione S transferase mu 1; lung cancer; meta-prediction; air pollution; smoking Received: May 15, 2018 Accepted: June 13, 2018 Published: July 24, 2018 ABSTRACT Glutathione S transferase mu 1 ( GSTM1 ) gene has been associated with lung cancer (LC) risk, for GSTM1 enzyme playing a vital role in detoxification pathway and protective against toxic insults. The major objective of this study was to investigate GSTM1 deletion pattern and its association with LC in the world’s population by using meta-prediction techniques. The secondary objective was to examine the effects of air pollution, smoking status, and other factors for gene-environment interactions with GSTM1 deletion and LC risk. We completed a comprehensive search to yield a total of 170 studies (40,296 cases and 48,346 controls) published from 1999 to 2017 for meta-analyses. The results revealed that GSTM1 deletion type was associated with increased risk of LC, while GSTM1 present type provided protective effect for all populations combined worldwide. Subgroup analysis on the rank order of risks from highest to lowest, among racial–ethnic groups, were Chinese, South East Asian, other North Asian, European, and finally American. Additional predictive analyses presented that air pollution played a significant role with increased risks of GSTM1 deletion and LC susceptibility, and the risks increased for smokers with higher levels of air pollution. Based on the findings of meta-predictive analysis, increased air pollution levels and smoking status presented additive effects to the LC risk susceptibilities and GSTM1 gene polymorphisms, for gene-environment interactions. Future studies are needed to examine gene-environment interactions for GSTM1 interacting with environmental factors and dietary interventions to mitigate the toxic effects, for LC prevention.",
+   "url": "https://doi.org/10.18632/oncotarget.25693",
+   "pdf_url": "https://www.oncotarget.com/article/25693/pdf/",
+   "cited_by_count": 11,
+   "is_retracted": false,
+   "field_ids": [
+    13,
+    30,
+    27
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Yu, P., Kusuma, J. D., Suarez, M. A. R., & Shiao, S.-Y. P. K. (2018). Lung cancer susceptibility from GSTM1 deletion and air pollution with smoking status: a meta-prediction of worldwide populations. Oncotarget, 9(57), 31120–31132. https://doi.org/10.18632/oncotarget.25693",
+    "ris": "TY  - JOUR\r\nAU  - Yu, Po‐Jui\r\nAU  - Kusuma, Joyce D.\r\nAU  - Suarez, Maria Aurora R.\r\nAU  - Shiao, Shyang-Yun Pamela K.\r\nTI  - Lung cancer susceptibility from GSTM1 deletion and air pollution with smoking status: a meta-prediction of worldwide populations\r\nT2  - Oncotarget\r\nPY  - 2018\r\nVL  - 9\r\nIS  - 57\r\nSP  - 31120\r\nEP  - 31132\r\nDO  - 10.18632/oncotarget.25693\r\nUR  - https://doi.org/10.18632/oncotarget.25693\r\nER  - \r\n",
+    "bibtex": "@article{yu2018lung,\n  author = {Yu, Po‐Jui and Kusuma, Joyce D. and Suarez, Maria Aurora R. and Shiao, Shyang-Yun Pamela K.},\n  title = {{Lung cancer susceptibility from GSTM1 deletion and air pollution with smoking status: a meta-prediction of worldwide populations}},\n  journal = {Oncotarget},\n  year = {2018},\n  volume = {9},\n  number = {57},\n  pages = {31120--31132},\n  doi = {10.18632/oncotarget.25693},\n  url = {https://doi.org/10.18632/oncotarget.25693},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W4409080238",
+   "id": 69,
+   "doi": "10.3389/fpubh.2025.1554694",
+   "title": "Spatiotemporal analysis of the burden of lower respiratory infections in the older adult population due to air pollution: trends from 1990 to 2021 and predictions for the next 30 years",
+   "authors": [
+    "Lei Zheng",
+    "Ziguo Sun",
+    "Huiyu Li",
+    "Ji Luo",
+    "Li Zhang",
+    "Yuanjun Zhang"
+   ],
+   "year": 2025,
+   "venue": "Frontiers in Public Health",
+   "abstract": "Background: Lower respiratory infections (LRI), caused by various pathogens, have significant impacts on global health. Air pollution is a major environmental factor in the development of LRI, and with ongoing urbanization and industrialization, it has become a critical public health concern. The older adult population, with declining immune function and physiological capabilities, exhibits reduced resistance to air pollution, making them a high-risk group for LRI. However, the spatiotemporal trends of LRI burden in the older adult and their association with air pollution remain understudied. This study analyzes the trends in LRI burden from 1990 to 2021 in relation to air pollution and predicts future trends from 2022 to 2050. Methods: Using data from the Global Burden of Disease (GBD 2021) database, this study examines mortality rates and disability-adjusted life years (DALY) at global, regional, and national levels from 1990 to 2021. Age-standardized rates (ASR) and estimated annual percentage changes (EAPC) were used to compare burdens across regions and time periods. A Bayesian age-period-cohort (BAPC) model was applied to predict future trends. Data analysis was conducted using R programming to explore differences in burden across genders, age groups, and socioeconomic levels. Results: From 1990 to 2021, the global burden of LRI due to air pollution generally declined, with the largest reduction in household air pollution from solid fuels. Regional differences were observed, with Asia and Africa showing increasing LRI burden from ambient particulate matter, especially in regions with lower socioeconomic development. Gender and age-specific analysis revealed that men and older populations face a higher burden, with the gap widening with age. The burden was negatively correlated with socioeconomic development. Predictions indicate a continued decrease in LRI burden due to secondhand smoke, while the LRI burden caused by ambient particulate matter and household air pollution may experience a rebound around 2035. Conclusion: While the global burden of air pollution-related LRI in older adults has decreased, regions with lower economic development, particularly in parts of Asia and Africa, continue to face high and rising burdens. Efforts should focus on strengthening the resilience of high-risk groups and implementing targeted interventions.",
+   "url": "https://doi.org/10.3389/fpubh.2025.1554694",
+   "pdf_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12000020/pdf/",
+   "cited_by_count": 7,
+   "is_retracted": false,
+   "field_ids": [
+    23,
+    27
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Zheng, L., Sun, Z., Li, H., Luo, J., Zhang, L., & Zhang, Y. (2025). Spatiotemporal analysis of the burden of lower respiratory infections in the older adult population due to air pollution: trends from 1990 to 2021 and predictions for the next 30 years. Frontiers in Public Health, 13, 1554694. https://doi.org/10.3389/fpubh.2025.1554694",
+    "ris": "TY  - JOUR\r\nAU  - Zheng, Lei\r\nAU  - Sun, Ziguo\r\nAU  - Li, Huiyu\r\nAU  - Luo, Ji\r\nAU  - Zhang, Li\r\nAU  - Zhang, Yuanjun\r\nTI  - Spatiotemporal analysis of the burden of lower respiratory infections in the older adult population due to air pollution: trends from 1990 to 2021 and predictions for the next 30 years\r\nT2  - Frontiers in Public Health\r\nPY  - 2025\r\nVL  - 13\r\nSP  - 1554694\r\nDO  - 10.3389/fpubh.2025.1554694\r\nUR  - https://doi.org/10.3389/fpubh.2025.1554694\r\nER  - \r\n",
+    "bibtex": "@article{zheng2025spatiotemporal,\n  author = {Zheng, Lei and Sun, Ziguo and Li, Huiyu and Luo, Ji and Zhang, Li and Zhang, Yuanjun},\n  title = {{Spatiotemporal analysis of the burden of lower respiratory infections in the older adult population due to air pollution: trends from 1990 to 2021 and predictions for the next 30 years}},\n  journal = {Frontiers in Public Health},\n  year = {2025},\n  volume = {13},\n  pages = {1554694},\n  doi = {10.3389/fpubh.2025.1554694},\n  url = {https://doi.org/10.3389/fpubh.2025.1554694},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W4411995627",
+   "id": 70,
+   "doi": "10.3389/fpubh.2025.1598092",
+   "title": "Global burden trends and future predictions of ischemic heart disease attributable to air pollution in people aged 60 years and older, 1990–2021",
+   "authors": [
+    "Yuanqin Zhao",
+    "Lihui Liu",
+    "Wei Fan",
+    "Man Qi",
+    "Bin Liao"
+   ],
+   "year": 2025,
+   "venue": "Frontiers in Public Health",
+   "abstract": "Background: Ischemic heart disease (IHD) is one of the leading causes of mortality and disability among the older adults. Studies have shown that air pollution (AP) exacerbates the risk of cardiovascular diseases, particularly IHD, posing significant health threats to older adults and increasing disease burden. Recently, with the rapid advancement of industrial technology, environmental pollution has become increasingly prominent. Therefore, it is of utmost significance to investigate the impact of AP on IHD burden, especially on vulnerable populations such as older individuals. Methodology: Global Burden of Disease (GBD) Study 2021 data was used to analyze and quantify contemporary global burden of IHD in individuals aged 60 and above due to AP and for trends for the time period between 1990 and 2021 using disease burden indicators such as deaths, DALYs, YLDs, YLLs and corresponding age-standardized rates (ASRs). Specifically, we are in patterns of disease burden of IHD in various subgroups stratified by age, sex, Sociodemographic Index (SDI), and GBD regions and countries. SDI-based analyses were conducted to explore the association between socioeconomic development and IHD burden attributable to AP. In addition, we employed the Bayesian Age-Period-Cohort (BAPC) model to provide future estimates of IHD burden attributable to AP for persons aged ≥60. This study provides a comprehensive overview of disease burden patterns of AP-related IHD from multiple perspectives. Results: Between 1990 and 2021, global IHD burden attributable to AP in individuals aged 60 and above rose in terms of deaths, DALYs, YLDs and YLL, while there was a decline in ASRs. Overall, the disease burden in the older adult population remains high, with older age groups experiencing the greatest burden and the most significant decrease in ASRs. Men consistently faced a higher burden than women. Except for high-SDI regions, the burden increased across all other SDI regions, while ASRs declined across all SDI categories. Regions such as East Asia and South Asia significantly contributed to the global burden, with marked regional differences in ASRs. High-income regions saw a more pronounced decrease in ASRs, whereas low-SDI regions, such as East Asia and South Asia, exhibited slower reductions. China and India together account for over half of the global burden. ASR of IHD attributable to AP generally decreased as SDI increased. Projections for 2036 suggest that the disease burden will continue to rise, while ASRs will gradually decline, with men continuing to bear a higher burden than women. Conclusion: Although the ASRs of IHD due to AP in individuals aged 60 and older have generally decreased, the absolute number of cases continues to rise. The burden of IHD varies significantly across different genders, age groups, GBD regions, SDI regions, and countries, with older age groups and males exhibiting higher ASRs. In GBD regions such as East Asia and South Asia, as well as in low-SDI regions and developing countries, inadequate healthcare infrastructure and limited AP control exacerbate the impact of AP, resulting in a disproportionately heavy burden. As the global older adult population continues to grow, the health risks associated with AP-induced IHD are expected to worsen, posing an increasing public health challenge. Public health policies should reduce exposure to AP in men and address lifestyle-related factors in this group. In disease-burdened areas, health care systems need to be improved, air quality control policies need to be strengthened, and more efficient health management practices for older individuals need to be adopted. Public health awareness and informing individuals about risks of AP are also necessary for avoiding future disease burdens. Projections for 2036 are for a significant increase in IHD cases and global public health policies should be directed towards reducing AP and developing efficient health care infrastructure to address future challenges.",
+   "url": "https://doi.org/10.3389/fpubh.2025.1598092",
+   "pdf_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12270858/pdf/",
+   "cited_by_count": 4,
+   "is_retracted": false,
+   "field_ids": [
+    23,
+    27
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Zhao, Y., Liu, L., Fan, W., Qi, M., & Liao, B. (2025). Global burden trends and future predictions of ischemic heart disease attributable to air pollution in people aged 60 years and older, 1990–2021. Frontiers in Public Health, 13, 1598092. https://doi.org/10.3389/fpubh.2025.1598092",
+    "ris": "TY  - JOUR\r\nAU  - Zhao, Yuanqin\r\nAU  - Liu, Lihui\r\nAU  - Fan, Wei\r\nAU  - Qi, Man\r\nAU  - Liao, Bin\r\nTI  - Global burden trends and future predictions of ischemic heart disease attributable to air pollution in people aged 60 years and older, 1990–2021\r\nT2  - Frontiers in Public Health\r\nPY  - 2025\r\nVL  - 13\r\nSP  - 1598092\r\nDO  - 10.3389/fpubh.2025.1598092\r\nUR  - https://doi.org/10.3389/fpubh.2025.1598092\r\nER  - \r\n",
+    "bibtex": "@article{zhao2025global,\n  author = {Zhao, Yuanqin and Liu, Lihui and Fan, Wei and Qi, Man and Liao, Bin},\n  title = {{Global burden trends and future predictions of ischemic heart disease attributable to air pollution in people aged 60 years and older, 1990–2021}},\n  journal = {Frontiers in Public Health},\n  year = {2025},\n  volume = {13},\n  pages = {1598092},\n  doi = {10.3389/fpubh.2025.1598092},\n  url = {https://doi.org/10.3389/fpubh.2025.1598092},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W4379741043",
+   "id": 71,
+   "doi": "10.1186/s41927-023-00337-8",
+   "title": "Prediction of risk of ischemic heart disease in first-diagnosed systemic lupus erythematosus patients in taiwan: is air pollution exposure a risk factor?",
+   "authors": [
+    "Pei-Yun Chen",
+    "Yu‐Tse Tsan",
+    "Chao‐Tung Yang",
+    "Yun-Mei Lee",
+    "Lili Chen",
+    "Wen‐Chao Ho",
+    "Shu‐Hua Lu"
+   ],
+   "year": 2023,
+   "venue": "BMC Rheumatology",
+   "abstract": "BACKGROUND: Air pollution is a key public health factor with the capacity to induce diseases. The risk of ischemia heart disease (IHD) in those suffering from systemic lupus erythematosus (SLE) from air pollution exposure is ambiguous. This study aimed to: (1) determine the hazard ratio (HR) of IHD after the first-diagnosed SLE and (2) examine the effects of air pollution exposure on IHD in SLE for 12 years. METHODS: This is a retrospective cohort study. Taiwan's National Health Insurance Research Database and Taiwan Air Quality Monitoring data were used in the study. Cases first diagnosed with SLE in 2006 cases without IHD were recruited as the SLE group. We randomly selected an additional sex-matched non-SLE cohort, four times the size of the SLE cohort, as the control group. Air pollution indices by residence city per period were calculated as the exposure. Life tables and Cox proportional risk models of time-dependent covariance were used in the research. RESULTS: This study identified patients for the SLE group (n = 4,842) and the control group (n = 19,368) in 2006. By the end of 2018, the risk of IHD was significantly higher in the SLE group than in the control group, and risks peaked between the 6th and 9th year. The HR of incidence IHD in the SLE group was 2.42 times that of the control group. Significant correlations with risk of developing IHD were noted for sex, age, CO, NO2, PM10, and PM2.5, of which PM10 exposure had the highest risk of IHD incidence. CONCLUSIONS: Subjects with SLE were at a higher risk of IHD, especially those in the 6th to 9th year after SLE diagnosis. The advanced cardiac health examinations and health education plan should be recommended for SLE patients before the 6th year after SLE diagnosed.",
+   "url": "https://doi.org/10.1186/s41927-023-00337-8",
+   "pdf_url": "https://bmcrheumatol.biomedcentral.com/counter/pdf/10.1186/s41927-023-00337-8",
+   "cited_by_count": 3,
+   "is_retracted": false,
+   "field_ids": [
+    27,
+    23
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Chen, P.-Y., Tsan, Y., Yang, C., Lee, Y.-M., Chen, L., Ho, W., & Lu, S. (2023). Prediction of risk of ischemic heart disease in first-diagnosed systemic lupus erythematosus patients in taiwan: is air pollution exposure a risk factor? BMC Rheumatology, 7(1), 14. https://doi.org/10.1186/s41927-023-00337-8",
+    "ris": "TY  - JOUR\r\nAU  - Chen, Pei-Yun\r\nAU  - Tsan, Yu‐Tse\r\nAU  - Yang, Chao‐Tung\r\nAU  - Lee, Yun-Mei\r\nAU  - Chen, Lili\r\nAU  - Ho, Wen‐Chao\r\nAU  - Lu, Shu‐Hua\r\nTI  - Prediction of risk of ischemic heart disease in first-diagnosed systemic lupus erythematosus patients in taiwan: is air pollution exposure a risk factor?\r\nT2  - BMC Rheumatology\r\nPY  - 2023\r\nVL  - 7\r\nIS  - 1\r\nSP  - 14\r\nDO  - 10.1186/s41927-023-00337-8\r\nUR  - https://doi.org/10.1186/s41927-023-00337-8\r\nER  - \r\n",
+    "bibtex": "@article{chen2023prediction,\n  author = {Chen, Pei-Yun and Tsan, Yu‐Tse and Yang, Chao‐Tung and Lee, Yun-Mei and Chen, Lili and Ho, Wen‐Chao and Lu, Shu‐Hua},\n  title = {{Prediction of risk of ischemic heart disease in first-diagnosed systemic lupus erythematosus patients in taiwan: is air pollution exposure a risk factor?}},\n  journal = {BMC Rheumatology},\n  year = {2023},\n  volume = {7},\n  number = {1},\n  pages = {14},\n  doi = {10.1186/s41927-023-00337-8},\n  url = {https://doi.org/10.1186/s41927-023-00337-8},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W4414137481",
+   "id": 72,
+   "doi": "10.3389/fpubh.2025.1625842",
+   "title": "Global burden, trends and health inequalities of stroke attributable to household air pollution, 1990–2021: a decomposition and prediction analysis",
+   "authors": [
+    "Xiaoqing Xia",
+    "Jing Yu",
+    "Deji Suona",
+    "Hong Zhi",
+    "Yongchen Hao",
+    "Lina Wang"
+   ],
+   "year": 2025,
+   "venue": "Frontiers in Public Health",
+   "abstract": "Objective: Exposure to household air pollution from solid fuels (HAP) increases stroke risk, affecting approximately 3 billion people worldwide and posing a significant challenge to public health. This study assessed trends in the HAP-related global stroke burden from 1990 to 2021 and quantified associated health inequalities. Methods: Data on HAP-attributable stroke disability-adjusted life years (DALYs) and deaths from 1990 to 2021 at global, regional, and national levels were derived from the Global Burden of Disease (GBD) 2021. The estimated annual percentage change (EAPC) was employed to evaluate temporal trends. Decomposition analysis elucidated the primary drivers of burden changes. Cross-country inequality was examined by incorporating the Sociodemographic Index (SDI), and future disease burden was projected. Results: From 1990 to 2021, the age-standardized rates (ASR) of DALYs and deaths from HAP-related stroke declined globally, although significant geographic heterogeneity persisted. Compared with high SDI regions, lower SDI areas bore a heavier burden, with countries such as Zimbabwe and Lesotho experiencing the most notable increases. Furthermore, the share of global ischemic stroke burden increased, whereas intracerebral hemorrhage remained the dominant contributor. Decomposition analysis revealed that population growth consistently served as the main driver of burden increases in low-middle and low SDI areas. Notably, stroke burden was disproportionately concentrated in lower SDI nations, especially for the subarachnoid hemorrhage subtype. Projections suggested that by 2035, the global HAP-related stroke burden would increase, with the ischemic stroke subtype exhibiting the greatest growth. Conclusion: Although the global HAP-related stroke burden has reduced, significant regional and population disparities persist, along with severe health inequities. Therefore, emphasis should be placed on improving household energy supply and healthcare resource allocation in low-development regions to reduce preventable health inequities.",
+   "url": "https://doi.org/10.3389/fpubh.2025.1625842",
+   "pdf_url": "https://www.frontiersin.org/journals/public-health/articles/10.3389/fpubh.2025.1625842/pdf",
+   "cited_by_count": 1,
+   "is_retracted": false,
+   "field_ids": [
+    23,
+    27
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Xia, X., Yu, J., Suona, D., Zhi, H., Hao, Y., & Wang, L. (2025). Global burden, trends and health inequalities of stroke attributable to household air pollution, 1990–2021: a decomposition and prediction analysis. Frontiers in Public Health, 13, 1625842. https://doi.org/10.3389/fpubh.2025.1625842",
+    "ris": "TY  - JOUR\r\nAU  - Xia, Xiaoqing\r\nAU  - Yu, Jing\r\nAU  - Suona, Deji\r\nAU  - Zhi, Hong\r\nAU  - Hao, Yongchen\r\nAU  - Wang, Lina\r\nTI  - Global burden, trends and health inequalities of stroke attributable to household air pollution, 1990–2021: a decomposition and prediction analysis\r\nT2  - Frontiers in Public Health\r\nPY  - 2025\r\nVL  - 13\r\nSP  - 1625842\r\nDO  - 10.3389/fpubh.2025.1625842\r\nUR  - https://doi.org/10.3389/fpubh.2025.1625842\r\nER  - \r\n",
+    "bibtex": "@article{xia2025global,\n  author = {Xia, Xiaoqing and Yu, Jing and Suona, Deji and Zhi, Hong and Hao, Yongchen and Wang, Lina},\n  title = {{Global burden, trends and health inequalities of stroke attributable to household air pollution, 1990–2021: a decomposition and prediction analysis}},\n  journal = {Frontiers in Public Health},\n  year = {2025},\n  volume = {13},\n  pages = {1625842},\n  doi = {10.3389/fpubh.2025.1625842},\n  url = {https://doi.org/10.3389/fpubh.2025.1625842},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W2768650472",
+   "id": 73,
+   "doi": "10.1186/s12889-017-4914-3",
+   "title": "A systematic review of data mining and machine learning for air pollution epidemiology",
+   "authors": [
+    "Colin Bellinger",
+    "Mohomed Shazan Mohomed Jabbar",
+    "Osmar R. Zai͏̈ane",
+    "Álvaro Román Osornio-Vargas"
+   ],
+   "year": 2017,
+   "venue": "BMC Public Health",
+   "abstract": "BACKGROUND: Data measuring airborne pollutants, public health and environmental factors are increasingly being stored and merged. These big datasets offer great potential, but also challenge traditional epidemiological methods. This has motivated the exploration of alternative methods to make predictions, find patterns and extract information. To this end, data mining and machine learning algorithms are increasingly being applied to air pollution epidemiology. METHODS: We conducted a systematic literature review on the application of data mining and machine learning methods in air pollution epidemiology. We carried out our search process in PubMed, the MEDLINE database and Google Scholar. Research articles applying data mining and machine learning methods to air pollution epidemiology were queried and reviewed. RESULTS: Our search queries resulted in 400 research articles. Our fine-grained analysis employed our inclusion/exclusion criteria to reduce the results to 47 articles, which we separate into three primary areas of interest: 1) source apportionment; 2) forecasting/prediction of air pollution/quality or exposure; and 3) generating hypotheses. Early applications had a preference for artificial neural networks. In more recent work, decision trees, support vector machines, k-means clustering and the APRIORI algorithm have been widely applied. Our survey shows that the majority of the research has been conducted in Europe, China and the USA, and that data mining is becoming an increasingly common tool in environmental health. For potential new directions, we have identified that deep learning and geo-spacial pattern mining are two burgeoning areas of data mining that have good potential for future applications in air pollution epidemiology. CONCLUSIONS: We carried out a systematic review identifying the current trends, challenges and new directions to explore in the application of data mining methods to air pollution epidemiology. This work shows that data mining is increasingly being applied in air pollution epidemiology. The potential to support air pollution epidemiology continues to grow with advancements in data mining related to temporal and geo-spacial mining, and deep learning. This is further supported by new sensors and storage mediums that enable larger, better quality data. This suggests that many more fruitful applications can be expected in the future.",
+   "url": "https://doi.org/10.1186/s12889-017-4914-3",
+   "pdf_url": "https://bmcpublichealth.biomedcentral.com/track/pdf/10.1186/s12889-017-4914-3",
+   "cited_by_count": 334,
+   "is_retracted": false,
+   "field_ids": [
+    23,
+    36
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Bellinger, C., Jabbar, M. S. M., Zai͏̈ane, O. R., & Osornio-Vargas, Á. R. (2017). A systematic review of data mining and machine learning for air pollution epidemiology. BMC Public Health, 17(1), 907. https://doi.org/10.1186/s12889-017-4914-3",
+    "ris": "TY  - JOUR\r\nAU  - Bellinger, Colin\r\nAU  - Jabbar, Mohomed Shazan Mohomed\r\nAU  - Zai͏̈ane, Osmar R.\r\nAU  - Osornio-Vargas, Álvaro Román\r\nTI  - A systematic review of data mining and machine learning for air pollution epidemiology\r\nT2  - BMC Public Health\r\nPY  - 2017\r\nVL  - 17\r\nIS  - 1\r\nSP  - 907\r\nDO  - 10.1186/s12889-017-4914-3\r\nUR  - https://doi.org/10.1186/s12889-017-4914-3\r\nER  - \r\n",
+    "bibtex": "@article{bellinger2017systematic,\n  author = {Bellinger, Colin and Jabbar, Mohomed Shazan Mohomed and Zai͏̈ane, Osmar R. and Osornio-Vargas, Álvaro Román},\n  title = {{A systematic review of data mining and machine learning for air pollution epidemiology}},\n  journal = {BMC Public Health},\n  year = {2017},\n  volume = {17},\n  number = {1},\n  pages = {907},\n  doi = {10.1186/s12889-017-4914-3},\n  url = {https://doi.org/10.1186/s12889-017-4914-3},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W4378472893",
+   "id": 74,
+   "doi": "10.1007/s44273-023-00005-w",
+   "title": "Comparison of machine learning and deep learning techniques for the prediction of air pollution: a case study from China",
+   "authors": [
+    "Ishan Ayus",
+    "Narayanan Natarajan",
+    "Deepak Gupta"
+   ],
+   "year": 2023,
+   "venue": "Asian Journal of Atmospheric Environment",
+   "abstract": "The adverse effect of air pollution has always been a problem for human health. The presence of a high level of air pollutants can cause severe illnesses such as emphysema, chronic obstructive pulmonary disease (COPD), or asthma. Air quality prediction helps us to undertake practical action plans for controlling air pollution. The Air Quality Index (AQI) reflects the degree of concentration of pollutants in a locality. The average AQI was calculated for the various cities in China to understand the annual trends. Furthermore, the air quality index has been predicted for ten major cities across China using five different deep learning techniques, namely, Recurrent Neural Network (RNN), Bidirectional Gated Recurrent unit (Bi-GRU), Bidirectional Long Short-Term Memory (BiLSTM), Convolutional Neural Network BiLSTM (CNN-BiLSTM), and Convolutional BiLSTM (Conv1D-BiLSTM). The performance of these models has been compared with a machine learning model, eXtreme Gradient Boosting (XGBoost) to discover the most efficient deep learning model. The results suggest that the machine learning model, XGBoost, outperforms the deep learning models. While Conv1D-BiLSTM and CNN-BiLSTM perform well among the deep learning models in the estimation of the air quality index (AQI), RNN and Bi-GRU are the least performing ones. Thus, both XGBoost and neural network models are capable of capturing the non-linearity present in the dataset with reliable accuracy.",
+   "url": "https://doi.org/10.1007/s44273-023-00005-w",
+   "pdf_url": "https://link.springer.com/content/pdf/10.1007/s44273-023-00005-w.pdf",
+   "cited_by_count": 89,
+   "is_retracted": false,
+   "field_ids": [
+    23
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Ayus, I., Natarajan, N., & Gupta, D. (2023). Comparison of machine learning and deep learning techniques for the prediction of air pollution: a case study from China. Asian Journal of Atmospheric Environment, 17(1), 4. https://doi.org/10.1007/s44273-023-00005-w",
+    "ris": "TY  - JOUR\r\nAU  - Ayus, Ishan\r\nAU  - Natarajan, Narayanan\r\nAU  - Gupta, Deepak\r\nTI  - Comparison of machine learning and deep learning techniques for the prediction of air pollution: a case study from China\r\nT2  - Asian Journal of Atmospheric Environment\r\nPY  - 2023\r\nVL  - 17\r\nIS  - 1\r\nSP  - 4\r\nDO  - 10.1007/s44273-023-00005-w\r\nUR  - https://doi.org/10.1007/s44273-023-00005-w\r\nER  - \r\n",
+    "bibtex": "@article{ayus2023comparison,\n  author = {Ayus, Ishan and Natarajan, Narayanan and Gupta, Deepak},\n  title = {{Comparison of machine learning and deep learning techniques for the prediction of air pollution: a case study from China}},\n  journal = {Asian Journal of Atmospheric Environment},\n  year = {2023},\n  volume = {17},\n  number = {1},\n  pages = {4},\n  doi = {10.1007/s44273-023-00005-w},\n  url = {https://doi.org/10.1007/s44273-023-00005-w},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W3006617421",
+   "id": 75,
+   "doi": "10.3390/s20040998",
+   "title": "MoreAir: A Low-Cost Urban Air Pollution Monitoring System",
+   "authors": [
+    "Ihsane Gryech",
+    "Yassine Ben-Aboud",
+    "Bassma Guermah",
+    "Nada Sbihi",
+    "Mounir Ghogho",
+    "Abdellatif Kobbane"
+   ],
+   "year": 2020,
+   "venue": "Sensors",
+   "abstract": "MoreAir is a low-cost and agile urban air pollution monitoring system. This paper describes the methodology used in the development of this system along with some preliminary data analysis results. A key feature of MoreAir is its innovative sensor deployment strategy which is based on mobile and nomadic sensors as well as on medical data collected at a children's hospital, used to identify urban areas of high prevalence of respiratory diseases. Another key feature is the use of machine learning to perform prediction. In this paper, Moroccan cities are taken as case studies. Using the agile deployment strategy of MoreAir, it is shown that in many Moroccan neighborhoods, road traffic has a smaller impact on the concentrations of particulate matters (PM) than other sources, such as public baths, public ovens, open-air street food vendors and thrift shops. A geographical information system has been developed to provide real-time information to the citizens about the air quality in different neighborhoods and thus raise awareness about urban pollution.",
+   "url": "http://dx.doi.org/10.3390/s20040998",
+   "pdf_url": "https://www.mdpi.com/1424-8220/20/4/998/pdf?version=1581587344",
+   "cited_by_count": 81,
+   "is_retracted": false,
+   "field_ids": [
+    23
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Gryech, I., Ben-Aboud, Y., Guermah, B., Sbihi, N., Ghogho, M., & Kobbane, A. (2020). MoreAir: A Low-Cost Urban Air Pollution Monitoring System. Sensors, 20(4), 998. https://doi.org/10.3390/s20040998",
+    "ris": "TY  - JOUR\r\nAU  - Gryech, Ihsane\r\nAU  - Ben-Aboud, Yassine\r\nAU  - Guermah, Bassma\r\nAU  - Sbihi, Nada\r\nAU  - Ghogho, Mounir\r\nAU  - Kobbane, Abdellatif\r\nTI  - MoreAir: A Low-Cost Urban Air Pollution Monitoring System\r\nT2  - Sensors\r\nPY  - 2020\r\nVL  - 20\r\nIS  - 4\r\nSP  - 998\r\nDO  - 10.3390/s20040998\r\nUR  - https://doi.org/10.3390/s20040998\r\nER  - \r\n",
+    "bibtex": "@article{gryech2020moreair,\n  author = {Gryech, Ihsane and Ben-Aboud, Yassine and Guermah, Bassma and Sbihi, Nada and Ghogho, Mounir and Kobbane, Abdellatif},\n  title = {{MoreAir: A Low-Cost Urban Air Pollution Monitoring System}},\n  journal = {Sensors},\n  year = {2020},\n  volume = {20},\n  number = {4},\n  pages = {998},\n  doi = {10.3390/s20040998},\n  url = {https://doi.org/10.3390/s20040998},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W4387499742",
+   "id": 76,
+   "doi": "10.3389/frai.2023.1230087",
+   "title": "Air pollution particulate matter (PM2.5) prediction in South African cities using machine learning techniques",
+   "authors": [
+    "Tshepang Duncan Morapedi",
+    "Ibidun Christiana Obagbuwa"
+   ],
+   "year": 2023,
+   "venue": "Frontiers in Artificial Intelligence",
+   "abstract": "Background: Air pollution contributes to the most severe environmental and health problems due to industrial emissions and atmosphere contamination, produced by climate and traffic factors, fossil fuel combustion, and industrial characteristics. Because this is a global issue, several nations have established control of air pollution stations in various cities to monitor pollutants like Nitrogen Dioxide (NO2), Ozone (O3), Sulfur Dioxide (SO2), Carbon Monoxide (CO), Particulate Matter (PM2.5, PM10), to notify inhabitants when pollution levels surpass the quality threshold. With the rise in air pollution, it is necessary to construct models to capture data on air pollutant concentrations. Compared to other parts of the world, Africa has a scarcity of reliable air quality sensors for monitoring and predicting Particulate Matter (PM2.5). This demonstrates the possibility of extending research in air pollution control. Methods: Machine learning techniques were utilized in this study to identify air pollution in terms of time, cost, and efficiency so that different scenarios and systems may select the optimal way for their needs. To assess and forecast the behavior of Particulate Matter (PM2.5), this study presented a Machine Learning approach that includes Cat Boost Regressor, Extreme Gradient Boosting Regressor, Random Forest Classifier, Logistic Regression, Support Vector Machine, K-Nearest Neighbor, and Decision Tree. Results: Cat Boost Regressor and Extreme Gradient Boosting Regressor were implemented to predict the latest PM2.5 concentrations for South African Cities with recording stations using past dated recordings, then the best performing model between the two is used to predict PM2.5 concentrations for South African Cities with no recording stations and also to predict future PM2.5 concentrations for South African Cities. K-Nearest Neighbor, Logistic Regression, Support Vector Machine, Decision Tree, and Random Forest Classifier were implemented to create a system predicting the Air Quality Index (AQI) Status. Conclusion: This study investigated various machine learning techniques for air pollution to analyze and predict air pollution behavior regarding air quality and air pollutants, detecting which areas are most affected in South African cities.",
+   "url": "https://doi.org/10.3389/frai.2023.1230087",
+   "pdf_url": "https://www.frontiersin.org/articles/10.3389/frai.2023.1230087/pdf?isPublishedV2=False",
+   "cited_by_count": 44,
+   "is_retracted": false,
+   "field_ids": [
+    23
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Morapedi, T. D., & Obagbuwa, I. C. (2023). Air pollution particulate matter (PM2.5) prediction in South African cities using machine learning techniques. Frontiers in Artificial Intelligence, 6, 1230087. https://doi.org/10.3389/frai.2023.1230087",
+    "ris": "TY  - JOUR\r\nAU  - Morapedi, Tshepang Duncan\r\nAU  - Obagbuwa, Ibidun Christiana\r\nTI  - Air pollution particulate matter (PM2.5) prediction in South African cities using machine learning techniques\r\nT2  - Frontiers in Artificial Intelligence\r\nPY  - 2023\r\nVL  - 6\r\nSP  - 1230087\r\nDO  - 10.3389/frai.2023.1230087\r\nUR  - https://doi.org/10.3389/frai.2023.1230087\r\nER  - \r\n",
+    "bibtex": "@article{morapedi2023pollution,\n  author = {Morapedi, Tshepang Duncan and Obagbuwa, Ibidun Christiana},\n  title = {{Air pollution particulate matter (PM2.5) prediction in South African cities using machine learning techniques}},\n  journal = {Frontiers in Artificial Intelligence},\n  year = {2023},\n  volume = {6},\n  pages = {1230087},\n  doi = {10.3389/frai.2023.1230087},\n  url = {https://doi.org/10.3389/frai.2023.1230087},\n}\n"
+   }
+  },
+  {
+   "openalex_id": "W7214912483",
+   "id": 77,
+   "doi": "10.3389/fpubh.2026.1945362",
+   "title": "Prediction accuracy of available early warning systems for air pollution across WHO South-East Asia region: a systematic review",
+   "authors": [
+    "Charu Mahawar",
+    "Sasidharan Sivakumar",
+    "Vikram Singh",
+    "Manoj Kumar",
+    "Neeraj Parmar",
+    "Sanghamitra Pati",
+    "Sumit Aggarwal"
+   ],
+   "year": 2026,
+   "venue": "Frontiers in Public Health",
+   "abstract": "Background: Ambient air pollution is a major environmental health risk across developing nations in the WHO South-East Asia Region (SEARO), contributing substantially to premature mortality and the global disease burden. While Air Quality Early Warning Systems (AQEWS) enable proactive public health interventions, their regional predictive accuracy remains uncharacterized. Despite their increasing importance, the predictive performance and methodological quality of AQEWS across SEARO have not been systematically evaluated. To address this gap, this study systematically evaluated the accuracy of available AQEWS across the region. Methods: This systematic review (PROSPERO: CRD420251275901) searched major databases from inception to February 10, 2026, for observational modeling studies reporting quantitative AQEWS performance in SEARO. Reviewers extracted data and assessed bias using PROBAST+AI. Primary outcomes were RMSE, R2, categorical accuracy, and forecast bias. Results: Fourteen studies (India, Bangladesh, Thailand) from 839 records were synthesized; heterogeneity disallowed meta-analysis. Hybrid deep learning architectures consistently yielded the lowest RMSE (0.84-4.61 μg/m3) and highest explained variance (R 2 up to 0.998) across the studies, particularly for PM2.5 forecasting; however, evidence was heterogeneous and did not establish consistent superiority across pollutants, forecast horizons, validation settings, or operational AQEWS. Machine learning achieved up to 98.34% categorical accuracy. Chemical transport models demonstrated significant bias reduction (~70%) exclusively when integrated with satellite data assimilation. Most studies showed a high risk of bias due to inadequate external validation and algorithmic overfitting. Conclusion: While hybrid and deep learning models demonstrated superior forecasting accuracy over traditional methods, widespread policy implementation across SEARO was hindered by poor methodological validation. This review provides a regional synthesis of AQEWS forecasting performance and identifies key methodological limitations that currently constrain their reliability for public health decision-making. Standardized reporting and rigorous external validation are urgently required to ensure these systems reliably inform regional public health emergency responses. Systematic Review Registration: identifier: CRD 420251275901.",
+   "url": "https://doi.org/10.3389/fpubh.2026.1945362",
+   "pdf_url": "https://www.frontiersin.org/journals/public-health/articles/10.3389/fpubh.2026.1945362/pdf",
+   "cited_by_count": 0,
+   "is_retracted": false,
+   "field_ids": [
+    23
+   ],
+   "licence": "CC BY",
+   "citations": {
+    "apa": "Mahawar, C., Sivakumar, S., Singh, V., Kumar, M., Parmar, N., Pati, S., & Aggarwal, S. (2026). Prediction accuracy of available early warning systems for air pollution across WHO South-East Asia region: a systematic review. Frontiers in Public Health, 14, 1945362. https://doi.org/10.3389/fpubh.2026.1945362",
+    "ris": "TY  - JOUR\r\nAU  - Mahawar, Charu\r\nAU  - Sivakumar, Sasidharan\r\nAU  - Singh, Vikram\r\nAU  - Kumar, Manoj\r\nAU  - Parmar, Neeraj\r\nAU  - Pati, Sanghamitra\r\nAU  - Aggarwal, Sumit\r\nTI  - Prediction accuracy of available early warning systems for air pollution across WHO South-East Asia region: a systematic review\r\nT2  - Frontiers in Public Health\r\nPY  - 2026\r\nVL  - 14\r\nSP  - 1945362\r\nDO  - 10.3389/fpubh.2026.1945362\r\nUR  - https://doi.org/10.3389/fpubh.2026.1945362\r\nER  - \r\n",
+    "bibtex": "@article{mahawar2026prediction,\n  author = {Mahawar, Charu and Sivakumar, Sasidharan and Singh, Vikram and Kumar, Manoj and Parmar, Neeraj and Pati, Sanghamitra and Aggarwal, Sumit},\n  title = {{Prediction accuracy of available early warning systems for air pollution across WHO South-East Asia region: a systematic review}},\n  journal = {Frontiers in Public Health},\n  year = {2026},\n  volume = {14},\n  pages = {1945362},\n  doi = {10.3389/fpubh.2026.1945362},\n  url = {https://doi.org/10.3389/fpubh.2026.1945362},\n}\n"
+   }
   }
  ],
  "profiles": {
@@ -1762,7 +2356,7 @@
       "quotes": [
        {
         "text": "Consequently, this paper proposes an interpolated convolutional neural network (ICNN) model for predictions of PM pollution for South Korea that integrates the spatial diversity of the parameters related to PM, the air pollution predictions for areas with no monitoring stations, and the air pollution of individual areas.",
-        "page": 1,
+        "page": 2,
         "section": "front"
        }
       ]
@@ -1825,7 +2419,7 @@
        },
        {
         "text": "We used the OLS and LSTM models as comparison groups for the ICNN prediction model.",
-        "page": 4,
+        "page": 5,
         "section": "results"
        }
       ]
@@ -1895,7 +2489,7 @@
       "quotes": [
        {
         "text": "Consequently, this paper proposes an interpolated convolutional neural network (ICNN) model for predictions of PM pollution for South Korea that integrates the spatial diversity of the parameters related to PM, the air pollution predictions for areas with no monitoring stations, and the air pollution of individual areas.",
-        "page": 1,
+        "page": 2,
         "section": "front"
        }
       ]
@@ -2075,7 +2669,7 @@
        },
        {
         "text": "For this study, the hourly data, recorded at five air quality monitoring stations (see Fig. 2), which are managed by the National Service of Meteorology and Hydrology of Peru (SENAMHI), was considered.",
-        "page": 2,
+        "page": 3,
         "section": "methods"
        },
        {
@@ -2117,7 +2711,7 @@
        },
        {
         "text": "We have used two schemes for the validation: Hold-Out (HO) and Blocked Nested Cross-Validation (BNCV).",
-        "page": 6,
+        "page": 7,
         "section": "methods"
        }
       ]
@@ -2531,7 +3125,7 @@
        },
        {
         "text": "Therefore, the historical input for EEMD-LSTM model is set to 6 h for Cheras dataset and 2 h for the Batu Muda dataset to forecast 1-h PM2.5 concentration.",
-        "page": 6,
+        "page": 7,
         "section": "methods"
        }
       ]
@@ -2550,7 +3144,7 @@
       "quotes": [
        {
         "text": "EEMD-LSTM yields the lowest forecasting errors and highest R2 as compared to the other seven deep learning models for both monitoring stations.",
-        "page": 8,
+        "page": 10,
         "section": "results"
        },
        {
@@ -2588,12 +3182,12 @@
       "quotes": [
        {
         "text": "This research proposes a novel hybrid machine-learning model called ELM-SO (Snake Optimization—Extreme Learning Machine) for forecasting PM2.5 concentrations.",
-        "page": 2,
+        "page": 3,
         "section": "front"
        },
        {
         "text": "To assess the prediction performance of the ELM-SO model, the study aims to validate its performance by comparing it against the standalone machine learning models such as Support Vector Regression (SVR), Random Forest (RF), Extreme Learning Machines (ELM), Extreme Gradient Boosting (XGBoost), and Gradient Boosting Regression (GBR).",
-        "page": 2,
+        "page": 3,
         "section": "front"
        }
       ]
@@ -2662,7 +3256,7 @@
        },
        {
         "text": "Uncertainty, reliability, and resilience analysis This section evaluates the proposed methods through uncertainty analysis, reliability analysis, and resilience analysis of the RF, SVR, LSTM, GBR, XGBoost, ELM, and ELM-SO models.",
-        "page": 9,
+        "page": 10,
         "section": "methods"
        }
       ]
@@ -3433,7 +4027,7 @@
          },
          {
           "text": "We used the OLS and LSTM models as comparison groups for the ICNN prediction model.",
-          "page": 4,
+          "page": 5,
           "section": "results"
          }
         ],
@@ -3518,7 +4112,7 @@
         "quotes": [
          {
           "text": "Consequently, this paper proposes an interpolated convolutional neural network (ICNN) model for predictions of PM pollution for South Korea that integrates the spatial diversity of the parameters related to PM, the air pollution predictions for areas with no monitoring stations, and the air pollution of individual areas.",
-          "page": 1,
+          "page": 2,
           "section": "front"
          }
         ],
@@ -3845,7 +4439,7 @@
          },
          {
           "text": "We used the OLS and LSTM models as comparison groups for the ICNN prediction model.",
-          "page": 4,
+          "page": 5,
           "section": "results"
          }
         ],
@@ -4001,7 +4595,7 @@
         "quotes": [
          {
           "text": "In this study, the R-squared value was derived by performing an ordinary least squares regression using the PM10 and PM2.5 concentration levels measured and predicted by the ICNN prediction model as independent variables and the hourly measured, actual PM10 and PM2.5 concentrations as dependent variables.",
-          "page": 4,
+          "page": 5,
           "section": "results"
          }
         ],
@@ -4137,7 +4731,7 @@
         "quotes": [
          {
           "text": "For this study, the hourly data, recorded at five air quality monitoring stations (see Fig. 2), which are managed by the National Service of Meteorology and Hydrology of Peru (SENAMHI), was considered.",
-          "page": 2,
+          "page": 3,
           "section": "methods"
          }
         ],
@@ -4327,7 +4921,7 @@
         "quotes": [
          {
           "text": "R-squared is an indicator used to evaluate the explanatory power of spatial and temporal prediction models45.",
-          "page": 4,
+          "page": 5,
           "section": "results"
          }
         ],
@@ -4446,7 +5040,7 @@
          },
          {
           "text": "Uncertainty, reliability, and resilience analysis This section evaluates the proposed methods through uncertainty analysis, reliability analysis, and resilience analysis of the RF, SVR, LSTM, GBR, XGBoost, ELM, and ELM-SO models.",
-          "page": 9,
+          "page": 10,
           "section": "methods"
          }
         ],
@@ -4623,7 +5217,7 @@
         "quotes": [
          {
           "text": "Consequently, this paper proposes an interpolated convolutional neural network (ICNN) model for predictions of PM pollution for South Korea that integrates the spatial diversity of the parameters related to PM, the air pollution predictions for areas with no monitoring stations, and the air pollution of individual areas.",
-          "page": 1,
+          "page": 2,
           "section": "front"
          }
         ],
