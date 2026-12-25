@@ -143,12 +143,12 @@ npm run dev
 
 The first start downloads some files, so give it a few minutes. When the first terminal says
 `Uvicorn running on http://127.0.0.1:8000` and the second one shows `http://127.0.0.1:5173`, open this
-address in your browser:
+address in your browser. Lines that start with `npm warn` or `npm notice` are normal.
 
 **<http://127.0.0.1:5173>**
 
-You should see a search box, and "Backend running. Database healthy" on the page. Search for any topic
-to try it.
+You should see a search box, and "Episteme is running." at the bottom of the page. Search for any
+topic to try it.
 
 That address means "this computer". Nobody else can open your Episteme.
 
@@ -286,7 +286,7 @@ because other programs may use them. On Windows you can remove them under **Sett
 | `uv`, `node` or `npm` is "not recognized" or "not found" | Close every terminal and open a new one. If that doesn't help, do step 2 again. |
 | `winget` is "not recognized" | Install **App Installer** from the Microsoft Store, then open a new terminal. |
 | "running scripts is disabled on this system" | On Windows, type `npm.cmd` instead of `npm`, as in this guide. |
-| "Cannot reach the backend. Is it running?" on the page | The first terminal is closed or shows an error. Do its part of step 4 again. |
+| "Episteme has stopped" on the page | The first terminal is closed or shows an error. Do its part of step 4 again. |
 | "address already in use", or an error about port 8000 | Episteme is probably still running in another terminal. Close that terminal and start again. |
 | The page opens at 5174 instead of 5173 | An older copy of the page is still running. Close its terminal and start again. |
 | "This computer's password store did not accept the key" | On Linux, install and unlock a password store such as GNOME Keyring or KWallet. |

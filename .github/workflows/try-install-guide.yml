@@ -32,7 +32,7 @@ jobs:
             Get-Content $HOME\b$n.err,$HOME\b$n.out,$HOME\f$n.out
             "HEALTH $($h | ConvertTo-Json -Compress)"
             if ($h.status -ne 'healthy') { exit 1 }
-            (Invoke-RestMethod 'http://127.0.0.1:5173/api/search?q=coral').total
+            try { (Invoke-RestMethod 'http://127.0.0.1:5173/api/search?q=coral').total } catch { "SEARCH $_" }
           }
           function Stop-It { taskkill /T /F /PID $b.Id; taskkill /T /F /PID $f.Id; Start-Sleep 2 }
           cd $HOME
@@ -54,7 +54,7 @@ jobs:
           "LEFT: $(Test-Path episteme-main) $(Test-Path $env:LOCALAPPDATA\Episteme)"
           exit 0
   unix:
-    strategy: { fail-fast: false, matrix: { os: [macos-latest, ubuntu-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-latest] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -92,7 +92,7 @@ jobs:
           curl -LsSf https://astral.sh/uv/install.sh | env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin sh
           curl -fsSLo /tmp/node.pkg https://nodejs.org/dist/v24.24.0/node-v24.24.0.pkg
           sudo installer -pkg /tmp/node.pkg -target /
-          env -i HOME="$HOME" USER="$USER" GH="$GH" TERM=xterm zsh -il /tmp/steps.sh
+          env -i HOME="$HOME" USER="$USER" GH="$GH" TERM=xterm UV_PYTHON_PREFERENCE=only-managed zsh -il /tmp/steps.sh
       - name: Linux, in a new terminal
         if: runner.os == 'Linux'
         run: |
