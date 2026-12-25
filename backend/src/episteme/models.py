@@ -66,6 +66,10 @@ class Paper(Base):
     # OpenAlex's numbers for the fields, such as medicine. None means that we have not asked yet.
     field_ids: Mapped[list[int] | None] = mapped_column(JSON(none_as_null=True))
 
+    # What only a citation needs: type, volume, issue, first_page and last_page. An unknown one is
+    # left out. None means that we have not asked yet.
+    publication: Mapped[dict[str, str] | None] = mapped_column(JSON(none_as_null=True))
+
     # The PDF or text of the paper, if we have it, stored under its fingerprint (SHA-256). Only a
     # PDF has a name.
     file_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
@@ -80,6 +84,12 @@ class Paper(Base):
     questions: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     saved_method: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     note: Mapped[str | None] = mapped_column(Text)
+    tags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # "to_read", "reading" or "finished". None means that the user did not plan to read it.
+    reading_status: Mapped[str | None] = mapped_column(String(20))
+    reading_page: Mapped[int | None]
+    # When the status last changed. It decides the order of the reading list.
+    reading_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # Set for every paper in My papers. Uploading a PDF under Find papers, or adding the paper to a
     # collection, also sets it. Papers without it are cleared out when nothing needs them.
@@ -137,8 +147,19 @@ class Paper(Base):
         self.saved_method = other.saved_method or self.saved_method
         self.questions = [*(self.questions or []), *(other.questions or [])]
         self.note = "\n\n".join(note for note in (self.note, other.note) if note) or None
+        self.tags = list(dict.fromkeys([*(self.tags or []), *(other.tags or [])]))
+        if self.reading_status is None:
+            self.reading_status = other.reading_status
+            self.reading_page = other.reading_page
+            self.reading_since = other.reading_since
         other.profile = other.saved_method = other.note = None
         other.questions = []
+        other.forget_organising()
+
+    def forget_organising(self) -> None:
+        """Remove the tags and the reading progress."""
+        self.tags = []
+        self.reading_status = self.reading_page = self.reading_since = None
 
 
 class Collection(Base):

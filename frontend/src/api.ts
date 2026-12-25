@@ -29,6 +29,24 @@ export type Paper = {
   has_profile: boolean
   note: string | null
   saved_method: Answer | null
+  tags: string[]
+  // null means that the user did not plan to read it.
+  reading_status: ReadingStatus | null
+  reading_page: number | null
+  // When the status last changed.
+  reading_since: string | null
+}
+
+export type ReadingStatus = 'to_read' | 'reading' | 'finished'
+
+export type CitationFormat = 'apa' | 'bibtex' | 'ris'
+
+/** It must match the CitationReply class in the backend's citations.py. */
+export type Citations = {
+  text: string
+  // Titles of papers whose authors or year are not known.
+  incomplete: string[]
+  problem: string | null
 }
 
 export type Quote = { text: string; page: number | null; section: string }
@@ -218,6 +236,16 @@ export const forgetQuestion = (paperId: number, text: string) =>
 
 export const writeNote = (paperId: number, text: string) =>
   ask<Paper>(`/api/papers/${paperId}/note`, withJson('PUT', { text }))
+
+/** Replace all tags of a paper. */
+export const setTags = (paperId: number, tags: string[]) =>
+  ask<Paper>(`/api/papers/${paperId}/tags`, withJson('PUT', { tags }))
+
+export const setReading = (paperId: number, status: ReadingStatus | null, page: number | null) =>
+  ask<Paper>(`/api/papers/${paperId}/reading`, withJson('PUT', { status, page }))
+
+export const citePapers = (paperIds: number[], format: CitationFormat) =>
+  ask<Citations>('/api/citations', withJson('POST', { paper_ids: paperIds, format }))
 
 export const saveMethod = (paperId: number) =>
   ask<Paper>(`/api/papers/${paperId}/saved-method`, { method: 'PUT' })

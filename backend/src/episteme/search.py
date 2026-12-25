@@ -3,7 +3,7 @@
 import json
 from collections.abc import Callable
 from dataclasses import asdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -31,6 +31,8 @@ from episteme.pdf import delete_pdf
 KEEP_SEARCHES_FOR = timedelta(days=1)
 # OpenAlex does not go further than its first 10,000 results.
 LAST_PAGE = 10_000 // PAGE_SIZE
+
+ReadingStatus = Literal["to_read", "reading", "finished"]
 
 router = APIRouter()
 
@@ -62,6 +64,10 @@ class PaperReply(BaseModel):
     full_text: Literal["yours", "found", "online", "refused", "none"]
     note: str | None
     saved_method: Answer | None
+    tags: list[str]
+    reading_status: ReadingStatus | None
+    reading_page: int | None
+    reading_since: datetime | None
 
 
 class SearchReply(BaseModel):
