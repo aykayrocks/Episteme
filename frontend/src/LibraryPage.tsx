@@ -7,6 +7,11 @@ import { PaperCard } from './PaperCard.tsx'
 
 type View = 'all' | 'reading' | 'finished' | 'pdfs' | 'methods' | number // A number is the ID of a collection.
 
+// A library of 1,000 papers takes seconds to draw on a slow laptop, and again after every change.
+const AT_ONCE = 50
+// Kept while the user looks at another page, so that Back finds the list as long as it was.
+let lastMost = AT_ONCE
+
 type Order = 'saved' | 'newest' | 'cited' | 'title'
 
 export function LibraryPage() {
@@ -15,6 +20,12 @@ export function LibraryPage() {
   const [chosen, setChosen] = useState<View>('all')
   const [chosenTag, setChosenTag] = useState('')
   const [isCiting, setIsCiting] = useState(false)
+  const [most, setMost] = useState(lastMost)
+
+  function showUpTo(number: number) {
+    lastMost = number
+    setMost(number)
+  }
 
   // The backend may have started after the page did.
   useEffect(() => {
@@ -62,7 +73,10 @@ export function LibraryPage() {
             type="button"
             className="chip"
             aria-pressed={one.view === view}
-            onClick={() => setChosen(one.view)}
+            onClick={() => {
+              setChosen(one.view)
+              showUpTo(AT_ONCE)
+            }}
           >
             {one.name} ({papers.filter((paper) => belongs(paper, one.view)).length})
           </button>
@@ -111,7 +125,7 @@ export function LibraryPage() {
         <p>{tag ? `No paper here has the tag “${tag}”.` : explainEmpty(view)}</p>
       ) : (
         <ol className="papers">
-          {shown.map((paper) => (
+          {shown.slice(0, most).map((paper) => (
             <li key={paper.id}>
               <PaperCard paper={paper} />
               {view === 'methods' && paper.saved_method && (
@@ -122,6 +136,16 @@ export function LibraryPage() {
             </li>
           ))}
         </ol>
+      )}
+      {shown.length > most && (
+        <div className="row actions">
+          <button type="button" onClick={() => showUpTo(most + AT_ONCE)}>
+            Show {Math.min(AT_ONCE, shown.length - most)} more
+          </button>
+          <button type="button" className="link" onClick={() => showUpTo(shown.length)}>
+            Show all {shown.length}
+          </button>
+        </div>
       )}
     </>
   )

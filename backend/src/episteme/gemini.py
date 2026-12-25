@@ -11,7 +11,14 @@ from typing import Any
 
 import httpx2
 
-from episteme.errors import KeyMissing, KeyRefused, LimitReached, SourceError
+from episteme.errors import (
+    KeyMissing,
+    KeyRefused,
+    LimitReached,
+    SourceError,
+    TooSlow,
+    Unreachable,
+)
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 # All of these are free, and Google gives each one an allowance of its own: about 20 requests a day.
@@ -19,6 +26,8 @@ BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 # quicker but simpler.
 MODELS = ("gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
 TRIES = 2
+# Seconds. An answer can take minutes, but reaching Google cannot.
+TIMES = httpx2.Timeout(180, connect=10)
 
 
 class Gemini:
@@ -28,7 +37,7 @@ class Gemini:
         self._read_key = read_key
         self.wait = 3.0  # Seconds before trying again. Tests set it to 0.
         self._client = httpx2.Client(
-            timeout=180, headers={"User-Agent": "Episteme"}, transport=transport
+            timeout=TIMES, headers={"User-Agent": "Episteme"}, transport=transport
         )
 
     def check_key(self, key: str) -> None:
@@ -57,9 +66,13 @@ class Gemini:
                     return _read_reply(reply), model
                 except KeyRefused:
                     raise
-                except LimitReached as error:
+                except (LimitReached, TooSlow) as error:
                     problem = error
                     break  # Each model has its own allowance, so try the next one.
+                except Unreachable:
+                    if attempt + 1 == TRIES:
+                        raise  # The other models are at the same address.
+                    time.sleep(self.wait)
                 except SourceError as error:
                     problem = problem or error
                     if attempt + 1 < TRIES:
@@ -75,8 +88,10 @@ class Gemini:
             )
             if response.is_success:
                 return response.json()
+        except httpx2.ReadTimeout as error:
+            raise TooSlow("Gemini took too long to answer. Try again in a minute.") from error
         except (httpx2.TimeoutException, httpx2.NetworkError) as error:
-            raise SourceError(
+            raise Unreachable(
                 "Episteme could not reach Gemini. Check your internet connection and try again."
             ) from error
         except (httpx2.HTTPError, ValueError) as error:
