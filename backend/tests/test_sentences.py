@@ -41,6 +41,19 @@ def test_joins_a_sentence_over_two_pages_even_with_a_figure_between() -> None:
     assert first.page == 1
 
 
+def test_knows_the_page_of_each_sentence_in_a_paragraph_over_two_pages() -> None:
+    paragraphs = [
+        Paragraph(1, "Many cities have dirty air today. The predictive power of models has been"),
+        Paragraph(2, "reported to be high in most. This paper proposes a new model for cities."),
+    ]
+
+    assert [(one.text.split()[0], one.page) for one in split_paper(paragraphs)] == [
+        ("Many", 1),
+        ("The", 1),
+        ("This", 2),
+    ]
+
+
 def test_leaves_out_headings_and_references() -> None:
     paragraphs = [
         Paragraph(1, "A long heading with quite some words", "methods", is_heading=True),

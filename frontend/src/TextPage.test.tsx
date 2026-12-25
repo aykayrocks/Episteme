@@ -25,6 +25,16 @@ test('shows the text before and after cleaning', async () => {
   expect(screen.getByText(/ob-\s+jective/)).toBeTruthy()
 })
 
+test('says on which pages a symbol could not be read', async () => {
+  answerWith([
+    { number: 1, before: '', paragraphs: ['We used 20 \ufffdM of it.'] },
+    { number: 2, before: '', paragraphs: ['Nothing is wrong here.'] },
+  ])
+  render(<TextPage paperId={1} />)
+
+  expect(await screen.findByText(/They show as \ufffd on page 1\./)).toBeTruthy()
+})
+
 test('explains a scanned PDF', async () => {
   answerWith([{ number: 1, before: '', paragraphs: [] }])
   render(<TextPage paperId={1} />)

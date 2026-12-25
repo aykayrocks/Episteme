@@ -326,7 +326,7 @@ function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
       <p className="facts">
         Written by Google’s AI ({profile.model}) from {READ_FROM[profile.source.kind]}
         {profile.source.is_partial && ', of which it read only a part'}. An AI can misunderstand a
-        paper, and symbols such as μ can come out wrong. Check the paper before you use a number.{' '}
+        paper, and in some PDFs a symbol such as μ still comes out wrong. Check the paper before you use a number.{' '}
         {profile.model.includes('lite') &&
           'This is Google’s simpler AI, because the better ones were busy or used up for today. '}
         <button type="button" className="link" onClick={onRemake}>

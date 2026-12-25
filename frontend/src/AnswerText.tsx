@@ -1,4 +1,4 @@
-import type { Answer, Paper, Quote } from './api.ts'
+import { UNREADABLE, type Answer, type Paper, type Quote } from './api.ts'
 
 // The backend uses these names when a paper's own headings do not tell us more.
 const UNKNOWN_SECTIONS = ['front', 'other']
@@ -43,6 +43,12 @@ export function Quotes({ quotes, pdfOf }: QuotesProps) {
   return quotes.map((quote) => (
     <blockquote key={quote.text}>
       {quote.text}
+      {quote.text.includes(UNREADABLE) && (
+        <p className="facts">
+          {UNREADABLE} is a symbol that Episteme could not read. Look it up in the paper before you
+          use a number.
+        </p>
+      )}
       <footer>
         <QuotePlace page={quote.page} section={quote.section} pdfOf={pdfOf} />
       </footer>

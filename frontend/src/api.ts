@@ -184,6 +184,9 @@ export type UploadReply = {
   problem: string | null
 }
 
+/** Stands in a text for a symbol that Episteme could not read. See the backend's symbols.py. */
+export const UNREADABLE = '\ufffd'
+
 export type PaperText = {
   title: string
   page_count: number
