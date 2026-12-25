@@ -173,6 +173,21 @@ GitHub runs the same checks after every push.
 Commands start with `python -m` because Windows Smart App Control blocks the small `.exe` files
 that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allows.md) explains it.
 
+## The demo website
+
+The demo lets people look around without installing anything. It shows the app's own pages, so a
+change to a page shows up in the demo too. `frontend/demo/backend.ts` answers the requests of the
+pages from recorded samples. If you add a request to the app, add an answer there. Until then the
+demo says that this part is missing.
+
+```powershell
+cd C:\dev\episteme\frontend
+npm.cmd run build:demo
+```
+
+The result is in `frontend/demo/dist`. Nothing publishes it by itself. All sample papers have a CC BY
+or CC0 licence, and `backend/demo/record.py` checks that.
+
 ## Where things are
 
 | Place | What it holds |
@@ -230,6 +245,8 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `frontend/src/useKeepFocus.ts` | Keeps a keyboard user's place while a button is off |
 | `frontend/src/api.ts` | Sends the page's requests to the backend |
 | `frontend/src/health.ts` | Asks the backend for its health |
+| `frontend/demo/` | The demo website: the same pages, with recorded answers instead of a backend |
+| `backend/demo/record.py` | Records those answers by running Episteme. Not part of the program |
 | `docs/decisions/` | Why we chose what we chose |
 
 Your data is kept outside the project, in `%LOCALAPPDATA%\Episteme`: the database is `episteme.db`,

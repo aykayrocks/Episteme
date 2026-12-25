@@ -1,0 +1,44 @@
+/* Only the parts that the demo adds. Everything else looks as it does in the app. */
+.demo-note,
+.demo-samples {
+  box-sizing: border-box;
+  max-width: 46rem;
+  margin: 1.5rem auto;
+  padding: 1rem 1.25rem;
+  font-size: 0.95rem;
+}
+
+.demo-note {
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+}
+
+.demo-note p,
+.demo-note ol {
+  margin: 0 0 0.6rem;
+}
+
+.demo-note details p {
+  margin: 0.5rem 0 0;
+}
+
+.demo-samples {
+  padding: 0 1rem;
+}
+
+.demo-samples li {
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+/* The state of the backend, which the demo does not have. */
+main > footer {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .demo-note {
+    margin-inline: 1rem;
+  }
+}
