@@ -8,8 +8,32 @@ from dataclasses import dataclass
 from urllib.parse import parse_qs, unquote, urlsplit
 
 DOI = re.compile(r"10\.\d{4,9}/[^\s\"<>?#&]+", re.IGNORECASE)
+# In a link, "?", "#" and "&" end the DOI. In other text a DOI goes on until the next space.
+DOI_IN_TEXT = re.compile(r"\b10\.\d{4,9}/\S+", re.IGNORECASE)
 ARXIV_ID = re.compile(r"(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?/\d{7})(?=v\d+|\.pdf|$|\W)", re.I)
 OPENALEX_ID = re.compile(r"W\d{4,}", re.IGNORECASE)
+
+# Websites whose links hold a paper's number: the site, where the number is, and the ID it gives.
+SITES = [
+    ("pubmed.ncbi.nlm.nih.gov", r"^/(\d+)", "pmid", "{}"),
+    ("ncbi.nlm.nih.gov", r"^/pubmed/(\d+)", "pmid", "{}"),
+    ("ncbi.nlm.nih.gov", r"(PMC\d+)", "pmcid", "{}"),
+    ("europepmc.org", r"/MED/(\d+)", "pmid", "{}"),
+    ("europepmc.org", r"(PMC\d+)", "pmcid", "{}"),
+    ("nature.com", r"^/articles/([\w-]+)", "doi", "10.1038/{}"),
+    # ACL papers from before 2020 look like P17-2067, and newer ones like 2023.acl-long.1.
+    ("aclanthology.org", r"^/([\w.-]+?)(?:\.pdf)?/?$", "doi", "10.18653/v1/{}"),
+    ("aclweb.org", r"^/anthology/([\w.-]+?)(?:\.pdf)?/?$", "doi", "10.18653/v1/{}"),
+    ("jstor.org", r"^/stable/(?:pdf/)?(\d+)", "doi", "10.2307/{}"),
+    ("bmj.com", r"^/content/\d+/(bmj\.\w+)", "doi", "10.1136/{}"),
+    ("thelancet.com", r"/PII(S[\d()X-]+)", "doi", "10.1016/{}"),
+    ("pubs.rsc.org", r"/articles?(?:landing|html|pdf)/\d+/\w+/(\w+)", "doi", "10.1039/{}"),
+    ("hindawi.com", r"^/journals/\w+/(\d{4}/\d+)", "doi", "10.1155/{}"),
+    ("elifesciences.org", r"^/articles/(\d+)", "doi", "10.7554/elife.{}"),
+    ("nber.org", r"^/papers/(w\d+)", "doi", "10.3386/{}"),
+    ("zenodo.org", r"^/records?/(\d+)", "doi", "10.5281/zenodo.{}"),
+]
+ARXIV_READERS = ("arxiv.org", "ar5iv.org", "alphaxiv.org", "huggingface.co")
 
 NO_ID_IN_LINK = (
     "This link does not contain the paper's ID, so Episteme cannot tell which paper it is. "
@@ -48,14 +72,21 @@ def read_input(text: str) -> Identifier | Words:
     if re.match(r"(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}/\S+$", text, re.IGNORECASE):
         return _read_link(f"https://{text}")
 
-    if match := re.fullmatch(r"(?:doi:\s*)?(10\.\d{4,9}/\S+)", text, re.IGNORECASE):
-        return Identifier("doi", clean_doi(match[1]))
-    if match := re.fullmatch(r"arxiv:\s*(\S+)", text, re.IGNORECASE):
+    if match := re.fullmatch(r"arxiv:\s*(\S+)(?:\s+\[[\w.-]+\])?", text, re.IGNORECASE):
+        return _arxiv(match[1])
+    if match := re.fullmatch(r"arxiv\s+(\S*\d{4}\S*)", text, re.IGNORECASE):
         return _arxiv(match[1])
     if re.fullmatch(r"\d{4}\.\d{4,5}(v\d+)?", text):
         return _arxiv(text)
-    if match := re.fullmatch(r"pmid:\s*(\d+)", text, re.IGNORECASE):
+    if match := re.fullmatch(r"pmid:?\s*(\d+)", text, re.IGNORECASE):
         return Identifier("pmid", match[1])
+    if match := re.fullmatch(r"(?:pmcid:?\s*)?(PMC\d+)", text, re.IGNORECASE):
+        return Identifier("pmcid", match[1].upper())
+    if re.fullmatch(r"W\d{6,}", text, re.IGNORECASE):
+        return Identifier("openalex", text.upper())
+    # A whole reference often ends with the DOI of its paper.
+    if match := DOI_IN_TEXT.search(text):
+        return Identifier("doi", clean_doi(match[0]))
     return Words(text)
 
 
@@ -99,23 +130,24 @@ def _read_link(link: str) -> Identifier | Words:
             return read_input(query["q"][0])
         raise UnknownLink(SCHOLAR_LINK)
 
+    if re.fullmatch(r"google(\.[a-z]+)+", host) and path == "/url":
+        # Google puts its own address around the links in its results.
+        return _read_link((query.get("q") or query.get("url") or [""])[0])
+
     if host in {"doi.org", "dx.doi.org"} and path.startswith("/10."):
         return Identifier("doi", clean_doi(path[1:]))
-    if _is_site(host, "arxiv.org") and (
-        match := re.match(r"/(?:abs|pdf|html)/(.+)", path, re.IGNORECASE)
+    if any(_is_site(host, site) for site in ARXIV_READERS) and (
+        match := re.match(r"/(?:abs|pdf|html|papers|overview)/(.+)", path, re.IGNORECASE)
     ):
         return _arxiv(match[1])
     if _is_site(host, "openalex.org") and (match := OPENALEX_ID.search(path + parts.fragment)):
         return Identifier("openalex", match[0].upper())
-    if host == "pubmed.ncbi.nlm.nih.gov" and (match := re.match(r"/(\d+)", path)):
-        return Identifier("pmid", match[1])
-    if _is_site(host, "ncbi.nlm.nih.gov") and (match := re.search(r"PMC\d+", path, re.I)):
-        return Identifier("pmcid", match[0].upper())
-    if host == "nature.com" and (match := re.match(r"/articles/([\w-]+)", path)):
-        return Identifier("doi", f"10.1038/{match[1].lower()}")
-    if host == "aclanthology.org" and (match := re.match(r"/([\w.-]+?)(?:\.pdf)?/?$", path)):
-        # ACL papers from before 2020 look like P17-2067, and newer ones like 2023.acl-long.1.
-        return Identifier("doi", f"10.18653/v1/{match[1].lower()}")
+    if host == "papers.ssrn.com" and (number := query.get("abstract_id", [""])[0]).isdecimal():
+        return Identifier("doi", f"10.2139/ssrn.{number}")
+    for site, place, kind, pattern in SITES:
+        if _is_site(host, site) and (match := re.search(place, path, re.IGNORECASE)):
+            value = pattern.format(match[1])
+            return Identifier(kind, clean_doi(value) if kind == "doi" else value.upper())
 
     # Many publishers put the DOI in the address of the page.
     for text in (path, *(value for values in query.values() for value in values)):

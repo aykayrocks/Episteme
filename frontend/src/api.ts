@@ -172,6 +172,8 @@ export type SearchReply = {
   found_by: 'words' | 'link'
   total: number
   has_more: boolean
+  // Few titles had all the words, so the backend looked in the abstracts too.
+  in_abstracts: boolean
   papers: Paper[]
 }
 

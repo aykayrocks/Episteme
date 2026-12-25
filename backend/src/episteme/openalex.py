@@ -41,7 +41,16 @@ KINDS: dict[Kind, str] = {
     "thesis": "dissertation",
 }
 # OpenAlex also lists things that are not papers.
-NOT_PAPERS = ("dataset", "paratext", "peer-review", "supplementary-materials")
+NOT_PAPERS = (
+    "dataset",
+    "paratext",
+    "peer-review",
+    "supplementary-materials",
+    "software",
+    "study-registration",
+    "erratum",
+    "retraction",
+)
 
 
 @dataclass(frozen=True)
@@ -81,6 +90,7 @@ class SearchRequest:
     field: int | None = None
     has_pdf: bool = False
     has_abstract: bool = False
+    in_abstracts: bool = False  # Look in titles and abstracts. "Best match" always does.
 
 
 @dataclass(frozen=True)
@@ -126,12 +136,18 @@ class OpenAlex:
         """Find papers about some words. OpenAlex filters and sorts all of its papers for us."""
         filters = [f"type:!{one}" for one in NOT_PAPERS]
         order: dict[str, str] = {}
+        words = standard_words(request.words)
+        if not any(sign.isalnum() for sign in words):
+            # Without any words, OpenAlex would return every paper it has.
+            raise SourceError("There are no words in this search. Type a topic.")
         if request.sort == "best":
-            order["search"] = request.words
+            # OpenAlex reads these signs as "any letters", and refuses many searches with them.
+            order["search"] = re.sub(r"[?*]", " ", words).strip()
         else:
             # A normal search also finds papers that name the words only once, somewhere in the
             # text. Best match puts those last, but another order would put famous ones first.
-            filters.append(f"title.search:{_words_only(request.words)}")
+            place = "title_and_abstract" if request.in_abstracts else "title"
+            filters.append(f"{place}.search:{_words_only(words)}")
             order["sort"] = SORTS[request.sort]
         if request.sort == "newest":
             # Some papers have a wrong date, years from now.
@@ -139,7 +155,9 @@ class OpenAlex:
         if request.kind:
             filters.append(f"type:{KINDS[request.kind]}")
         if request.field:
-            filters.append(f"primary_topic.field.id:{request.field}")
+            # A paper can belong to three fields. Fake news detection is a social science first and
+            # computer science second, and people look for it in both.
+            filters.append(f"topics.field.id:{request.field}")
         if request.has_pdf:
             filters += ["has_pdf_url:true", "open_access.is_oa:true"]
         if request.has_abstract:
@@ -314,6 +332,17 @@ class OpenAlex:
             raise SourceError("OpenAlex has a problem right now. Try again in a minute.") from error
 
 
+def standard_words(text: str) -> str:
+    """Write a search in small letters, except AND, OR and NOT, which are commands in OpenAlex.
+
+    In a title that is all in capitals, those three are ordinary words too.
+    """
+    if text.isupper():
+        return text.lower()
+    commands = {"AND", "OR", "NOT"}
+    return " ".join(word if word in commands else word.lower() for word in text.split())
+
+
 def read_work(work: dict[str, Any]) -> PaperRecord:
     """Turn OpenAlex's description of a paper into ours."""
     main_place = work.get("primary_location") or {}
@@ -381,8 +410,11 @@ def _web_link(link: str | None) -> str | None:
 
 
 def _words_only(text: str) -> str:
-    """Remove signs such as commas, which have a special meaning in an OpenAlex filter."""
-    return " ".join(re.sub(r"[^\w\s.'-]", " ", text).split())
+    """Remove signs such as commas, which have a special meaning in an OpenAlex filter.
+
+    They are all in ASCII, the basic English signs. Others, such as Hindi vowels, belong to words.
+    """
+    return " ".join(re.sub(r"(?=[\x00-\x7f])[^\w\s.'-]", " ", text).split())
 
 
 def _any_of(names: tuple[str, ...]) -> str:
