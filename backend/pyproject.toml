@@ -46,5 +46,5 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.mypy]
 strict = true
-files = ["src", "tests", "training"]
+files = ["src", "tests", "training", "demo"]
 mypy_path = "training"

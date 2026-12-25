@@ -25,3 +25,6 @@ Thumbs.db
 # Training data: backend/training/build_data.py makes it again
 backend/training/data/
 backend/training/downloads/
+
+# What backend/demo/record.py downloads while it makes the demo samples
+backend/demo/recording/
