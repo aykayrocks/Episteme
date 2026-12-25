@@ -4,9 +4,12 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, SecretStr, StringConstraints
+from sqlalchemy import update
+from sqlalchemy.orm import Session
 
 from episteme import keys
 from episteme.errors import SourceError, explain, refuse
+from episteme.models import Paper
 
 router = APIRouter(prefix="/api/keys")
 
@@ -36,6 +39,11 @@ def save(service: Service, new: NewKey, request: Request) -> KeyStatus:
     try:
         getattr(request.app.state, service).check_key(key)
         keys.save_key(service, key)
+        if service == "openalex":
+            # With a key, OpenAlex gives us PDFs that other websites refused. So look again.
+            with Session(request.app.state.engine) as session:
+                session.execute(update(Paper).values(has_looked_online=False))
+                session.commit()
     except SourceError as error:
         raise explain(error) from error
     except keys.KeyStoreError as error:

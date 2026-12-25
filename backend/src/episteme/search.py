@@ -52,12 +52,14 @@ class PaperReply(BaseModel):
     cited_by_count: int | None
     is_retracted: bool
     field_ids: list[int] | None
-    # The name of the PDF the user uploaded, if there is one.
+    # The name of the PDF, if we have one. A text from PubMed Central has none.
     file_name: str | None
     is_saved: bool
     is_listed: bool  # On the comparison list.
     collection_ids: list[int]
     has_profile: bool
+    # Explained in models.py.
+    full_text: Literal["yours", "found", "online", "refused", "none"]
     note: str | None
     saved_method: Answer | None
 

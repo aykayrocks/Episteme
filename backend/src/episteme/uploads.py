@@ -29,6 +29,7 @@ from episteme.pdf import (
     pdf_path,
     read_clues,
     read_pdf,
+    text_path,
 )
 from episteme.search import PaperReply, save_papers
 
@@ -170,7 +171,11 @@ def _keep(
         paper = session.scalar(select(Paper).where(Paper.file_hash == file_hash))
         if to == "comparison_list" and not (paper and paper.is_listed):
             check_room(session)
-        _save_file(folder, file_hash, content)
+        if paper and paper.is_file_found:
+            # Episteme had downloaded this very file. Now it is the user's own.
+            paper.is_file_found = False
+            paper.file_name = name
+        save_file(folder, file_hash, content)
         if paper and paper.openalex_id:
             _put(session, paper, to)
             session.commit()
@@ -255,6 +260,7 @@ def _join(session: Session, folder: Path, uploaded: Paper, record: PaperRecord) 
         session.flush()  # Two papers may not hold the same file, not even for a moment.
         delete_pdf(folder, known.file_hash)
         known.file_hash, known.file_name = file_hash, file_name
+        known.is_file_found = False
     session.flush()
     [paper] = save_papers(session, [record])
     return paper
@@ -277,12 +283,13 @@ def _move_comparisons(session: Session, old_id: int, new_id: int) -> None:
             comparison.result = result
 
 
-def _save_file(folder: Path, file_hash: str, content: bytes) -> None:
-    path = pdf_path(folder, file_hash)
+def save_file(folder: Path, file_hash: str, content: bytes) -> None:
+    find_path = pdf_path if b"%PDF-" in content[:1024] else text_path
+    path = find_path(folder, file_hash)
     if path is None or path.is_file():
         return
     folder.mkdir(parents=True, exist_ok=True)
-    # Write under another name first, so a crash halfway never leaves a broken PDF behind.
+    # Write under another name first, so a crash halfway never leaves a broken file behind.
     unfinished = path.with_suffix(".part")
     unfinished.write_bytes(content)
     unfinished.replace(path)

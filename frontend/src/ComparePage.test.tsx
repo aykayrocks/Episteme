@@ -20,6 +20,7 @@ function makePaper(id: number, title: string, change: Partial<Paper> = {}): Pape
     cited_by_count: 5,
     is_retracted: false,
     file_name: null,
+    full_text: 'none',
     is_saved: false,
     is_listed: true,
     collection_ids: [],
@@ -70,7 +71,7 @@ let limitAt: string
 
 beforeEach(() => {
   papers = [
-    makePaper(1, 'Sleep', { has_profile: true, file_name: 'sleep.pdf' }),
+    makePaper(1, 'Sleep', { has_profile: true, file_name: 'sleep.pdf', full_text: 'yours' }),
     makePaper(2, 'Memory'),
   ]
   sent = []
@@ -215,4 +216,19 @@ test('can try again when the backend starts late', async () => {
   fireEvent.click(again)
 
   expect(await screen.findByText('Sleep')).toBeTruthy()
+})
+
+test('says which papers it gets in full, and which only have an abstract', async () => {
+  papers = [
+    makePaper(1, 'Sleep', { full_text: 'online' }),
+    makePaper(2, 'Memory', { full_text: 'refused' }),
+    makePaper(3, 'Dreams', { full_text: 'online', abstract: null }),
+  ]
+  show()
+
+  expect(await screen.findAllByText(/Free online: Episteme will get the full paper/)).toHaveLength(2)
+  expect(screen.getByText(/Episteme could not download the free PDF/)).toBeTruthy()
+  expect(screen.getByText(/first downloads the free papers for you/)).toBeTruthy()
+  expect(screen.queryByText(/Do not send a paper that is secret/)).toBeNull()
+  expect(screen.getByRole('button', { name: 'Compare 3 papers' })).toBeTruthy()
 })

@@ -15,10 +15,11 @@ import {
   type Paper,
   type UploadReply,
 } from './api.ts'
-import { canTakeOff, describe, isReadable, MOST_PAPERS } from './comparisonList.ts'
+import { canTakeOff, describe, hasFullText, isReadable, MOST_PAPERS } from './comparisonList.ts'
 import { FieldWarning } from './FieldWarning.tsx'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
+import { MorePapers } from './MorePapers.tsx'
 import { UploadedPaper } from './UploadedPaper.tsx'
 
 const explain = (error: unknown) =>
@@ -208,6 +209,7 @@ export function ComparePage() {
       )}
 
       <FieldWarning papers={readable} />
+      {!progress && !needsKey && <MorePapers papers={listed} onSaved={() => void reload()} />}
       {listed.length > 0 && !progress && !needsKey && (
         <Costs papers={readable} onStart={() => void run()} />
       )}
@@ -236,8 +238,9 @@ export function ComparePage() {
 /** Says what a comparison takes from the free allowance, and what goes to Google. */
 function Costs({ papers, onStart }: { papers: Paper[]; onStart: () => void }) {
   const missing = papers.filter((paper) => !paper.has_profile)
-  const hasPdf = missing.some((paper) => paper.file_name)
-  const hasAbstract = missing.some((paper) => !paper.file_name)
+  const hasOwnPdf = missing.some((paper) => paper.full_text === 'yours')
+  const hasOnline = missing.some((paper) => paper.full_text === 'online')
+  const hasAbstract = papers.some((paper) => !hasFullText(paper))
   if (papers.length < 2) return <p>Add at least one more paper that can be read.</p>
   return (
     <section className="panel" aria-labelledby="costs">
@@ -248,23 +251,29 @@ function Costs({ papers, onStart }: { papers: Paper[]; onStart: () => void }) {
           : 'All these papers have a profile already, so it is only one request to compare them.'}{' '}
         A free key allows about 20 a day for each of Google’s AI models.
       </p>
-      {hasPdf && (
+      {hasOnline && (
+        <p>
+          Episteme first downloads the free papers for you and reads them in full. If a website
+          refuses, it reads the abstract instead and tells you.
+        </p>
+      )}
+      {hasOwnPdf && (
         <p>
           <strong>The text of your PDFs goes to Google.</strong> On a free key, Google may use it to
           improve its products, and people at Google may read it. Do not send a paper that is
           secret, not published yet, or full of personal details.
         </p>
       )}
-      {!hasPdf && (
+      {!hasOwnPdf && (
         <p>
-          The profiles{hasAbstract && ' and abstracts'} go to Google, which may use them to improve
-          its products.
+          The {missing.length > 0 ? 'text of these papers and their profiles' : 'profiles'} go to
+          Google, which may use them to improve its products.
         </p>
       )}
       {hasAbstract && (
         <p>
-          An abstract leaves a lot out, so “Abstract only” papers will show less. Add their PDFs
-          with the button above for a fuller comparison.
+          An abstract leaves a lot out, so “Abstract only” papers will show less. If you have
+          their PDFs, add them with the button above for a fuller comparison.
         </p>
       )}
       <button type="button" className="primary" onClick={onStart}>

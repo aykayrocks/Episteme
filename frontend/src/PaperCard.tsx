@@ -35,8 +35,10 @@ export function PaperCard({ paper: given, onRemoved }: Props) {
         )}
         {paper.file_name && (
           <>
-            <PaperLink href={`/api/uploads/${paper.id}/pdf`}>Your PDF</PaperLink>
-            <a href={`#text/${paper.id}`}>Text of your PDF</a>
+            <PaperLink href={`/api/uploads/${paper.id}/pdf`}>
+              {paper.full_text === 'found' ? 'PDF that Episteme read' : 'Your PDF'}
+            </PaperLink>
+            <a href={`#text/${paper.id}`}>Text of the PDF</a>
           </>
         )}
         {paper.pdf_url && <PaperLink href={paper.pdf_url}>Free PDF</PaperLink>}

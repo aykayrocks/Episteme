@@ -19,6 +19,7 @@ from episteme import (
     uploads,
     user_keys,
 )
+from episteme.full_text import FullText
 from episteme.gemini import Gemini
 from episteme.openalex import OpenAlex
 
@@ -43,6 +44,7 @@ def create_app(
     pdf_folder: Path,
     openalex: OpenAlex | None = None,
     gemini: Gemini | None = None,
+    full_text: FullText | None = None,
 ) -> FastAPI:
     """Build the app around the parts it is given, so tests can pass in stand-ins."""
     app = FastAPI(title="Episteme")
@@ -50,6 +52,7 @@ def create_app(
     app.state.pdf_folder = pdf_folder
     app.state.openalex = openalex or OpenAlex(lambda: keys.read_key(keys.OPENALEX))
     app.state.gemini = gemini or Gemini(lambda: keys.read_key(keys.GEMINI))
+    app.state.full_text = full_text or FullText(app.state.openalex)
 
     # Refuse requests that arrive under any other name. Without this, a hostile website
     # could point its own address at this computer and read the replies.

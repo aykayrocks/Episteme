@@ -66,9 +66,14 @@ class Paper(Base):
     # OpenAlex's numbers for the fields, such as medicine. None means that we have not asked yet.
     field_ids: Mapped[list[int] | None] = mapped_column(JSON(none_as_null=True))
 
-    # Set only when the user uploaded a PDF. The file is stored under its fingerprint (SHA-256).
+    # The PDF or text of the paper, if we have it, stored under its fingerprint (SHA-256). Only a
+    # PDF has a name.
     file_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     file_name: Mapped[str | None] = mapped_column(Text)
+    # True if Episteme downloaded the PDF, and False if the user uploaded it.
+    is_file_found: Mapped[bool] = mapped_column(default=False)
+    # True if Episteme tried to download a free copy and got none.
+    has_looked_online: Mapped[bool] = mapped_column(default=False)
 
     # What the user made with this paper. profile.py describes the profile and the questions.
     profile: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
@@ -101,8 +106,24 @@ class Paper(Base):
 
     @property
     def has_profile(self) -> bool:
-        """False as well if the user added another PDF after the profile was made."""
-        return self.profile is not None and self.profile["source"]["file_hash"] == self.file_hash
+        """False as well if there is more to read now than when the profile was made."""
+        if self.profile is None or self.profile["source"]["file_hash"] != self.file_hash:
+            return False
+        return self.full_text != "online"
+
+    @property
+    def full_text(self) -> str:
+        """Where the AI gets the text of the whole paper from.
+
+        "yours": the user's PDF. "found": a PDF or text that Episteme downloaded. "online": a free
+        copy that Episteme will try to download. "refused": it tried, and no website gave one.
+        "none": no free copy is known, so there is only the abstract.
+        """
+        if self.file_hash:
+            return "found" if self.is_file_found else "yours"
+        if not self.pdf_url or not self.openalex_id:
+            return "none"
+        return "refused" if self.has_looked_online else "online"
 
     def keep(self) -> None:
         self.bookmarked_at = self.bookmarked_at or now()

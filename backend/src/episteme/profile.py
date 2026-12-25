@@ -10,10 +10,12 @@ from sqlalchemy.orm import Session
 from episteme.answers import Answer, Draft, QuoteFinder
 from episteme.errors import SourceError, explain, refuse
 from episteme.finder import find_sentences
+from episteme.full_text import FullText
 from episteme.gemini import Gemini
+from episteme.manuscript import read_manuscript
 from episteme.models import Paper, now
 from episteme.paper_text import clean
-from episteme.pdf import pdf_path, read_pdf
+from episteme.pdf import pdf_path, read_pdf, text_path
 from episteme.search import PaperReply
 from episteme.sentences import Sentence, split_paper, split_text
 from episteme.uploads import MOST_PAGES
@@ -91,7 +93,7 @@ class Word(BaseModel):
 class Source(BaseModel):
     """What the AI read."""
 
-    kind: str  # "pdf" or "abstract"
+    kind: str  # "pdf", "text" (from PubMed Central, without pages) or "abstract"
     # The fingerprint of the PDF the paper had at that moment, if any.
     file_hash: str | None
     # True if the AI read only a part, because the text was too long or a page was damaged.
@@ -122,7 +124,7 @@ class ProfileReply(BaseModel):
     paper: PaperReply
     profile: Profile | None
     questions: list[Question]
-    # True if the paper has a different PDF now than when the profile was made.
+    # True if there is more to read now than when the profile was made.
     is_outdated: bool
 
 
@@ -135,6 +137,14 @@ def get_profile(paper_id: int, request: Request) -> ProfileReply:
 @router.post("/profile")
 def make_profile(paper_id: int, request: Request, save: bool = True) -> ProfileReply:
     """Make a profile. A comparison passes save=False, because comparing is not saving."""
+    state = request.app.state
+    full_text: FullText = state.full_text
+    gemini: Gemini = state.gemini
+    try:
+        gemini.get_key()  # Without a key, the user should not have to wait for a download first.
+    except SourceError as error:
+        raise explain(error) from error
+    full_text.fetch(state.engine, state.pdf_folder, paper_id)
     sentences, source = read_paper(request, paper_id)
     reply, model = _ask(request, PROFILE_TASK, sentences)
     finder = QuoteFinder(sentences)
@@ -200,12 +210,12 @@ def _reply(paper: Paper) -> ProfileReply:
         paper=PaperReply.model_validate(paper),
         profile=profile,
         questions=[Question.model_validate(one) for one in paper.questions],
-        is_outdated=profile is not None and profile.source.file_hash != paper.file_hash,
+        is_outdated=profile is not None and not paper.has_profile,
     )
 
 
 def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]:
-    """Read the user's PDF. Without one, or if it is a scan, the abstract has to do."""
+    """Read the full text of a paper. Without one, or if it is a scan, the abstract has to do."""
     folder: Path = request.app.state.pdf_folder
     with Session(request.app.state.engine) as session:
         paper = _get_paper(session, paper_id)
@@ -218,6 +228,9 @@ def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]
         file = read_pdf(path.read_bytes(), MOST_PAGES)
         sentences = split_paper(clean(file.pages))
         is_partial = file.is_partial
+    elif (path := text_path(folder, file_hash)) and path.is_file():
+        kind = "text"
+        sentences = read_manuscript(path.read_bytes())
     if not sentences and abstract:
         kind = "abstract"
         is_partial = False

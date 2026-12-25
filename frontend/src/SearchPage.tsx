@@ -229,7 +229,9 @@ export function SearchPage() {
             </button>
           )}
           <p className="source">
-            Paper details come from <a href="https://openalex.org">OpenAlex</a>.
+            Paper details come from <a href="https://openalex.org">OpenAlex</a>. Some full papers come
+            from <a href="https://pmc.ncbi.nlm.nih.gov">PubMed Central</a> at the U.S. National Library
+            of Medicine.
           </p>
         </>
       )}
