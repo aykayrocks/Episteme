@@ -133,7 +133,7 @@ def test_filters_the_whole_search(client: TestClient, website: FakeOpenAlex) -> 
     assert request.url.params["search"] == "air"
     assert "sort" not in request.url.params
     assert request.url.params["filter"].endswith(
-        "type:book|book-chapter,primary_topic.field.id:27,has_pdf_url:true,"
+        "type:book|book-chapter,topics.field.id:27,has_pdf_url:true,"
         "open_access.is_oa:true,has_abstract:true"
     )
 

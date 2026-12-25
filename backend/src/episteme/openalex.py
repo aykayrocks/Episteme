@@ -128,7 +128,9 @@ class OpenAlex:
         if request.kind:
             filters.append(f"type:{KINDS[request.kind]}")
         if request.field:
-            filters.append(f"primary_topic.field.id:{request.field}")
+            # A paper can belong to three fields. Fake news detection is a social science first and
+            # computer science second, and people look for it in both.
+            filters.append(f"topics.field.id:{request.field}")
         if request.has_pdf:
             filters += ["has_pdf_url:true", "open_access.is_oa:true"]
         if request.has_abstract:
