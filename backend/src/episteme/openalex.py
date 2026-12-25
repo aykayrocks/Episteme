@@ -1,0 +1,275 @@
+"""Everything Episteme knows about OpenAlex, a free index of research papers.
+
+The rest of the app only sees PaperRecord. Adding another source later, such as Crossref, means
+writing another module like this one.
+"""
+
+import html
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date
+from typing import Any, Literal
+from urllib.parse import quote
+
+import httpx2
+
+from episteme.errors import KeyRefused, LimitReached, SourceError
+from episteme.links import Identifier, clean_doi
+
+BASE_URL = "https://api.openalex.org"
+PAGE_SIZE = 20
+MOST_IDS = 100  # OpenAlex accepts no more IDs than this at once.
+FIELDS = (
+    "id,doi,title,authorships,publication_year,primary_location,best_oa_location,locations,"
+    "cited_by_count,is_retracted,abstract_inverted_index,topics"
+)
+
+Sort = Literal["best", "newest", "cited"]
+SORTS: dict[Sort, str] = {"newest": "publication_date:desc", "cited": "cited_by_count:desc"}
+
+# What the user can choose, and OpenAlex's names for it. A "|" means "or".
+Kind = Literal["article", "conference", "review", "preprint", "book", "thesis"]
+KINDS: dict[Kind, str] = {
+    "article": "article",
+    "conference": "conference-paper",
+    "review": "review",
+    "preprint": "preprint",
+    "book": "book|book-chapter",
+    "thesis": "dissertation",
+}
+# OpenAlex also lists things that are not papers.
+NOT_PAPERS = ("dataset", "paratext", "peer-review", "supplementary-materials")
+
+
+@dataclass(frozen=True)
+class PaperRecord:
+    """What an online source says about one paper, in our own format."""
+
+    openalex_id: str
+    doi: str | None
+    title: str
+    authors: list[str]
+    year: int | None
+    venue: str | None
+    abstract: str | None
+    url: str | None
+    pdf_url: str | None
+    cited_by_count: int | None
+    is_retracted: bool
+    field_ids: list[int]  # OpenAlex numbers its 26 fields from 11 to 36. The main one is first.
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    total: int
+    records: list[PaperRecord]
+
+
+@dataclass(frozen=True)
+class SearchRequest:
+    words: str
+    year_from: int | None = None
+    year_to: int | None = None
+    author: str | None = None
+    page: int = 1
+    sort: Sort = "best"
+    kind: Kind | None = None
+    field: int | None = None
+    has_pdf: bool = False
+    has_abstract: bool = False
+
+
+class OpenAlex:
+    def __init__(
+        self, read_key: Callable[[], str | None], transport: httpx2.BaseTransport | None = None
+    ) -> None:
+        self._read_key = read_key
+        self._client = httpx2.Client(
+            base_url=BASE_URL,
+            timeout=15,
+            follow_redirects=True,
+            headers={"User-Agent": "Episteme"},
+            transport=transport,
+        )
+
+    def close(self) -> None:
+        self._client.close()
+
+    def search(self, request: SearchRequest) -> SearchResult:
+        """Find papers about some words. OpenAlex filters and sorts all of its papers for us."""
+        filters = [f"type:!{one}" for one in NOT_PAPERS]
+        order: dict[str, str] = {}
+        if request.sort == "best":
+            order["search"] = request.words
+        else:
+            # A normal search also finds papers that name the words only once, somewhere in the
+            # text. Best match puts those last, but another order would put famous ones first.
+            filters.append(f"title.search:{_words_only(request.words)}")
+            order["sort"] = SORTS[request.sort]
+        if request.sort == "newest":
+            # Some papers have a wrong date, years from now.
+            filters.append(f"to_publication_date:{date.today().isoformat()}")
+        if request.kind:
+            filters.append(f"type:{KINDS[request.kind]}")
+        if request.field:
+            filters.append(f"primary_topic.field.id:{request.field}")
+        if request.has_pdf:
+            filters += ["has_pdf_url:true", "open_access.is_oa:true"]
+        if request.has_abstract:
+            filters.append("has_abstract:true")
+        if request.year_from:
+            filters.append(f"publication_year:>{request.year_from - 1}")
+        if request.year_to:
+            filters.append(f"publication_year:<{request.year_to + 1}")
+        if request.author and (name := _words_only(request.author)):
+            filters.append(f"raw_author_name.search:{name}")
+        reply = self._get(
+            "/works",
+            {
+                **order,
+                "filter": ",".join(filters),
+                "page": request.page,
+                "per-page": PAGE_SIZE,
+                "select": FIELDS,
+            },
+        )
+        if reply is None:
+            raise SourceError("OpenAlex could not run this search. Try simpler words.")
+        return SearchResult(
+            total=reply["meta"]["count"], records=[read_work(work) for work in reply["results"]]
+        )
+
+    def find(self, identifier: Identifier) -> PaperRecord | None:
+        """Look up one paper by its identifier. Returns None if OpenAlex does not have it."""
+        name = identifier.value
+        if identifier.kind != "openalex":
+            name = f"{identifier.kind}:{name}"
+        work = self._get(f"/works/{quote(name, safe=':/')}", {"select": FIELDS})
+        return read_work(work) if work else None
+
+    def find_references(self, openalex_id: str) -> SearchResult:
+        """Find the papers that a paper cites, the best known ones first."""
+        work = self._get(f"/works/{openalex_id}", {"select": "referenced_works"}) or {}
+        ids = [link.rsplit("/", 1)[-1] for link in work.get("referenced_works") or []]
+        if not ids:
+            return SearchResult(total=0, records=[])
+        return SearchResult(total=len(ids), records=self.find_all(ids[:MOST_IDS])[:50])
+
+    def find_all(self, openalex_ids: list[str]) -> list[PaperRecord]:
+        """Look up at most MOST_IDS papers at once, the most cited ones first."""
+        reply = self._get(
+            "/works",
+            {
+                "filter": f"openalex:{'|'.join(openalex_ids)}",
+                "sort": SORTS["cited"],
+                "per-page": MOST_IDS,
+                "select": FIELDS,
+            },
+        )
+        return [read_work(one) for one in reply["results"]] if reply else []
+
+    def check_key(self, key: str) -> None:
+        """Raise KeyRefused if OpenAlex does not accept this key."""
+        self._get("/works/W2741809807", {"select": "id"}, key=key)
+
+    def _get(self, path: str, params: dict[str, Any], key: str | None = None) -> Any:
+        """Ask OpenAlex. Returns None when it says that there is no such thing."""
+        key = key or self._read_key()
+        # The key goes in a header, because addresses often end up in logs.
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
+        try:
+            response = self._client.get(path, params=params, headers=headers)
+            if response.status_code in {400, 404}:
+                return None
+            if response.status_code in {401, 403}:
+                raise KeyRefused("OpenAlex did not accept the key. Check it and save it again.")
+            if response.status_code == 429:
+                raise _refusal(response, has_key=key is not None)
+            response.raise_for_status()
+            return response.json()
+        except (httpx2.TimeoutException, httpx2.NetworkError) as error:
+            raise SourceError(
+                "Episteme could not reach OpenAlex. Check your internet connection and try again."
+            ) from error
+        except (httpx2.HTTPError, ValueError) as error:
+            raise SourceError("OpenAlex has a problem right now. Try again in a minute.") from error
+
+
+def read_work(work: dict[str, Any]) -> PaperRecord:
+    """Turn OpenAlex's description of a paper into ours."""
+    main_place = work.get("primary_location") or {}
+    # The best free place may have only a web page, while another free place has the PDF.
+    places = [work.get("best_oa_location"), *(work.get("locations") or [])]
+    free_pdfs = [one["pdf_url"] for one in places if one and one.get("is_oa") and one["pdf_url"]]
+    doi = work.get("doi")
+    return PaperRecord(
+        openalex_id=work["id"].rsplit("/", 1)[-1],
+        doi=clean_doi(doi.removeprefix("https://doi.org/")) if doi else None,
+        title=_plain_text(work.get("title")) or "Untitled",
+        authors=[
+            person["author"]["display_name"]
+            for person in work.get("authorships") or []
+            if (person.get("author") or {}).get("display_name")
+        ],
+        year=work.get("publication_year"),
+        venue=(main_place.get("source") or {}).get("display_name")
+        or main_place.get("raw_source_name"),
+        abstract=_read_abstract(work.get("abstract_inverted_index")),
+        url=_web_link(main_place.get("landing_page_url")) or _web_link(doi),
+        pdf_url=next(filter(None, map(_web_link, free_pdfs)), None),
+        cited_by_count=work.get("cited_by_count"),
+        is_retracted=bool(work.get("is_retracted")),
+        field_ids=_read_fields(work.get("topics")),
+    )
+
+
+def _read_fields(topics: list[dict[str, Any]] | None) -> list[int]:
+    """OpenAlex gives a paper up to three topics, the best one first. Each belongs to a field."""
+    links = [str((topic.get("field") or {}).get("id") or "") for topic in topics or []]
+    numbers = [link.rsplit("/", 1)[-1] for link in links]
+    return list(dict.fromkeys(int(number) for number in numbers if number.isdecimal()))
+
+
+def _read_abstract(index: dict[str, list[int]] | None) -> str | None:
+    """OpenAlex stores each word with its positions. Put the words back in order."""
+    if not index:
+        return None
+    placed = sorted((place, word) for word, places in index.items() for place in places)
+    return _plain_text(" ".join(word for _, word in placed))
+
+
+def _plain_text(text: str | None) -> str | None:
+    """Remove formatting such as <i> and turn &amp; back into &."""
+    if not text:
+        return None
+    without_tags = re.sub(r"</?[a-zA-Z][^<>]*>", "", html.unescape(text))
+    return " ".join(without_tags.split()) or None
+
+
+def _web_link(link: str | None) -> str | None:
+    """Keep only normal web addresses, so a page never gets a link that runs code."""
+    return link if link and re.match(r"https?://", link, re.IGNORECASE) else None
+
+
+def _words_only(text: str) -> str:
+    """Remove signs such as commas, which have a special meaning in an OpenAlex filter."""
+    return " ".join(re.sub(r"[^\w\s.'-]", " ", text).split())
+
+
+def _refusal(response: httpx2.Response, has_key: bool) -> SourceError:
+    """Explain "too many requests", which has two causes: a used-up allowance or a busy website."""
+    if "daily_budget" in response.text:
+        if has_key:
+            return LimitReached(
+                "Today's free OpenAlex allowance is used up. It starts again at midnight UTC."
+            )
+        return LimitReached(
+            "You have used today's free searches. Add a free key to keep searching."
+        )
+    if has_key:
+        return SourceError("OpenAlex is busy right now. Try again in a minute.")
+    return LimitReached(
+        "OpenAlex is busy, so it is limiting searches without a key. "
+        "Try again in a minute, or add a free key."
+    )

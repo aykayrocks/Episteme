@@ -1,7 +1,14 @@
 """The database tables, described as Python classes."""
 
-from sqlalchemy import String, Text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import JSON, DateTime, ForeignKey, String, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
 
 
 class Base(DeclarativeBase):
@@ -11,10 +18,141 @@ class Base(DeclarativeBase):
 class Setting(Base):
     """One preference of the user, such as which AI provider to use.
 
-    API keys do not belong here. They will go in the operating system's password store.
+    API keys do not belong here. They go in the operating system's password store (see keys.py).
     """
 
     __tablename__ = "settings"
 
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
     value: Mapped[str] = mapped_column(Text)
+
+
+class CollectionPaper(Base):
+    """One paper's place in one collection. A paper can be in many collections."""
+
+    __tablename__ = "collection_papers"
+
+    collection_id: Mapped[int] = mapped_column(
+        ForeignKey("collections.id", ondelete="CASCADE"), primary_key=True
+    )
+    paper_id: Mapped[int] = mapped_column(
+        ForeignKey("papers.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Paper(Base):
+    """One paper. We give it our own ID, so it survives a change of source.
+
+    A paper comes from an online source, from a PDF the user uploaded, or from both.
+    """
+
+    __tablename__ = "papers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Other sources will recognise a paper by its DOI, its permanent public identifier.
+    doi: Mapped[str | None] = mapped_column(String(300), index=True)
+    openalex_id: Mapped[str | None] = mapped_column(String(20), unique=True)
+
+    title: Mapped[str] = mapped_column(Text)
+    authors: Mapped[list[str]] = mapped_column(JSON)
+    year: Mapped[int | None]
+    venue: Mapped[str | None] = mapped_column(Text)
+    abstract: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    pdf_url: Mapped[str | None] = mapped_column(Text)
+    cited_by_count: Mapped[int | None]
+    is_retracted: Mapped[bool] = mapped_column(default=False)
+    # OpenAlex's numbers for the fields, such as medicine. None means that we have not asked yet.
+    field_ids: Mapped[list[int] | None] = mapped_column(JSON(none_as_null=True))
+
+    # Set only when the user uploaded a PDF. The file is stored under its fingerprint (SHA-256).
+    file_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    file_name: Mapped[str | None] = mapped_column(Text)
+
+    # What the user made with this paper. profile.py describes the profile and the questions.
+    profile: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    questions: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    saved_method: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    note: Mapped[str | None] = mapped_column(Text)
+
+    # Set for every paper in My papers. Uploading a PDF under Find papers, or adding the paper to a
+    # collection, also sets it. Papers without it are cleared out when nothing needs them.
+    bookmarked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set while the paper is on the comparison list (see compare_list.py), saved or not.
+    listed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    collections: Mapped[list["Collection"]] = relationship(
+        secondary="collection_papers", back_populates="papers", order_by="Collection.name"
+    )
+
+    @property
+    def is_saved(self) -> bool:
+        return self.bookmarked_at is not None
+
+    @property
+    def is_listed(self) -> bool:
+        return self.listed_at is not None
+
+    @property
+    def collection_ids(self) -> list[int]:
+        return [collection.id for collection in self.collections]
+
+    @property
+    def has_profile(self) -> bool:
+        """False as well if the user added another PDF after the profile was made."""
+        return self.profile is not None and self.profile["source"]["file_hash"] == self.file_hash
+
+    def keep(self) -> None:
+        self.bookmarked_at = self.bookmarked_at or now()
+
+    def take_over(self, other: "Paper") -> None:
+        """Move what the user made with another record of this paper to this one."""
+        self.bookmarked_at = self.bookmarked_at or other.bookmarked_at
+        self.listed_at = self.listed_at or other.listed_at
+        other.listed_at = None
+        self.profile = other.profile or self.profile
+        self.saved_method = other.saved_method or self.saved_method
+        self.questions = [*(self.questions or []), *(other.questions or [])]
+        self.note = "\n\n".join(note for note in (self.note, other.note) if note) or None
+        other.profile = other.saved_method = other.note = None
+        other.questions = []
+
+
+class Collection(Base):
+    """A folder of papers, such as "Air pollution project"."""
+
+    __tablename__ = "collections"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100, collation="NOCASE"), unique=True)
+    description: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    papers: Mapped[list[Paper]] = relationship(
+        secondary="collection_papers",
+        back_populates="collections",
+        order_by=CollectionPaper.added_at.desc(),
+    )
+
+
+class Comparison(Base):
+    """A finished comparison of several papers. compare.py describes the result."""
+
+    __tablename__ = "comparisons"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    result: Mapped[dict[str, Any]] = mapped_column(JSON)
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class SavedSearch(Base):
+    """The answer to a recent search, kept so that repeating it costs nothing."""
+
+    __tablename__ = "saved_searches"
+
+    request: Mapped[str] = mapped_column(Text, primary_key=True)
+    total: Mapped[int]
+    paper_ids: Mapped[list[int]] = mapped_column(JSON)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

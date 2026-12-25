@@ -3,8 +3,11 @@
 Episteme will help students and new researchers find, understand and compare academic papers. It
 runs on your own computer.
 
-**Status:** Phase 1. The page, the backend and the database can talk to each other. There are no
-research features yet.
+**Status:** Paper discovery works: search any topic, paste a link or upload a PDF, then save
+papers and group them into collections. The paper profile works too: short answers about a paper,
+each with a quote that Episteme has looked up in the paper, plus your questions, notes and saved
+methodologies. You can also compare up to 15 papers, saved or not, and see which methods, datasets, measures,
+regions and assumptions they share. Trends and research gaps are next.
 
 ## How it fits together
 
@@ -13,9 +16,42 @@ Browser page            Backend                 Database
 React, port 5173  --->  FastAPI, port 8000 ---> SQLite, one file
 ```
 
-1. The page asks the backend for `/api/health`.
-2. The backend reads the database.
-3. The backend replies in JSON, and the page shows the result.
+1. You type a topic or paste a link, and the page asks the backend for `/api/search`.
+2. If the database has the same search from the last day, the backend uses that answer.
+3. Otherwise it asks [OpenAlex](https://openalex.org), a free index of papers, and stores the papers.
+4. The backend replies in JSON, and the page shows the papers.
+
+An uploaded PDF stays on your computer until you ask for a profile. The backend reads its first two
+pages, looks for the paper's ID, and asks OpenAlex about that ID only.
+
+When you ask for a profile:
+
+1. The backend turns the PDF into clean sentences. Each one knows its page and its section.
+2. `finder.py` chooses which sentences the AI reads. For nearly every paper that is all of them. A
+   model of our own will replace this step.
+3. [Gemini](https://ai.google.dev), Google's AI, writes a short answer and copies a quote for each
+   part. If the paper does not say something, the page shows "Not stated".
+4. `answers.py` looks up each quote. If it is not in the paper, the page does not show the answer.
+
+When you compare papers:
+
+1. Press **Compare** under any paper to put it on the comparison list. It works like a shopping
+   basket: nothing on it goes into My papers unless you save it.
+2. If the papers are from different fields, the page warns you. You can still go on.
+3. Each paper needs a profile. Finished profiles are used again, so they cost nothing. The page says
+   how many Gemini requests are left to make before it starts.
+4. In one request, Gemini reads the profiles and says which words mean the same thing, such as
+   "ANOVA" and "analysis of variance".
+5. `compare.py` looks up those words in each paper and does the counting. Click a bar in the chart to
+   see the papers and quotes behind it.
+
+A count is only about the papers you picked, never about a whole field.
+
+**What goes to Google:** the text of the paper, and the profiles when you compare, only after you press the button. On a free key,
+Google may use that text to improve its products and people may read it, so do not send a paper that
+is secret or not published yet. Google also says that you must be 18 or older, that the service is
+not for consumer use, and that free use is not allowed for apps offered to people in the EEA,
+Switzerland and the United Kingdom.
 
 ## Run it on Windows
 
@@ -62,8 +98,26 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open <http://127.0.0.1:5173>. You should see "Backend running. Database healthy". Press `Ctrl+C` in
+Open <http://127.0.0.1:5173>. You should see a search box, and "Backend running. Database healthy" below it. Press `Ctrl+C` in
 a terminal to stop that program.
+
+You can search straight away. OpenAlex allows about 100 searches a day without a key and about
+1,000 with a free one, and the page asks for a key when you need it. The key is kept in the Windows
+Credential Manager, never in the project.
+
+The page asks for a free [Gemini key](https://aistudio.google.com/apikey) when you make your first
+profile. In December 2026 a free key allowed 20 requests a day for each AI model. A profile, a
+question or a comparison is one request.
+
+## Known limitations
+
+- **A daily limit on profiles and questions.** Episteme uses Gemini's free plan, so nobody has to
+  pay. When the better models are used up for the day, a simpler one takes over and makes more
+  mistakes. When that one is used up too, you have to wait until the next day.
+- **A comparison can miss things.** It only knows what the profiles say, so a count can be too low.
+  Papers without a PDF are read from their abstract, which leaves a lot out.
+- **Symbols, tables and scans.** Some Greek letters come out wrong, most tables and formulas are left
+  out, and a scan has no text to read.
 
 `npm.cmd` is the same tool as `npm`. Windows often blocks the plain `npm` command in PowerShell
 because it is a script.
@@ -95,12 +149,43 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/__main__.py` | Starts the program |
 | `backend/src/episteme/app.py` | Puts the parts of the backend together |
 | `backend/src/episteme/health.py` | Answers `/api/health` |
+| `backend/src/episteme/search.py` | Answers `/api/search` and stores the papers |
+| `backend/src/episteme/uploads.py` | Keeps uploaded PDFs and finds which paper each one is |
+| `backend/src/episteme/library.py` | Saves papers and groups them into collections |
+| `backend/src/episteme/pdf.py` | Reads the raw text of a PDF |
+| `backend/src/episteme/paper_text.py` | Turns raw text into clean paragraphs with page numbers |
+| `backend/src/episteme/sections.py` | Recognises headings such as "Methods" |
+| `backend/src/episteme/sentences.py` | Cuts the text into sentences |
+| `backend/src/episteme/finder.py` | Chooses the sentences the AI reads. Our own model will go here |
+| `backend/src/episteme/gemini.py` | Talks to Gemini |
+| `backend/src/episteme/answers.py` | Looks up every quote in the paper |
+| `backend/src/episteme/profile.py` | Makes profiles and answers questions |
+| `backend/src/episteme/compare.py` | Compares papers and counts what they share |
+| `backend/src/episteme/compare_list.py` | The comparison list |
+| `backend/src/episteme/links.py` | Finds the paper's ID in a link |
+| `backend/src/episteme/openalex.py` | Talks to OpenAlex |
+| `backend/src/episteme/user_keys.py`, `keys.py` | Save the user's own keys safely |
 | `backend/src/episteme/database.py` | Opens the database and applies migrations |
 | `backend/src/episteme/models.py` | Describes the tables |
 | `backend/src/episteme/migrations/` | Numbered changes to the table structure |
+| `backend/training/` | Prepares the sentences that our own model will learn from. Not part of the program |
 | `backend/tests/` | Backend tests |
 | `frontend/src/App.tsx` | The page |
+| `frontend/src/SearchPage.tsx` | The search box and the results |
+| `frontend/src/SearchFilters.tsx` | The order and the filters of a search |
+| `frontend/src/LibraryPage.tsx` | My papers: everything the user saved |
+| `frontend/src/PaperPage.tsx`, `AnswerText.tsx` | The profile, questions and note of one paper |
+| `frontend/src/ComparePage.tsx` | The comparison list, and the button that starts a comparison |
+| `frontend/src/CitedPapersPage.tsx` | Pick from the papers that a paper cites |
+| `frontend/src/FieldWarning.tsx`, `fields.ts` | Warn when papers are from different fields |
+| `frontend/src/ComparisonPage.tsx` | The charts of one comparison |
+| `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |
+| `frontend/src/library.ts`, `LibraryProvider.tsx` | Tell every part of the page what is saved |
+| `frontend/src/PaperCard.tsx`, `PaperActions.tsx` | One paper, with its buttons |
+| `frontend/src/UploadedPaper.tsx` | An uploaded PDF, and the form to correct its paper |
+| `frontend/src/api.ts` | Sends the page's requests to the backend |
 | `frontend/src/health.ts` | Asks the backend for its health |
 | `docs/decisions/` | Why we chose what we chose |
 
-Your data is kept outside the project, in `%LOCALAPPDATA%\Episteme\episteme.db`.
+Your data is kept outside the project, in `%LOCALAPPDATA%\Episteme`: the database is `episteme.db`,
+and your PDFs are in the `pdfs` folder.

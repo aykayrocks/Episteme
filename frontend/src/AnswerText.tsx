@@ -1,0 +1,63 @@
+import type { Answer, Paper, Quote } from './api.ts'
+
+// The backend uses these names when a paper's own headings do not tell us more.
+const UNKNOWN_SECTIONS = ['front', 'other']
+
+type Props = { answer: Answer; paper: Paper }
+
+/** One answer about a paper, with the paper's own sentences to prove it. */
+export function AnswerText({ answer, paper }: Props) {
+  if (answer.state === 'not_stated') return <p className="facts">Not stated.</p>
+  if (answer.state === 'unconfirmed') {
+    return (
+      <p className="facts">
+        Not confirmed. The AI gave an answer, but Episteme could not find its proof in the paper.
+      </p>
+    )
+  }
+  return (
+    <>
+      <p>{answer.text}</p>
+      <details>
+        <summary>
+          {answer.quotes.length === 1 ? 'Quote' : 'Quotes'} from the paper ({answer.quotes.length})
+        </summary>
+        <Quotes quotes={answer.quotes} pdfOf={paper.file_name ? paper.id : null} />
+      </details>
+    </>
+  )
+}
+
+/** pdfOf is the ID of the paper, or null if Episteme does not have its PDF. */
+type QuotesProps = { quotes: Quote[]; pdfOf: number | null }
+
+/** The paper's own sentences, each with a link to its page. */
+export function Quotes({ quotes, pdfOf }: QuotesProps) {
+  return quotes.map((quote) => (
+    <blockquote key={quote.text}>
+      {quote.text}
+      <footer>
+        <QuotePlace page={quote.page} section={quote.section} pdfOf={pdfOf} />
+      </footer>
+    </blockquote>
+  ))
+}
+
+type PlaceProps = { page: number | null; section: string; pdfOf: number | null }
+
+function QuotePlace({ page, section, pdfOf }: PlaceProps) {
+  if (page === null) return 'From the abstract'
+  const name = `Page ${page} of the PDF`
+  return (
+    <>
+      {pdfOf ? (
+        <a href={`/api/uploads/${pdfOf}/pdf#page=${page}`} target="_blank" rel="noreferrer">
+          {name}
+        </a>
+      ) : (
+        name
+      )}
+      {!UNKNOWN_SECTIONS.includes(section) && `, ${section}`}
+    </>
+  )
+}

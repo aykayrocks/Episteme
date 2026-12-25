@@ -1,13 +1,358 @@
 :root {
   color-scheme: light dark;
+  --text: light-dark(#1d2327, #e6e9eb);
+  --quiet: light-dark(#59636b, #a3adb5);
+  --line: light-dark(#dce1e5, #353c42);
+  --surface: light-dark(#ffffff, #1f2529);
+  --page: light-dark(#f6f7f8, #161a1d);
+  --accent: light-dark(#0b5c78, #7cc7e2);
+  --on-accent: light-dark(#ffffff, #10212a);
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+  color: var(--text);
+  background: var(--page);
 }
 
 main {
-  max-width: 40rem;
-  margin: 4rem auto;
+  max-width: 46rem;
+  margin: 2.5rem auto;
   padding: 0 1rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+header p {
+  margin: 0 0 1rem;
+  color: var(--quiet);
+}
+
+a {
+  color: var(--accent);
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--surface);
+  padding: 0.5rem 0.75rem;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.primary {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.search > label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
+.search-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.search-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.filters label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--quiet);
+}
+
+.filters input,
+.filters select {
+  padding: 0.3rem 0.5rem;
+}
+
+.filters select {
+  max-width: 13rem;
+}
+
+.filters input[type='number'] {
+  width: 6rem;
+}
+
+.upload {
+  margin-top: 1rem;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--quiet);
+}
+
+.link {
+  color: var(--accent);
+  background: none;
+  border: none;
+  padding: 0;
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+  text-decoration: underline;
+}
+
+.chip {
+  color: var(--accent);
+  padding: 0.25rem 0.75rem;
+}
+
+nav {
+  display: flex;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+nav a {
+  padding-bottom: 0.5rem;
+  text-decoration: none;
+  color: var(--quiet);
+}
+
+nav a[aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.row .link {
+  margin: 0;
+}
+
+.row input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+}
+
+.small {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.9rem;
+}
+
+.chip[aria-pressed='true'] {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.actions {
+  margin-top: 0.6rem;
+}
+
+.choices {
+  margin-top: 0.6rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.choices label {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+
+.raw {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.page-text p {
+  overflow-wrap: anywhere;
+}
+
+.page-text h3 {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+  color: var(--quiet);
+}
+
+.panel label {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.panel label input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.panel {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.papers {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+}
+
+.papers li {
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+
+article h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+
+article p {
+  margin: 0.25rem 0;
+}
+
+article a,
+article h2 {
+  overflow-wrap: anywhere;
+}
+
+summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+
+.facts,
+.source {
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+.facts > :not(:first-child) {
+  margin-left: 0.75rem;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+
+footer p {
+  margin: 0;
+}
+
+footer button {
+  padding: 0.2rem 0.6rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+.answer {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.answer h2,
+.answer h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.answer .link {
+  margin-top: 0.4rem;
+}
+
+.answer textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+
+blockquote {
+  margin: 0.6rem 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--accent);
+}
+
+blockquote footer {
+  display: block;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  border: none;
+  color: var(--quiet);
+}
+
+.note {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--line);
+  white-space: pre-wrap;
+}
+
+section > .row .chip {
+  text-align: left;
 }
 
 .good {
@@ -18,7 +363,173 @@ main {
   color: light-dark(#a32020, #ffa3a3);
 }
 
-button {
-  font: inherit;
-  padding: 0.4rem 0.9rem;
+.facts .link {
+  margin: 0;
+}
+
+fieldset {
+  margin: 1rem 0;
+  padding: 0;
+  border: none;
+}
+
+legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.picks {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0 1rem;
+  max-height: 24rem;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.picks li + li {
+  border-top: 1px solid var(--line);
+}
+
+.picks label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.6rem 0;
+  overflow-wrap: anywhere;
+}
+
+.picks li > a,
+.picks .facts {
+  display: block;
+}
+
+.picks li:has(> a) {
+  padding: 0.6rem 0;
+  overflow-wrap: anywhere;
+}
+
+.small[aria-pressed='true'] {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.topic {
+  margin-top: 2rem;
+}
+
+.topic h2 {
+  margin-bottom: 0.5rem;
+}
+
+/* A chart of counts. All bars start at the same line, so their lengths are easy to compare. */
+.bar summary {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  color: var(--text);
+}
+
+/* Shows that a row opens. */
+.bar-name::before {
+  content: '▸ ' / '';
+  color: var(--accent);
+}
+
+[open] > summary > .bar-name::before {
+  content: '▾ ' / '';
+}
+
+.bar summary:hover .bar-name,
+.name summary:hover .bar-name {
+  text-decoration: underline;
+}
+
+.bar-name {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.bar-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  /* Leaves room for the number after a bar of full length. */
+  padding-right: 2rem;
+  border-left: 1px solid var(--line);
+}
+
+.bar-fill {
+  flex: none;
+  height: 0.9rem;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0;
+}
+
+.bar-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.bar ul,
+.name ul {
+  margin: 0.25rem 0 1rem;
+  padding: 0.75rem 1rem 0.75rem 2rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.bar li p,
+.name li p {
+  margin: 0.25rem 0;
+}
+
+.singles {
+  margin-top: 0.75rem;
+}
+
+.name summary {
+  padding: 0.2rem 0 0.2rem 1rem;
+  color: var(--text);
+  list-style: none;
+}
+
+.for-screen-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 30rem) {
+  nav {
+    gap: 1rem;
+    font-size: 0.95rem;
+  }
+
+  .bar summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+  }
+
+  .bar-name {
+    text-align: left;
+  }
+}
+
+.warning {
+  border-left: 4px solid light-dark(#b45309, #f0b35a);
+}
+
+.warning ul {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
 }

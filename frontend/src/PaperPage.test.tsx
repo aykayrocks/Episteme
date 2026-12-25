@@ -1,0 +1,206 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Answer, Paper, Profile, ProfileReply } from './api.ts'
+import { LibraryProvider } from './LibraryProvider.tsx'
+import { PaperPage } from './PaperPage.tsx'
+
+const paper: Paper = {
+  id: 7,
+  doi: null,
+  title: 'Sleep and memory',
+  authors: [],
+  year: 2020,
+  venue: null,
+  abstract: 'We asked students.',
+  url: null,
+  pdf_url: null,
+  cited_by_count: null,
+  is_retracted: false,
+  file_name: 'sleep.pdf',
+  is_saved: true,
+  is_listed: false,
+  collection_ids: [],
+  has_profile: false,
+  note: null,
+  saved_method: null,
+  field_ids: [17],
+}
+const nothing: Answer = { state: 'not_stated', text: '', quotes: [] }
+const method: Answer = {
+  state: 'found',
+  text: 'Students kept a diary.',
+  quotes: [{ text: 'We asked forty students to write a diary.', page: 3, section: 'methods' }],
+}
+const parts =
+  'research_question objective methodology dataset techniques evaluation findings limitations ' +
+  'future_work region assumptions'
+const profile: Profile = {
+  answers: {
+    ...Object.fromEntries(parts.split(' ').map((name) => [name, nothing])),
+    methodology: method,
+    limitations: { state: 'unconfirmed', text: '', quotes: [] },
+  },
+  words: [{ word: 'diary', meaning: 'A book to write in every day.' }],
+  suggestions: ['Why forty students?'],
+  source: { kind: 'pdf', is_partial: false },
+  model: 'gemini',
+}
+
+// A tiny backend. It remembers changes, so the tests see what the user would see.
+let current: ProfileReply
+let hasKey: boolean
+let sent: string[]
+
+beforeEach(() => {
+  current = { paper, profile: null, questions: [], is_outdated: false }
+  hasKey = true
+  sent = []
+  vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
+    const method_ = options?.method ?? 'GET'
+    if (method_ !== 'GET') sent.push(`${method_} ${address}`)
+    if (address === '/api/comparison-list') return Promise.resolve(Response.json([]))
+    if (address === '/api/papers') return Promise.resolve(Response.json([current.paper]))
+    if (address === '/api/collections') return Promise.resolve(Response.json([]))
+    if (address === '/api/keys/gemini') {
+      hasKey = true
+      return Promise.resolve(Response.json({ saved: true }))
+    }
+    if (method_ === 'POST' && !hasKey) {
+      const detail = { code: 'key_missing', message: 'Add your free Gemini key first.' }
+      return Promise.resolve(Response.json({ detail }, { status: 400 }))
+    }
+    if (method_ === 'POST' && address.endsWith('/profile')) current = { ...current, profile }
+    if (method_ === 'POST' && address.endsWith('/questions')) {
+      const { text } = JSON.parse(String(options?.body)) as { text: string }
+      const question = { text, answer: nothing, source: profile.source }
+      current = { ...current, questions: [question] }
+    }
+    if (address.endsWith('/saved-method')) {
+      current = { ...current, paper: { ...paper, saved_method: method } }
+      return Promise.resolve(Response.json(current.paper))
+    }
+    if (address.endsWith('/saved')) {
+      current = {
+        paper: { ...paper, is_saved: false },
+        profile: null,
+        questions: [],
+        is_outdated: false,
+      }
+      return Promise.resolve(Response.json(current.paper))
+    }
+    if (address.endsWith('/note')) return Promise.resolve(Response.json(current.paper))
+    return Promise.resolve(Response.json(current))
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+function show() {
+  render(
+    <LibraryProvider>
+      <PaperPage paperId={7} />
+    </LibraryProvider>,
+  )
+}
+
+const part = (title: string) =>
+  within(screen.getByRole('heading', { name: title }).closest('article')!)
+
+test('warns before the PDF goes to Google, and sends nothing by itself', async () => {
+  show()
+
+  expect(await screen.findByText('The text of your PDF goes to Google.')).toBeTruthy()
+  expect(sent).toEqual([])
+})
+
+test('asks for the key at the first profile, then goes on by itself', async () => {
+  hasKey = false
+  show()
+  expect(await screen.findByRole('button', { name: /make the profile/ })).toBeTruthy()
+  expect(screen.queryByLabelText('Gemini key')).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: /make the profile/ }))
+  fireEvent.change(await screen.findByLabelText('Gemini key'), { target: { value: 'abc' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByText('Students kept a diary.')).toBeTruthy()
+  expect(screen.queryByLabelText('Gemini key')).toBeNull()
+})
+
+test('shows answers with quotes, and says when something is missing', async () => {
+  current = { ...current, profile }
+  show()
+
+  expect(await screen.findByText('Students kept a diary.')).toBeTruthy()
+  const link = part('Methodology').getByRole('link', { name: 'Page 3 of the PDF' })
+  expect(link.getAttribute('href')).toBe('/api/uploads/7/pdf#page=3')
+  expect(part('Dataset').getByText('Not stated.')).toBeTruthy()
+  expect(part('Limitations').getByText(/^Not confirmed/)).toBeTruthy()
+})
+
+test('asks a suggested question once', async () => {
+  current = { ...current, profile }
+  show()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Why forty students?' }))
+
+  expect(await screen.findByRole('heading', { name: 'Why forty students?' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Why forty students?' })).toBeNull()
+})
+
+test('saves the methodology and a note', async () => {
+  current = { ...current, profile }
+  show()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Save this methodology' }))
+  expect(
+    await screen.findByRole('button', { name: 'Remove from saved methodologies' }),
+  ).toBeTruthy()
+
+  fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'Read again.' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
+  expect(await screen.findByText('Saved', { selector: '.facts' })).toBeTruthy()
+  await waitFor(() =>
+    expect(sent).toEqual(['PUT /api/papers/7/saved-method', 'PUT /api/papers/7/note']),
+  )
+})
+
+test('empties the page when the user removes the paper', async () => {
+  vi.stubGlobal('confirm', () => true)
+  current = { ...current, paper: { ...paper, note: 'Good.' }, profile }
+  show()
+  await screen.findByText('Students kept a diary.')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+  await waitFor(() => expect(screen.queryByText('Students kept a diary.')).toBeNull())
+  const note = await screen.findByLabelText<HTMLTextAreaElement>('Your note')
+  expect(note.value).toBe('')
+})
+
+test('keeps a note that is not saved yet when the user visits another page', async () => {
+  show()
+  fireEvent.change(await screen.findByLabelText('Your note'), { target: { value: 'Half a tho' } })
+  cleanup()
+
+  show()
+
+  const note = await screen.findByLabelText<HTMLTextAreaElement>('Your note')
+  expect(note.value).toBe('Half a tho')
+  expect(screen.getByText('Not saved yet')).toBeTruthy()
+})
+
+test('empties the question box after an answer', async () => {
+  current = { ...current, profile }
+  show()
+  const box = await screen.findByLabelText<HTMLInputElement>('Your own question')
+  fireEvent.change(box, { target: { value: 'Who paid?' } })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+
+  await screen.findByRole('heading', { name: 'Who paid?' })
+  await waitFor(() => expect(box.value).toBe(''))
+})

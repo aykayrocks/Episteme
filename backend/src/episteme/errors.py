@@ -1,0 +1,34 @@
+"""Problems with an outside service, such as OpenAlex or Gemini, explained for the user."""
+
+from fastapi import HTTPException
+
+
+class SourceError(RuntimeError):
+    """The service gave no usable answer. The message is written for the user."""
+
+
+class KeyRefused(SourceError):
+    """The service does not accept the key."""
+
+
+class KeyMissing(KeyRefused):
+    """The user has not saved a key yet."""
+
+
+class LimitReached(SourceError):
+    """The service allows no more requests for now."""
+
+
+def explain(error: SourceError) -> HTTPException:
+    """Turn a problem into a reply that the page can show."""
+    if isinstance(error, KeyMissing):
+        return refuse(400, "key_missing", str(error))
+    if isinstance(error, KeyRefused):
+        return refuse(400, "key_refused", str(error))
+    if isinstance(error, LimitReached):
+        return refuse(429, "limit_reached", str(error))
+    return refuse(502, "source_problem", str(error))
+
+
+def refuse(status: int, code: str, message: str) -> HTTPException:
+    return HTTPException(status, {"code": code, "message": message})

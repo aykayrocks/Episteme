@@ -14,6 +14,10 @@ if engine is None:
     engine = create_database_engine(database_path)
 
 with engine.connect() as connection:
+    # A migration may rebuild a table by dropping the old one. With links switched on, that would
+    # also delete the rows that point to it, so we switch them off for this connection only.
+    connection.exec_driver_sql("PRAGMA foreign_keys = OFF")
+    connection.commit()
     context.configure(
         connection=connection,
         target_metadata=Base.metadata,

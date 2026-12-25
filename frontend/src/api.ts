@@ -1,0 +1,279 @@
+// The backend has the same limit in uploads.py.
+const LARGEST_PDF = 50 * 1024 * 1024
+
+/** One paper. It must match the PaperReply class in the backend's search.py. */
+export type Paper = {
+  id: number
+  doi: string | null
+  title: string
+  authors: string[]
+  year: number | null
+  venue: string | null
+  abstract: string | null
+  url: string | null
+  pdf_url: string | null
+  cited_by_count: number | null
+  is_retracted: boolean
+  // The main field first. fields.ts has the names. null means that nobody looked it up yet.
+  field_ids: number[] | null
+  file_name: string | null
+  is_saved: boolean
+  // On the comparison list. That has nothing to do with being saved.
+  is_listed: boolean
+  collection_ids: number[]
+  has_profile: boolean
+  note: string | null
+  saved_method: Answer | null
+}
+
+export type Quote = { text: string; page: number | null; section: string }
+
+export type Answer = {
+  // "unconfirmed" means that the AI's quote is not in the paper, so we do not show its answer.
+  state: 'found' | 'not_stated' | 'unconfirmed'
+  text: string
+  quotes: Quote[]
+}
+
+/** What the AI read. It must match the Source class in the backend's profile.py. */
+type Source = { kind: 'pdf' | 'abstract'; is_partial: boolean }
+
+export type Question = { text: string; answer: Answer; source: Source }
+
+export type Profile = {
+  answers: Record<string, Answer>
+  words: { word: string; meaning: string }[]
+  suggestions: string[]
+  source: Source
+  model: string
+}
+
+export type ProfileReply = {
+  paper: Paper
+  profile: Profile | null
+  questions: Question[]
+  is_outdated: boolean
+}
+
+/** One thing, such as "ANOVA", and every paper that has it. */
+export type SharedItem = {
+  name: string
+  // is_exact false means that these are the AI's words, and the paper may use others.
+  mentions: { paper_id: number; words: string; quotes: Quote[]; is_exact: boolean }[]
+}
+
+/** It must match the ComparisonReply class in the backend's compare.py. */
+export type Comparison = {
+  id: number
+  made_at: string
+  result: {
+    papers: {
+      id: number
+      title: string
+      source: 'pdf' | 'abstract'
+      field_ids: number[] | null
+      has_pdf: boolean
+    }[]
+    topics: Record<string, SharedItem[]>
+    model: string
+  }
+}
+
+export type Collection = {
+  id: number
+  name: string
+  description: string | null
+}
+
+export type SearchReply = {
+  found_by: 'words' | 'link'
+  total: number
+  has_more: boolean
+  papers: Paper[]
+}
+
+export type UploadReply = {
+  paper: Paper
+  // False means that the backend could not tell which paper this is.
+  recognised: boolean
+  problem: string | null
+}
+
+export type PaperText = {
+  title: string
+  page_count: number
+  pages: { number: number; before: string; paragraphs: string[] }[]
+}
+
+export type SearchForm = {
+  words: string
+  author: string
+  yearFrom: string
+  yearTo: string
+  sort: string
+  kind: string
+  field: string
+  hasPdf: boolean
+  hasAbstract: boolean
+}
+
+/** A problem the backend explained in words that the user can read. */
+export class Problem extends Error {
+  code: string
+
+  constructor(code: string, message: string) {
+    super(message)
+    this.code = code
+  }
+}
+
+export function searchPapers(form: SearchForm, page: number): Promise<SearchReply> {
+  const params = new URLSearchParams({ q: form.words, page: String(page) })
+  if (form.author.trim()) params.set('author', form.author)
+  if (form.yearFrom) params.set('year_from', form.yearFrom)
+  if (form.yearTo) params.set('year_to', form.yearTo)
+  if (form.sort !== 'best') params.set('sort', form.sort)
+  if (form.kind) params.set('kind', form.kind)
+  if (form.field) params.set('field', form.field)
+  if (form.hasPdf) params.set('has_pdf', 'true')
+  if (form.hasAbstract) params.set('has_abstract', 'true')
+  return ask(`/api/search?${params}`)
+}
+
+/** Keep a PDF, either in My papers or only on the comparison list. */
+export function uploadPdf(file: File, to: 'my_papers' | 'comparison_list'): Promise<UploadReply> {
+  if (file.size > LARGEST_PDF) {
+    const message = 'This PDF is larger than 50 MB, which is the limit.'
+    return Promise.reject(new Problem('too_large', message))
+  }
+  return ask(`/api/uploads?${new URLSearchParams({ name: file.name, to })}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/pdf' },
+    body: file,
+  })
+}
+
+export const listSavedPapers = () => ask<Paper[]>('/api/papers')
+
+export const savePaper = (id: number) => ask<Paper>(`/api/papers/${id}/saved`, { method: 'PUT' })
+
+export const removePaper = (id: number) =>
+  ask<Paper>(`/api/papers/${id}/saved`, { method: 'DELETE' })
+
+export const listComparisonList = () => ask<Paper[]>('/api/comparison-list')
+
+export const addToComparison = (id: number) =>
+  ask<Paper>(`/api/comparison-list/${id}`, { method: 'PUT' })
+
+export const takeOffComparison = (id: number) =>
+  ask<null>(`/api/comparison-list/${id}`, { method: 'DELETE' })
+
+export const emptyComparisonList = () => ask<null>('/api/comparison-list', { method: 'DELETE' })
+
+export const listCollections = () => ask<Collection[]>('/api/collections')
+
+export const createCollection = (name: string) =>
+  ask<Collection>('/api/collections', withJson('POST', { name }))
+
+export const changeCollection = (id: number, name: string, description: string) =>
+  ask<Collection>(`/api/collections/${id}`, withJson('PUT', { name, description }))
+
+export const deleteCollection = (id: number) =>
+  ask<null>(`/api/collections/${id}`, { method: 'DELETE' })
+
+export const addToCollection = (collectionId: number, paperId: number) =>
+  ask<Paper>(`/api/collections/${collectionId}/papers/${paperId}`, { method: 'PUT' })
+
+export const takeFromCollection = (collectionId: number, paperId: number) =>
+  ask<Paper>(`/api/collections/${collectionId}/papers/${paperId}`, { method: 'DELETE' })
+
+export const readPdfText = (paperId: number) => ask<PaperText>(`/api/uploads/${paperId}/text`)
+
+/** Say which paper a PDF is, with its title, a link or a DOI. */
+export function correctPdf(paperId: number, text: string): Promise<UploadReply> {
+  return ask(`/api/uploads/${paperId}/paper`, withJson('PUT', { text }))
+}
+
+export const getProfile = (paperId: number) => ask<ProfileReply>(`/api/papers/${paperId}/profile`)
+
+export const makeProfile = (paperId: number) =>
+  ask<ProfileReply>(`/api/papers/${paperId}/profile`, { method: 'POST' })
+
+/** Make a profile for a comparison. It does not put the paper in My papers. */
+export const makeUnsavedProfile = (paperId: number) =>
+  ask<ProfileReply>(`/api/papers/${paperId}/profile?save=false`, { method: 'POST' })
+
+export const askQuestion = (paperId: number, text: string) =>
+  ask<ProfileReply>(`/api/papers/${paperId}/questions`, withJson('POST', { text }))
+
+export const forgetQuestion = (paperId: number, text: string) =>
+  ask<ProfileReply>(`/api/papers/${paperId}/questions?${new URLSearchParams({ text })}`, {
+    method: 'DELETE',
+  })
+
+export const writeNote = (paperId: number, text: string) =>
+  ask<Paper>(`/api/papers/${paperId}/note`, withJson('PUT', { text }))
+
+export const saveMethod = (paperId: number) =>
+  ask<Paper>(`/api/papers/${paperId}/saved-method`, { method: 'PUT' })
+
+export const forgetMethod = (paperId: number) =>
+  ask<Paper>(`/api/papers/${paperId}/saved-method`, { method: 'DELETE' })
+
+/** Look up the field of stored papers that do not have one yet. */
+export const findMissingFields = () => ask<null>('/api/papers/fields', { method: 'POST' })
+
+export const listReferences = (paperId: number) => ask<Paper[]>(`/api/papers/${paperId}/references`)
+
+export const listComparisons = () => ask<Comparison[]>('/api/comparisons')
+
+/** Every paper needs a profile first. */
+export const comparePapers = (paperIds: number[]) =>
+  ask<Comparison>('/api/comparisons', withJson('POST', { paper_ids: paperIds }))
+
+export const deleteComparison = (id: number) =>
+  ask<null>(`/api/comparisons/${id}`, { method: 'DELETE' })
+
+export type Service = 'openalex' | 'gemini'
+
+export async function isKeySaved(service: Service): Promise<boolean> {
+  return (await ask<{ saved: boolean }>(`/api/keys/${service}`)).saved
+}
+
+export async function saveKey(service: Service, key: string): Promise<void> {
+  await ask(`/api/keys/${service}`, withJson('PUT', { key }))
+}
+
+function withJson(method: string, body: unknown): RequestInit {
+  return {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }
+}
+
+async function ask<Reply>(address: string, options?: RequestInit): Promise<Reply> {
+  let response: Response
+  try {
+    response = await fetch(address, options)
+  } catch {
+    throw new Problem('unreachable', 'Cannot reach the backend. Is it running?')
+  }
+  // 204 means that it worked and there is nothing to send back.
+  if (response.status === 204) return null as Reply
+  if (response.ok) return (await response.json()) as Reply
+
+  const body = (await response.json().catch(() => null)) as {
+    detail?: { code?: string; message?: string }
+  } | null
+  if (body?.detail?.code && body.detail.message) {
+    throw new Problem(body.detail.code, body.detail.message)
+  }
+  if (response.status === 502) {
+    throw new Problem('unreachable', 'Cannot reach the backend. Is it running?')
+  }
+  if (response.status === 422) {
+    throw new Problem('invalid', 'Check what you typed. Years need four digits.')
+  }
+  throw new Problem('unknown', 'Something went wrong. The terminal shows the reason.')
+}

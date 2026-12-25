@@ -1,0 +1,245 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Paper } from './api.ts'
+import { LibraryProvider } from './LibraryProvider.tsx'
+import { SearchPage } from './SearchPage.tsx'
+
+const paper: Paper = {
+  id: 1,
+  doi: '10.1/abc',
+  title: 'Clean air',
+  authors: ['A. One', 'B. Two', 'C. Three', 'D. Four'],
+  year: 2020,
+  venue: 'Air Journal',
+  abstract: 'We measured air.',
+  url: 'https://doi.org/10.1/abc',
+  pdf_url: null,
+  cited_by_count: 1200,
+  is_retracted: true,
+  file_name: null,
+  is_saved: false,
+  is_listed: false,
+  collection_ids: [],
+  has_profile: false,
+  note: null,
+  saved_method: null,
+  field_ids: [17],
+}
+
+// Each test decides how the backend answers a search and whether a key is saved.
+let hasKey: boolean
+let answers: Response[]
+let searches: string[]
+let listed: Paper[]
+
+beforeEach(() => {
+  hasKey = true
+  answers = []
+  searches = []
+  listed = []
+  vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
+    if (address === '/api/keys/openalex') {
+      if (options?.method === 'PUT') hasKey = true
+      return Promise.resolve(Response.json({ saved: hasKey }))
+    }
+    // Nothing is saved in these tests.
+    if (address === '/api/papers' || address === '/api/collections') {
+      return Promise.resolve(Response.json([]))
+    }
+    if (address === '/api/comparison-list') return Promise.resolve(Response.json(listed))
+    if (address.startsWith('/api/comparison-list/')) {
+      listed = options?.method === 'PUT' ? [{ ...paper, is_listed: true }] : []
+      return Promise.resolve(Response.json(listed[0] ?? null))
+    }
+    searches.push(address)
+    return Promise.resolve(answers.shift())
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+function show() {
+  render(
+    <LibraryProvider>
+      <SearchPage />
+    </LibraryProvider>,
+  )
+}
+
+function search(words: string) {
+  fireEvent.change(screen.getByLabelText('What do you want to explore?'), {
+    target: { value: words },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+}
+
+test('shows the papers it finds, with a warning on a withdrawn one', async () => {
+  answers = [Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] })]
+  show()
+
+  search('air & noise')
+
+  expect((await screen.findByRole('link', { name: 'Clean air' })).getAttribute('href')).toBe(
+    paper.url,
+  )
+  expect(screen.getByText('A. One, B. Two, C. Three and 1 more · 2020 · Air Journal')).toBeTruthy()
+  expect(screen.getByText(/Retracted/)).toBeTruthy()
+  expect(searches).toEqual(['/api/search?q=air+%26+noise&page=1'])
+})
+
+test('compares a paper without saving it', async () => {
+  answers = [Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] })]
+  show()
+  search('air')
+  fireEvent.click(await screen.findByRole('button', { name: 'Compare' }))
+
+  const compare = await screen.findByRole('button', { name: 'Compare', pressed: true })
+  expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
+  fireEvent.click(compare)
+
+  expect(await screen.findByRole('button', { name: 'Compare', pressed: false })).toBeTruthy()
+})
+
+test('searches again when the user picks an order or a filter', async () => {
+  const reply = { found_by: 'words', total: 1, has_more: false, papers: [paper] }
+  answers = [Response.json(reply), Response.json(reply), Response.json(reply)]
+  show()
+  // Nothing to sort yet, so this waits for the first search.
+  fireEvent.click(screen.getByLabelText('Free PDF'))
+  expect(searches).toEqual([])
+  search('air')
+  await screen.findByText('Clean air')
+
+  fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'cited' } })
+
+  expect(await screen.findByText(/must be in the title/)).toBeTruthy()
+  expect(searches).toEqual([
+    '/api/search?q=air&page=1&has_pdf=true',
+    '/api/search?q=air&page=1&sort=cited&has_pdf=true',
+  ])
+})
+
+test('adds the next page below the first', async () => {
+  answers = [
+    Response.json({ found_by: 'words', total: 21, has_more: true, papers: [paper] }),
+    Response.json({
+      found_by: 'words',
+      total: 21,
+      has_more: false,
+      papers: [paper, { ...paper, id: 2, title: 'Noise' }],
+    }),
+  ]
+  show()
+  search('air')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Show more' }))
+
+  expect(await screen.findByText('Noise')).toBeTruthy()
+  expect(screen.getAllByRole('article')).toHaveLength(2)
+})
+
+test('says when nothing was found', async () => {
+  answers = [Response.json({ found_by: 'words', total: 0, has_more: false, papers: [] })]
+  show()
+
+  search('qqqq')
+
+  expect(await screen.findByText(/No papers found/)).toBeTruthy()
+})
+
+test('asks for a key when the free searches run out', async () => {
+  hasKey = false
+  const detail = { code: 'limit_reached', message: 'Add your free key to continue.' }
+  answers = [Response.json({ detail }, { status: 429 })]
+  show()
+  search('air')
+  await screen.findByText(detail.message)
+
+  fireEvent.change(screen.getByLabelText('OpenAlex key'), { target: { value: 'my-key' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await vi.waitFor(() => expect(screen.queryByLabelText('OpenAlex key')).toBeNull())
+})
+
+test('does not ask for a key that the user already has', async () => {
+  const detail = { code: 'limit_reached', message: 'It starts again at midnight.' }
+  answers = [Response.json({ detail }, { status: 429 })]
+  show()
+  await screen.findByRole('button', { name: 'Change OpenAlex key' })
+
+  search('air')
+
+  expect(await screen.findByText(detail.message)).toBeTruthy()
+  expect(screen.queryByLabelText('OpenAlex key')).toBeNull()
+})
+
+test('opens the paper behind a link', async () => {
+  answers = [Response.json({ found_by: 'link', total: 1, has_more: false, papers: [paper] })]
+  show()
+
+  search('https://doi.org/10.1/abc')
+
+  expect(await screen.findByText('This is the paper your link points to.')).toBeTruthy()
+})
+
+test('lets people search without a key, and add one when they want', async () => {
+  hasKey = false
+  answers = [Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] })]
+  show()
+  const addKey = await screen.findByRole('button', { name: /Add a free key/ })
+  expect(screen.queryByLabelText('OpenAlex key')).toBeNull()
+  search('air')
+  await screen.findByText('Clean air')
+
+  fireEvent.click(addKey)
+
+  expect(screen.getByLabelText('OpenAlex key')).toBeTruthy()
+})
+
+function choosePdf(name: string) {
+  const file = new File(['%PDF-'], name, { type: 'application/pdf' })
+  fireEvent.change(screen.getByLabelText('PDF file'), { target: { files: [file] } })
+}
+
+test('shows which paper an uploaded PDF is', async () => {
+  answers = [
+    Response.json({ paper: { ...paper, file_name: 'a&b.pdf' }, recognised: true, problem: null }),
+  ]
+  show()
+
+  choosePdf('a&b.pdf')
+
+  expect(await screen.findByText(/looks like this paper/)).toBeTruthy()
+  expect(searches).toEqual(['/api/uploads?name=a%26b.pdf&to=my_papers'])
+})
+
+test('lets the user correct a wrong match', async () => {
+  answers = [Response.json({ paper, recognised: true, problem: null })]
+  show()
+  choosePdf('a.pdf')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Not the right paper?' }))
+
+  expect(screen.getByLabelText('Title or link')).toBeTruthy()
+})
+
+test('asks for the title of a PDF it does not recognise', async () => {
+  const unknown = { ...paper, title: 'scan', authors: [], file_name: 'scan.pdf' }
+  answers = [
+    Response.json({ paper: unknown, recognised: false, problem: null }),
+    Response.json({ paper: { ...paper, id: 7 }, recognised: true, problem: null }),
+  ]
+  show()
+  choosePdf('scan.pdf')
+
+  fireEvent.change(await screen.findByLabelText('Title or link'), {
+    target: { value: 'Clean air' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Find paper' }))
+
+  expect(await screen.findByText(/looks like this paper/)).toBeTruthy()
+  expect(searches[1]).toBe('/api/uploads/1/paper')
+})

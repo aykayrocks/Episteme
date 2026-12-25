@@ -6,7 +6,10 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20",
     "fastapi>=0.168",
+    "httpx2>=2.18.2",
+    "keyring>=25.7",
     "platformdirs>=4.16",
+    "pypdf>=7.4",
     "sqlalchemy>=2.1",
     "uvicorn>=0.58",
 ]
@@ -16,7 +19,6 @@ episteme = "episteme.__main__:main"
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18.2",
     "mypy==2.3.0",
     "pytest>=9.2",
     "ruff>=0.17",
@@ -33,6 +35,8 @@ python-preference = "system"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The scripts that prepare the training data are not part of the program itself.
+pythonpath = ["training"]
 
 [tool.ruff]
 line-length = 100
@@ -42,4 +46,5 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.mypy]
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "training"]
+mypy_path = "training"

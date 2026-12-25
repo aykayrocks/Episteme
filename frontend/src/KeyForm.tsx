@@ -1,0 +1,85 @@
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Problem, saveKey, type Service } from './api.ts'
+
+const ABOUT: Record<Service, { name: string; page: string; why: ReactNode }> = {
+  openalex: {
+    name: 'OpenAlex',
+    page: 'https://openalex.org/settings/api-key',
+    why: (
+      <p>
+        Papers come from OpenAlex, which allows about 100 searches a day without a key. A free key
+        gives you about 1,000, and needs no card.
+      </p>
+    ),
+  },
+  gemini: {
+    name: 'Gemini',
+    page: 'https://aistudio.google.com/apikey',
+    why: (
+      <p>
+        Gemini is Google’s AI. It writes the answers in a profile. A free key is enough for about 20
+        to 40 profiles or questions a day, and needs no card. Google asks that you are 18 or older.
+      </p>
+    ),
+  },
+}
+
+type Props = { service: Service; onSaved: () => void }
+
+/** Asks for the user's own free key, only when they need it. */
+export function KeyForm({ service, onSaved }: Props) {
+  const [key, setKey] = useState('')
+  const [message, setMessage] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+  const { name, page, why } = ABOUT[service]
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    setIsSaving(true)
+    setMessage('')
+    try {
+      await saveKey(service, key)
+      onSaved()
+    } catch (error) {
+      setMessage(error instanceof Problem ? error.message : 'Something went wrong.')
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <section className="panel" aria-labelledby={`${service}-key`}>
+      <h2 id={`${service}-key`}>Add your free {name} key</h2>
+      {why}
+      <ol>
+        <li>
+          Open{' '}
+          <a href={page} target="_blank" rel="noreferrer">
+            your {name} key page
+          </a>{' '}
+          and sign in, or create a free account.
+        </li>
+        <li>Copy the key, or create one if there is none.</li>
+        <li>Paste it here and press Save.</li>
+      </ol>
+      <form className="search-row" onSubmit={save}>
+        <input
+          type="password"
+          aria-label={`${name} key`}
+          autoComplete="off"
+          maxLength={200}
+          value={key}
+          onChange={(event) => setKey(event.target.value)}
+        />
+        <button type="submit" disabled={isSaving || !key.trim()}>
+          Save
+        </button>
+      </form>
+      {message && (
+        <p className="problem" role="alert">
+          {message}
+        </p>
+      )}
+      <p className="facts">The key stays in this computer’s password store.</p>
+    </section>
+  )
+}

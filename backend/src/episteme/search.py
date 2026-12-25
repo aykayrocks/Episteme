@@ -1,0 +1,250 @@
+"""Search: find papers by topic or by link, and remember the answer for a day."""
+
+import json
+from collections.abc import Callable
+from dataclasses import asdict
+from datetime import timedelta
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import delete, or_, select
+from sqlalchemy.orm import Session
+
+from episteme.answers import Answer
+from episteme.errors import SourceError, explain, refuse
+from episteme.links import Identifier, UnknownLink, read_input
+from episteme.models import Comparison, Paper, SavedSearch, now
+from episteme.openalex import (
+    MOST_IDS,
+    PAGE_SIZE,
+    Kind,
+    OpenAlex,
+    PaperRecord,
+    SearchRequest,
+    SearchResult,
+    Sort,
+)
+from episteme.pdf import delete_pdf
+
+KEEP_SEARCHES_FOR = timedelta(days=1)
+# OpenAlex does not go further than its first 10,000 results.
+LAST_PAGE = 10_000 // PAGE_SIZE
+
+router = APIRouter()
+
+
+class PaperReply(BaseModel):
+    """What the page learns about one paper."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    doi: str | None
+    title: str
+    authors: list[str]
+    year: int | None
+    venue: str | None
+    abstract: str | None
+    url: str | None
+    pdf_url: str | None
+    cited_by_count: int | None
+    is_retracted: bool
+    field_ids: list[int] | None
+    # The name of the PDF the user uploaded, if there is one.
+    file_name: str | None
+    is_saved: bool
+    is_listed: bool  # On the comparison list.
+    collection_ids: list[int]
+    has_profile: bool
+    note: str | None
+    saved_method: Answer | None
+
+
+class SearchReply(BaseModel):
+    # "link" means that the user gave a link or an ID, so there is one exact answer.
+    found_by: Literal["words", "link"]
+    total: int
+    has_more: bool
+    papers: list[PaperReply]
+
+
+@router.get("/api/search")
+def search(
+    request: Request,
+    q: Annotated[str, Query(max_length=2000)],
+    year_from: Annotated[int | None, Query(ge=1000, le=2999)] = None,
+    year_to: Annotated[int | None, Query(ge=1000, le=2999)] = None,
+    author: Annotated[str | None, Query(max_length=100)] = None,
+    page: Annotated[int, Query(ge=1, le=LAST_PAGE)] = 1,
+    sort: Sort = "best",
+    kind: Kind | None = None,
+    field: Annotated[int | None, Query(ge=11, le=36)] = None,
+    has_pdf: bool = False,
+    has_abstract: bool = False,
+) -> SearchReply:
+    if not q.strip():
+        raise HTTPException(422, {"code": "empty", "message": "Type a topic or paste a link."})
+    try:
+        wanted = read_input(q)
+    except UnknownLink as error:
+        raise HTTPException(422, {"code": "unknown_link", "message": str(error)}) from error
+
+    openalex: OpenAlex = request.app.state.openalex
+    folder: Path = request.app.state.pdf_folder
+    with Session(request.app.state.engine) as session:
+        if isinstance(wanted, Identifier):
+            total, papers = _remember(
+                session, folder, f"{wanted.kind}:{wanted.value}", lambda: _look_up(openalex, wanted)
+            )
+            has_more = False
+        else:
+            author_name = " ".join((author or "").split())
+            details = SearchRequest(
+                words=wanted.text,
+                year_from=year_from,
+                year_to=year_to,
+                author=author_name,
+                page=page,
+                sort=sort,
+                kind=kind,
+                field=field,
+                has_pdf=has_pdf,
+                has_abstract=has_abstract,
+            )
+            name = json.dumps(asdict(details) | {"words": wanted.text.lower()}, sort_keys=True)
+            total, papers = _remember(session, folder, name, lambda: openalex.search(details))
+            has_more = page < LAST_PAGE and page * PAGE_SIZE < total
+        return SearchReply(
+            found_by="link" if isinstance(wanted, Identifier) else "words",
+            total=total,
+            has_more=has_more,
+            papers=[PaperReply.model_validate(paper) for paper in papers],
+        )
+
+
+@router.get("/api/papers/{paper_id}/references")
+def list_references(paper_id: int, request: Request) -> list[PaperReply]:
+    """List the papers that this paper cites, as far as OpenAlex knows them."""
+    openalex: OpenAlex = request.app.state.openalex
+    folder: Path = request.app.state.pdf_folder
+    with Session(request.app.state.engine) as session:
+        paper = session.get(Paper, paper_id)
+        if paper is None:
+            raise refuse(404, "not_found", "This paper no longer exists. Reload the page.")
+        id_ = paper.openalex_id
+        if id_ is None:
+            return []
+        name = f"references:{id_}"
+        _, papers = _remember(session, folder, name, lambda: openalex.find_references(id_))
+        return [PaperReply.model_validate(one) for one in papers]
+
+
+@router.post("/api/papers/fields", status_code=204)
+def find_missing_fields(request: Request) -> None:
+    """Ask OpenAlex for the fields of papers that were stored before Episteme kept them."""
+    openalex: OpenAlex = request.app.state.openalex
+    with Session(request.app.state.engine) as session:
+        missing = session.scalars(
+            select(Paper)
+            .where(or_(Paper.bookmarked_at.is_not(None), Paper.listed_at.is_not(None)))
+            .where(Paper.openalex_id.is_not(None))
+            .where(Paper.field_ids.is_(None))
+        ).all()
+        for start in range(0, len(missing), MOST_IDS):
+            papers = missing[start : start + MOST_IDS]
+            try:
+                records = openalex.find_all([one.openalex_id for one in papers if one.openalex_id])
+            except SourceError as error:
+                raise explain(error) from error
+            found = {record.openalex_id: record.field_ids for record in records}
+            for paper in papers:
+                paper.field_ids = found.get(paper.openalex_id or "", [])
+            session.commit()
+
+
+def _look_up(openalex: OpenAlex, identifier: Identifier) -> SearchResult:
+    record = openalex.find(identifier)
+    if record is None:
+        message = "OpenAlex does not have a paper with this link. Try pasting its title instead."
+        raise HTTPException(404, {"code": "not_found", "message": message})
+    return SearchResult(total=1, records=[record])
+
+
+def _remember(
+    session: Session, folder: Path, name: str, ask: Callable[[], SearchResult]
+) -> tuple[int, list[Paper]]:
+    """Return the saved answer from the last day, or ask OpenAlex and save what it says."""
+    oldest = now() - KEEP_SEARCHES_FOR
+    saved = session.scalar(
+        select(SavedSearch).where(SavedSearch.request == name, SavedSearch.fetched_at >= oldest)
+    )
+    if saved:
+        found = session.scalars(select(Paper).where(Paper.id.in_(saved.paper_ids)))
+        by_id = {paper.id: paper for paper in found}
+        return saved.total, [by_id[id_] for id_ in saved.paper_ids if id_ in by_id]
+
+    try:
+        result = ask()
+    except SourceError as error:
+        raise explain(error) from error
+    # The first change locks the database for everyone else until the commit. So nothing may change
+    # before OpenAlex has answered, which can take many seconds. The same search may have been
+    # saved while we waited.
+    session.execute(
+        delete(SavedSearch).where((SavedSearch.fetched_at < oldest) | (SavedSearch.request == name))
+    )
+    papers = save_papers(session, result.records)
+    session.add(
+        SavedSearch(request=name, total=result.total, paper_ids=[paper.id for paper in papers])
+    )
+    remove_unused_papers(session, folder)
+    return result.total, papers
+
+
+def remove_unused_papers(session: Session, folder: Path) -> None:
+    """Commit, and delete papers and PDFs that nothing needs, so the disk does not fill up.
+
+    A paper stays if the user saved it, if it is on the comparison list, if a comparison is about it
+    or if a recent search found it. Without its row, a new paper could get the same ID, and a
+    comparison would show the wrong paper. A recent search does not need the PDF.
+    """
+    session.flush()
+    in_searches = {id_ for ids in session.scalars(select(SavedSearch.paper_ids)) for id_ in ids}
+    in_comparisons = {
+        paper["id"]
+        for comparison in session.scalars(select(Comparison))
+        for paper in comparison.result["papers"]
+    }
+    not_kept = select(Paper).where(Paper.bookmarked_at.is_(None), Paper.listed_at.is_(None))
+    unused = [one for one in session.scalars(not_kept) if one.id not in in_comparisons]
+    files = [paper.file_hash for paper in unused if paper.file_hash]
+    for paper in unused:
+        if paper.id not in in_searches:
+            session.delete(paper)
+        elif paper.file_hash:
+            # Its profile is about the PDF, so it goes too.
+            paper.file_hash = paper.file_name = paper.profile = None
+            paper.questions = []
+    session.commit()
+    for file_hash in files:
+        delete_pdf(folder, file_hash)
+
+
+def save_papers(session: Session, records: list[PaperRecord]) -> list[Paper]:
+    """Add new papers and refresh the ones we already have. Each paper is stored only once."""
+    ids = [record.openalex_id for record in records]
+    known = {
+        paper.openalex_id: paper
+        for paper in session.scalars(select(Paper).where(Paper.openalex_id.in_(ids)))
+    }
+    for record in records:
+        paper = known.get(record.openalex_id)
+        if paper is None:
+            paper = known[record.openalex_id] = Paper()
+            session.add(paper)
+        for field, value in asdict(record).items():
+            setattr(paper, field, value)
+    session.flush()  # Gives new papers their IDs.
+    return [known[id_] for id_ in dict.fromkeys(ids)]

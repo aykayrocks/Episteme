@@ -1,0 +1,247 @@
+{
+ "meta": {
+  "count": 1477459
+ },
+ "results": [
+  {
+   "id": "https://openalex.org/W1548178570",
+   "doi": "https://doi.org/10.1016/s0076-6879(04)83004-0",
+   "title": "Protein Structure Prediction Using Rosetta",
+   "authorships": [
+    {
+     "author": {
+      "display_name": "Carol A. Rohl"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Charlie E. M. Strauss"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Kira M. S. Misura"
+     }
+    }
+   ],
+   "publication_year": 2004,
+   "primary_location": {
+    "landing_page_url": "https://doi.org/10.1016/s0076-6879(04)83004-0",
+    "pdf_url": null,
+    "raw_source_name": "Methods in Enzymology",
+    "source": {
+     "display_name": "Methods in Enzymology"
+    }
+   },
+   "best_oa_location": null,
+   "cited_by_count": 2042,
+   "is_retracted": false,
+   "abstract_inverted_index": null
+  },
+  {
+   "id": "https://openalex.org/W2142529984",
+   "doi": "https://doi.org/10.1093/bioinformatics/16.4.404",
+   "title": "The PSIPRED protein structure prediction server",
+   "authorships": [
+    {
+     "author": {
+      "display_name": "Liam James McGuffin"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Kevin Bryson"
+     }
+    },
+    {
+     "author": {
+      "display_name": "David T. Jones"
+     }
+    }
+   ],
+   "publication_year": 2000,
+   "primary_location": {
+    "landing_page_url": "https://doi.org/10.1093/bioinformatics/16.4.404",
+    "pdf_url": null,
+    "raw_source_name": "Bioinformatics",
+    "source": {
+     "display_name": "Bioinformatics"
+    }
+   },
+   "best_oa_location": null,
+   "cited_by_count": 4184,
+   "is_retracted": false,
+   "abstract_inverted_index": {
+    "SUMMARY:": [
+     0
+    ],
+    "The": [
+     1
+    ],
+    "PSIPRED": [
+     2
+    ],
+    "protein": [
+     3,
+     12
+    ],
+    "structure": [
+     4
+    ],
+    "prediction": [
+     5,
+     16
+    ],
+    "server": [
+     6
+    ],
+    "allows": [
+     7
+    ],
+    "users": [
+     8
+    ],
+    "to": [
+     9
+    ],
+    "submit": [
+     10
+    ],
+    "a": [
+     11,
+     15
+    ],
+    "sequence,": [
+     13
+    ],
+    "perform": [
+     14
+    ],
+    "of": [
+     17,
+     24
+    ],
+    "their": [
+     18
+    ],
+    "choice": [
+     19
+    ],
+    "and": [
+     20
+    ],
+    "receive": [
+     21
+    ],
+    "the": [
+     22
+    ],
+    "results": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "https://openalex.org/W2170471837",
+   "doi": "https://doi.org/10.1126/science.1065659",
+   "title": "Protein Structure Prediction and Structural Genomics",
+   "authorships": [
+    {
+     "author": {
+      "display_name": "David A. Baker"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Andrej Šali"
+     }
+    }
+   ],
+   "publication_year": 2001,
+   "primary_location": {
+    "landing_page_url": "https://doi.org/10.1126/science.1065659",
+    "pdf_url": null,
+    "raw_source_name": "Science",
+    "source": {
+     "display_name": "Science"
+    }
+   },
+   "best_oa_location": null,
+   "cited_by_count": 1831,
+   "is_retracted": false,
+   "abstract_inverted_index": {
+    "Genome": [
+     0
+    ],
+    "sequencing": [
+     1
+    ],
+    "projects": [
+     2
+    ],
+    "are": [
+     3
+    ],
+    "producing": [
+     4
+    ],
+    "linear": [
+     5
+    ],
+    "amino": [
+     6
+    ],
+    "acid": [
+     7
+    ],
+    "sequences,": [
+     8
+    ],
+    "but": [
+     9
+    ],
+    "full": [
+     10
+    ],
+    "understanding": [
+     11
+    ],
+    "of": [
+     12,
+     16,
+     22
+    ],
+    "the": [
+     13
+    ],
+    "biological": [
+     14
+    ],
+    "role": [
+     15
+    ],
+    "these": [
+     17
+    ],
+    "proteins": [
+     18
+    ],
+    "will": [
+     19
+    ],
+    "require": [
+     20
+    ],
+    "knowledge": [
+     21
+    ],
+    "their": [
+     23
+    ],
+    "structure": [
+     24
+    ]
+   }
+  }
+ ]
+}
