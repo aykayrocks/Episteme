@@ -14,6 +14,8 @@ export type Paper = {
   pdf_url: string | null
   cited_by_count: number | null
   is_retracted: boolean
+  // The main field first. fields.ts has the names. null means that nobody looked it up yet.
+  field_ids: number[] | null
   file_name: string | null
   is_saved: boolean
   collection_ids: number[]
@@ -63,7 +65,12 @@ export type Comparison = {
   id: number
   made_at: string
   result: {
-    papers: { id: number; title: string; source: 'pdf' | 'abstract' }[]
+    papers: {
+      id: number
+      title: string
+      source: 'pdf' | 'abstract'
+      field_ids: number[] | null
+    }[]
     topics: Record<string, SharedItem[]>
     model: string
   }
@@ -194,6 +201,9 @@ export const saveMethod = (paperId: number) =>
 
 export const forgetMethod = (paperId: number) =>
   ask<Paper>(`/api/papers/${paperId}/saved-method`, { method: 'DELETE' })
+
+/** Look up the field of saved papers that do not have one yet. */
+export const findMissingFields = () => ask<null>('/api/papers/fields', { method: 'POST' })
 
 export const listReferences = (paperId: number) => ask<Paper[]>(`/api/papers/${paperId}/references`)
 

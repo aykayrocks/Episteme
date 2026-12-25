@@ -63,6 +63,8 @@ class Paper(Base):
     pdf_url: Mapped[str | None] = mapped_column(Text)
     cited_by_count: Mapped[int | None]
     is_retracted: Mapped[bool] = mapped_column(default=False)
+    # OpenAlex's numbers for the fields, such as medicine. None means that we have not asked yet.
+    field_ids: Mapped[list[int] | None] = mapped_column(JSON(none_as_null=True))
 
     # Set only when the user uploaded a PDF. The file is stored under its fingerprint (SHA-256).
     file_hash: Mapped[str | None] = mapped_column(String(64), unique=True)

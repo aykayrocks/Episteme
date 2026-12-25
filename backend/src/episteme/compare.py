@@ -122,6 +122,7 @@ class ComparedPaper(BaseModel):
     id: int
     title: str
     source: str  # "pdf" or "abstract"
+    field_ids: list[int] | None = None
 
 
 class Result(BaseModel):
@@ -160,7 +161,14 @@ def compare(new: NewComparison, request: Request) -> ComparisonReply:
             if paper is None or not paper.has_profile:
                 raise refuse(409, "no_profile", "Each paper needs a profile first.")
             profile = Profile.model_validate(paper.profile)
-            papers.append(ComparedPaper(id=id_, title=paper.title, source=profile.source.kind))
+            papers.append(
+                ComparedPaper(
+                    id=id_,
+                    title=paper.title,
+                    source=profile.source.kind,
+                    field_ids=paper.field_ids,
+                )
+            )
             profiles.append(profile)
     if len(papers) < 2:
         raise refuse(422, "too_few", "Choose at least two different papers.")

@@ -22,6 +22,7 @@ const paper: Paper = {
   has_profile: false,
   note: null,
   saved_method: null,
+  field_ids: [17],
 }
 
 // Each test decides how the backend answers a search and whether a key is saved.

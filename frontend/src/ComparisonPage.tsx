@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Quotes } from './AnswerText.tsx'
 import { listComparisons, Problem, type Comparison, type SharedItem } from './api.ts'
+import { FieldWarning } from './FieldWarning.tsx'
 import { useLibrary } from './library.ts'
 
 // The names on the left must match TOPICS in the backend's compare.py.
@@ -56,6 +57,7 @@ export function ComparisonPage({ id }: { id: number }) {
         {model.includes('lite') &&
           ' This is Google’s simpler AI, because the better ones were busy or used up for today.'}
       </p>
+      <FieldWarning papers={papers} />
       <details className="choices">
         <summary>The {papers.length} papers</summary>
         <ol>

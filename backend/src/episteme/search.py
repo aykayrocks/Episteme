@@ -16,6 +16,7 @@ from episteme.errors import SourceError, explain, refuse
 from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import Paper, SavedSearch, now
 from episteme.openalex import (
+    MOST_IDS,
     PAGE_SIZE,
     Kind,
     OpenAlex,
@@ -48,6 +49,7 @@ class PaperReply(BaseModel):
     pdf_url: str | None
     cited_by_count: int | None
     is_retracted: bool
+    field_ids: list[int] | None
     # The name of the PDF the user uploaded, if there is one.
     file_name: str | None
     is_saved: bool
@@ -132,6 +134,28 @@ def list_references(paper_id: int, request: Request) -> list[PaperReply]:
         name = f"references:{id_}"
         _, papers = _remember(session, name, lambda: openalex.find_references(id_))
         return [PaperReply.model_validate(one) for one in papers]
+
+
+@router.post("/api/papers/fields", status_code=204)
+def find_missing_fields(request: Request) -> None:
+    """Ask OpenAlex for the fields of papers that were saved before Episteme kept them."""
+    openalex: OpenAlex = request.app.state.openalex
+    with Session(request.app.state.engine) as session:
+        missing = session.scalars(
+            select(Paper)
+            .where(Paper.bookmarked_at.is_not(None), Paper.openalex_id.is_not(None))
+            .where(Paper.field_ids.is_(None))
+        ).all()
+        for start in range(0, len(missing), MOST_IDS):
+            papers = missing[start : start + MOST_IDS]
+            try:
+                records = openalex.find_all([one.openalex_id for one in papers if one.openalex_id])
+            except SourceError as error:
+                raise explain(error) from error
+            found = {record.openalex_id: record.field_ids for record in records}
+            for paper in papers:
+                paper.field_ids = found.get(paper.openalex_id or "", [])
+            session.commit()
 
 
 def _look_up(openalex: OpenAlex, identifier: Identifier) -> SearchResult:

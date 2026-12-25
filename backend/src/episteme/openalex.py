@@ -19,9 +19,10 @@ from episteme.links import Identifier, clean_doi
 
 BASE_URL = "https://api.openalex.org"
 PAGE_SIZE = 20
+MOST_IDS = 100  # OpenAlex accepts no more IDs than this at once.
 FIELDS = (
     "id,doi,title,authorships,publication_year,primary_location,best_oa_location,locations,"
-    "cited_by_count,is_retracted,abstract_inverted_index"
+    "cited_by_count,is_retracted,abstract_inverted_index,topics"
 )
 
 Sort = Literal["best", "newest", "cited"]
@@ -56,6 +57,7 @@ class PaperRecord:
     pdf_url: str | None
     cited_by_count: int | None
     is_retracted: bool
+    field_ids: list[int]  # OpenAlex numbers its 26 fields from 11 to 36. The main one is first.
 
 
 @dataclass(frozen=True)
@@ -73,7 +75,7 @@ class SearchRequest:
     page: int = 1
     sort: Sort = "best"
     kind: Kind | None = None
-    field: int | None = None  # OpenAlex numbers its 26 fields from 11 to 36.
+    field: int | None = None
     has_pdf: bool = False
     has_abstract: bool = False
 
@@ -152,18 +154,20 @@ class OpenAlex:
         ids = [link.rsplit("/", 1)[-1] for link in work.get("referenced_works") or []]
         if not ids:
             return SearchResult(total=0, records=[])
+        return SearchResult(total=len(ids), records=self.find_all(ids[:MOST_IDS])[:50])
+
+    def find_all(self, openalex_ids: list[str]) -> list[PaperRecord]:
+        """Look up at most MOST_IDS papers at once, the most cited ones first."""
         reply = self._get(
             "/works",
             {
-                # OpenAlex accepts at most 100 IDs at once.
-                "filter": f"openalex:{'|'.join(ids[:100])}",
+                "filter": f"openalex:{'|'.join(openalex_ids)}",
                 "sort": SORTS["cited"],
-                "per-page": 50,
+                "per-page": MOST_IDS,
                 "select": FIELDS,
             },
         )
-        records = [read_work(one) for one in reply["results"]] if reply else []
-        return SearchResult(total=len(ids), records=records)
+        return [read_work(one) for one in reply["results"]] if reply else []
 
     def check_key(self, key: str) -> None:
         """Raise KeyRefused if OpenAlex does not accept this key."""
@@ -216,7 +220,15 @@ def read_work(work: dict[str, Any]) -> PaperRecord:
         pdf_url=next(filter(None, map(_web_link, free_pdfs)), None),
         cited_by_count=work.get("cited_by_count"),
         is_retracted=bool(work.get("is_retracted")),
+        field_ids=_read_fields(work.get("topics")),
     )
+
+
+def _read_fields(topics: list[dict[str, Any]] | None) -> list[int]:
+    """OpenAlex gives a paper up to three topics, the best one first. Each belongs to a field."""
+    links = [str((topic.get("field") or {}).get("id") or "") for topic in topics or []]
+    numbers = [link.rsplit("/", 1)[-1] for link in links]
+    return list(dict.fromkeys(int(number) for number in numbers if number.isdecimal()))
 
 
 def _read_abstract(index: dict[str, list[int]] | None) -> str | None:

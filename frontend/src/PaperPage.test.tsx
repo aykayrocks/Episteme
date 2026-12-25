@@ -22,6 +22,7 @@ const paper: Paper = {
   has_profile: false,
   note: null,
   saved_method: null,
+  field_ids: [17],
 }
 const nothing: Answer = { state: 'not_stated', text: '', quotes: [] }
 const method: Answer = {

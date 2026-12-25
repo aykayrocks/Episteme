@@ -24,6 +24,7 @@ function makePaper(id: number, title: string, change: Partial<Paper> = {}): Pape
     has_profile: false,
     note: null,
     saved_method: null,
+    field_ids: [17],
     ...change,
   }
 }
@@ -34,8 +35,8 @@ const comparison: Comparison = {
   made_at: '2026-12-24T10:00:00Z',
   result: {
     papers: [
-      { id: 1, title: 'Sleep', source: 'pdf' },
-      { id: 2, title: 'Memory', source: 'abstract' },
+      { id: 1, title: 'Sleep', source: 'pdf', field_ids: [27, 28] },
+      { id: 2, title: 'Memory', source: 'abstract', field_ids: [28] },
     ],
     topics: {
       techniques: [
@@ -127,6 +128,33 @@ test('says what it costs, makes only the missing profiles, then compares', async
 
   await waitFor(() => expect(window.location.hash).toBe('#comparison/4'))
   expect(sent).toEqual(['POST /api/papers/2/profile', 'POST /api/comparisons {"paper_ids":[1,2]}'])
+})
+
+test('warns about different fields, and still lets the user compare', async () => {
+  papers = [
+    makePaper(1, 'Sleep', { field_ids: [27, 28] }),
+    makePaper(2, 'Memory', { field_ids: [28] }),
+    makePaper(3, 'Dreams', { field_ids: [12] }),
+  ]
+  show(null)
+  await pick(/^Sleep/)
+  await pick(/^Memory/)
+  // Their main fields differ, but both belong to neuroscience.
+  expect(screen.queryByText('These papers are from different fields')).toBeNull()
+
+  await pick(/^Dreams/)
+
+  expect(screen.getByText('These papers are from different fields')).toBeTruthy()
+  expect(screen.getByText('Arts and humanities:')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Compare 3 papers' })).toBeTruthy()
+})
+
+test('looks up the field of papers saved earlier', async () => {
+  papers = [makePaper(1, 'Sleep', { field_ids: null }), makePaper(2, 'Memory')]
+  show(null)
+
+  expect(await screen.findByText(/Field unknown/)).toBeTruthy()
+  await waitFor(() => expect(sent).toEqual(['POST /api/papers/fields']))
 })
 
 test('keeps finished profiles when the allowance runs out', async () => {

@@ -134,3 +134,25 @@ def test_lists_the_references_of_a_paper(client: TestClient, website: FakeOpenAl
 
     assert len(references) == len(RECORDED["results"])
     assert website.requests[-1].url.params["filter"] == "openalex:W1|W2"
+
+
+def test_finds_the_fields_of_papers_saved_earlier(
+    client: TestClient, engine: Engine, website: FakeOpenAlex
+) -> None:
+    paper = client.get("/api/search", params={"q": "protein"}).json()["papers"][0]
+    client.put(f"/api/papers/{paper['id']}/saved")
+    with Session(engine) as session:
+        saved = session.get_one(Paper, paper["id"])
+        saved.field_ids = None
+        openalex_id = saved.openalex_id
+        session.commit()
+    topics = [{"field": {"id": f"https://openalex.org/fields/{number}"}} for number in (27, 28, 27)]
+    work = {"id": f"https://openalex.org/{openalex_id}", "title": "Protein", "topics": topics}
+    website.answer = lambda: httpx2.Response(200, json={"results": [work]})
+
+    assert client.post("/api/papers/fields").status_code == 204
+    asked = len(website.requests)
+    client.post("/api/papers/fields")
+
+    assert client.get("/api/papers").json()[0]["field_ids"] == [27, 28]
+    assert len(website.requests) == asked  # Nothing is missing, so there is nothing to ask.

@@ -22,6 +22,7 @@ const air: Paper = {
   has_profile: false,
   note: null,
   saved_method: null,
+  field_ids: [17],
 }
 const draft: Paper = { ...air, id: 2, title: 'My draft', file_name: 'draft.pdf', collection_ids: [] }
 const thesis: Collection = { id: 5, name: 'Thesis', description: 'Chapter 2' }

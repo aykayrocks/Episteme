@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   comparePapers,
   deleteComparison,
+  findMissingFields,
   getProfile,
   listComparisons,
   listReferences,
@@ -11,6 +12,8 @@ import {
   type Comparison,
   type Paper,
 } from './api.ts'
+import { FieldWarning } from './FieldWarning.tsx'
+import { nameField } from './fields.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 
@@ -49,6 +52,14 @@ export function ComparePage({ paperId }: { paperId: number | null }) {
       isOpen.current = false
     }
   }, [paperId])
+
+  // Papers saved with an older version of Episteme have no field yet. Without an answer the page
+  // still works. It then says "Field unknown".
+  const lacksFields =
+    saved?.some((paper) => paper.field_ids === null && paper.cited_by_count !== null) ?? false
+  useEffect(() => {
+    if (lacksFields) findMissingFields().then(reload, () => undefined)
+  }, [lacksFields, reload])
 
   const papers = (paperId === null ? saved : cited)?.map(withLatest)
   if (!papers) return problem ? <p className="problem">{problem}</p> : <p>Loading…</p>
@@ -146,6 +157,7 @@ export function ComparePage({ paperId }: { paperId: number | null }) {
         </fieldset>
       )}
 
+      <FieldWarning papers={picked} />
       {picked.length > 0 && !progress && !needsKey && (
         <Costs papers={picked} onStart={() => void run()} />
       )}
@@ -172,7 +184,12 @@ export function ComparePage({ paperId }: { paperId: number | null }) {
 }
 
 function describe(paper: Paper, isMain: boolean): string {
-  const facts = [isMain ? 'The paper you came from' : '', paper.year]
+  const field = paper.field_ids?.[0]
+  const facts = [
+    isMain ? 'The paper you came from' : '',
+    paper.year,
+    field === undefined ? 'Field unknown' : nameField(field),
+  ]
   if (!isReadable(paper)) facts.push('Cannot be read: no abstract, and you have not added its PDF')
   else if (paper.has_profile) facts.push('Has a profile')
   else facts.push(paper.file_name ? 'Your PDF' : 'Abstract only')
