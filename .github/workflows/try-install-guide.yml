@@ -1,0 +1,104 @@
+# Temporary: follows docs/install.md on clean computers. Removed before review.
+name: Try the install guide
+on:
+  push:
+    branches: [claude/project-thread-xv0vui]
+permissions:
+  contents: read
+env:
+  GH: ${{ github.token }}
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: powershell } }
+    steps:
+      - name: Tools
+        run: |
+          foreach ($id in 'Python.Python.3.12','astral-sh.uv','OpenJS.NodeJS.LTS') { winget install --id $id -e --accept-package-agreements --accept-source-agreements --disable-interactivity | Select-Object -Last 3; "exit $LASTEXITCODE" }
+          exit 0
+      - name: Everything else, with a new terminal's PATH
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+          uv --version; node --version; Get-Command uv,node,py | Format-Table Name,Source
+          function Get-It { curl.exe -fL -H "Authorization: token $env:GH" -o episteme.tar.gz https://github.com/aykayrocks/episteme/archive/refs/heads/main.tar.gz }
+          function Start-It($n) {
+            cd $HOME\episteme-main\backend
+            $script:b = Start-Process uv 'run --no-dev python -m episteme' -PassThru -RedirectStandardError $HOME\b$n.err -RedirectStandardOutput $HOME\b$n.out
+            cd $HOME\episteme-main\frontend
+            npm.cmd ci; "npm ci exit $LASTEXITCODE"
+            $script:f = Start-Process npm.cmd 'run dev' -PassThru -RedirectStandardOutput $HOME\f$n.out
+            foreach ($i in 1..60) { Start-Sleep 3; try { $h = Invoke-RestMethod http://127.0.0.1:5173/api/health; break } catch {} }
+            Get-Content $HOME\b$n.err,$HOME\b$n.out,$HOME\f$n.out
+            "HEALTH $($h | ConvertTo-Json -Compress)"
+            if ($h.status -ne 'healthy') { exit 1 }
+            (Invoke-RestMethod 'http://127.0.0.1:5173/api/search?q=coral').total
+          }
+          function Stop-It { taskkill /T /F /PID $b.Id; taskkill /T /F /PID $f.Id; Start-Sleep 2 }
+          cd $HOME
+          Get-It; tar -xf episteme.tar.gz; "tar exit $LASTEXITCODE"; dir episteme-main
+          Start-It 1; Stop-It
+          cd $HOME\episteme-main\backend
+          uv run --no-dev python -m keyring set Episteme gemini --help | Select-Object -First 1
+          "'x'" | Out-Null; uv run --no-dev python -c "import keyring; keyring.set_password('Episteme','gemini','test'); print(keyring.get_keyring())"
+          cd $HOME
+          Get-It
+          if ($LASTEXITCODE -eq 0) { Remove-Item -Recurse -Force episteme-main; tar -xf episteme.tar.gz }
+          "UPDATE ok $? "; dir $env:LOCALAPPDATA\Episteme
+          Start-It 2; Stop-It
+          cd $HOME\episteme-main\backend
+          uv run --no-dev python -m keyring del Episteme openalex; "del missing key exit $LASTEXITCODE"
+          uv run --no-dev python -m keyring del Episteme gemini; "del key exit $LASTEXITCODE"
+          cd $HOME
+          Remove-Item -Recurse -Force episteme-main, episteme.tar.gz
+          Remove-Item -Recurse -Force $env:LOCALAPPDATA\Episteme
+          "LEFT: $(Test-Path episteme-main) $(Test-Path $env:LOCALAPPDATA\Episteme)"
+          exit 0
+  unix:
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, ubuntu-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Write the steps
+        run: |
+          cat > /tmp/steps.sh <<'E'
+          set -x
+          uv --version; node --version; which uv node python3.12
+          getit() { curl -fsL -H "Authorization: token $GH" -o episteme.tar.gz https://github.com/aykayrocks/episteme/archive/refs/heads/main.tar.gz; }
+          start() {
+            cd ~/episteme-main/backend; uv run --no-dev python -m episteme >/tmp/b.log 2>&1 &
+            cd ~/episteme-main/frontend; npm ci 2>&1 | tail -3; npm run dev >/tmp/f.log 2>&1 &
+            for i in $(seq 60); do sleep 2; curl -sf 127.0.0.1:5173/api/health && break; done
+            cat /tmp/b.log /tmp/f.log; curl -sf 127.0.0.1:5173/api/health | grep healthy || exit 1
+            curl -s "127.0.0.1:5173/api/search?q=coral" | head -c 100
+          }
+          stop() { pkill -f 'python -m episteme'; pkill -f vite; sleep 2; }
+          cd ~; getit; tar -xf episteme.tar.gz; ls episteme-main
+          start; stop
+          cd ~/episteme-main/backend
+          uv run --no-dev python -c "import keyring; print(keyring.get_keyring()); keyring.set_password('Episteme','gemini','test')" 2>&1 | tail -2
+          cd ~; getit && rm -rf episteme-main && tar -xf episteme.tar.gz
+          ls -d ~/Library/Application\ Support/Episteme/* ~/.local/share/Episteme/*
+          start; stop
+          cd ~/episteme-main/backend
+          uv run --no-dev python -m keyring del Episteme openalex 2>&1 | tail -1
+          uv run --no-dev python -m keyring del Episteme gemini 2>&1 | tail -1
+          cd ~; rm -rf episteme-main episteme.tar.gz
+          rm -rf ~/Library/Application\ Support/Episteme ~/.local/share/Episteme
+          ls -d ~/episteme-main ~/Library/Application\ Support/Episteme ~/.local/share/Episteme
+          echo FINISHED
+          E
+      - name: Mac, in a new terminal
+        if: runner.os == 'macOS'
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin sh
+          curl -fsSLo /tmp/node.pkg https://nodejs.org/dist/v24.24.0/node-v24.24.0.pkg
+          sudo installer -pkg /tmp/node.pkg -target /
+          env -i HOME="$HOME" USER="$USER" GH="$GH" TERM=xterm zsh -il /tmp/steps.sh
+      - name: Linux, in a new terminal
+        if: runner.os == 'Linux'
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | env -i HOME="$HOME" PATH=/usr/bin:/bin sh
+          curl -s -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.42.0/install.sh | env -i HOME="$HOME" PATH=/usr/bin:/bin bash
+          env -i HOME="$HOME" TERM=xterm bash -ic 'nvm install 24' 2>&1 | tail -2
+          env -i HOME="$HOME" GH="$GH" TERM=xterm bash -i /tmp/steps.sh
