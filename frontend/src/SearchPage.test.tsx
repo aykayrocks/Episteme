@@ -127,6 +127,19 @@ test('searches again when the user picks an order or a filter', async () => {
   ])
 })
 
+test('says when it looked in abstracts too', async () => {
+  const reply = { found_by: 'words', total: 1, has_more: false, papers: [paper] }
+  answers = [Response.json(reply), Response.json({ ...reply, in_abstracts: true })]
+  show()
+  search('air')
+  await screen.findByText('Clean air')
+
+  fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'cited' } })
+
+  expect(await screen.findByText(/in the title or abstract/)).toBeTruthy()
+  expect(screen.queryByText(/must be in the title/)).toBeNull()
+})
+
 test('adds the next page below the first', async () => {
   answers = [
     Response.json({ found_by: 'words', total: 21, has_more: true, papers: [paper] }),

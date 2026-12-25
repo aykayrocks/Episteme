@@ -183,6 +183,34 @@ def test_a_command_makes_a_different_search(client: TestClient, website: FakeOpe
     assert len(website.requests) == 2
 
 
+def test_looks_in_abstracts_when_few_titles_match(
+    client: TestClient, website: FakeOpenAlex
+) -> None:
+    few = {"meta": {"count": 2}, "results": RECORDED["results"][:2]}
+    many = {"meta": {"count": 45}, "results": RECORDED["results"]}
+    website.answer = lambda: httpx2.Response(200, json=few if len(website.requests) == 1 else many)
+
+    first = client.get("/api/search", params={"q": "tooth whitening", "sort": "cited"}).json()
+    second = client.get(
+        "/api/search", params={"q": "tooth whitening", "sort": "cited", "page": 2}
+    ).json()
+
+    assert (first["total"], first["in_abstracts"], len(first["papers"])) == (45, True, 3)
+    assert (second["total"], second["in_abstracts"]) == (45, True)
+    # The second page does not ask about the titles again.
+    titles, page_1, page_2 = (request.url.params for request in website.requests)
+    assert ",title.search:tooth whitening" in titles["filter"]
+    assert ",title_and_abstract.search:tooth whitening" in page_1["filter"]
+    assert (page_1["page"], page_2["page"]) == ("1", "2")
+
+
+def test_looks_in_titles_only_when_enough_match(client: TestClient, website: FakeOpenAlex) -> None:
+    reply = client.get("/api/search", params={"q": "protein", "sort": "newest"}).json()
+
+    assert reply["in_abstracts"] is False
+    assert len(website.requests) == 1
+
+
 def test_signs_alone_are_not_a_search(client: TestClient, website: FakeOpenAlex) -> None:
     response = client.get("/api/search", params={"q": "???"})
 

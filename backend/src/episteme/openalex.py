@@ -88,6 +88,7 @@ class SearchRequest:
     field: int | None = None
     has_pdf: bool = False
     has_abstract: bool = False
+    in_abstracts: bool = False  # Look in titles and abstracts. "Best match" always does.
 
 
 class OpenAlex:
@@ -120,7 +121,8 @@ class OpenAlex:
         else:
             # A normal search also finds papers that name the words only once, somewhere in the
             # text. Best match puts those last, but another order would put famous ones first.
-            filters.append(f"title.search:{_words_only(words)}")
+            place = "title_and_abstract" if request.in_abstracts else "title"
+            filters.append(f"{place}.search:{_words_only(words)}")
             order["sort"] = SORTS[request.sort]
         if request.sort == "newest":
             # Some papers have a wrong date, years from now.

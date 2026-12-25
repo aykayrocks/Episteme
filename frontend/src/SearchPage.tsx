@@ -20,6 +20,7 @@ type Results = {
   page: number
   total: number
   hasMore: boolean
+  inAbstracts: boolean
   papers: Paper[]
 }
 
@@ -93,6 +94,7 @@ export function SearchPage() {
           page,
           total: reply.total,
           hasMore: reply.has_more,
+          inAbstracts: reply.in_abstracts,
           papers: page === 1 || !before ? reply.papers : addNew(before.papers, reply.papers),
         })),
     )
@@ -246,7 +248,10 @@ function Summary({ results }: { results: Results }) {
     <p>
       {results.total.toLocaleString('en')} papers found for “{results.form.words.trim()}”. Showing
       {results.form.sort === 'best' ? ' the best' : ' the first'} {results.papers.length}.
-      {results.form.sort !== 'best' && ' In this order, all your words must be in the title.'}
+      {results.form.sort !== 'best' &&
+        (results.inAbstracts
+          ? ' Few titles have all your words, so these papers have them in the title or abstract.'
+          : ' In this order, all your words must be in the title.')}
     </p>
   )
 }
