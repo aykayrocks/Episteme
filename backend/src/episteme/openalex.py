@@ -6,7 +6,8 @@ writing another module like this one.
 
 import html
 import re
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal
@@ -14,12 +15,13 @@ from urllib.parse import quote, urlencode
 
 import httpx2
 
-from episteme.errors import KeyRefused, LimitReached, SourceError
+from episteme.errors import Busy, KeyRefused, LimitReached, SourceError
 from episteme.links import Identifier, clean_doi
 
 BASE_URL = "https://api.openalex.org"
 PAGE_SIZE = 20
 MOST_IDS = 100  # OpenAlex accepts no more IDs than this at once.
+MOST_AT_ONCE = 200  # The most papers or groups in one reply. It costs the same as a small one.
 FIELDS = (
     "id,doi,title,authorships,publication_year,primary_location,best_oa_location,locations,"
     "cited_by_count,is_retracted,abstract_inverted_index,topics,type,biblio"
@@ -81,11 +83,34 @@ class SearchRequest:
     has_abstract: bool = False
 
 
+@dataclass(frozen=True)
+class Topic:
+    """A topic that trends.py looks at: papers with all of these words in the title or abstract."""
+
+    words: str
+    year_from: int
+    year_to: int
+    field: int | None = None
+
+
+@dataclass(frozen=True)
+class TopicPaper:
+    """What we need of a paper to count things in hundreds of them."""
+
+    openalex_id: str
+    title: str
+    year: int
+    abstract: str
+    keywords: list[str]  # OpenAlex's own model chose these.
+    cited_by_count: int
+
+
 class OpenAlex:
     def __init__(
         self, read_key: Callable[[], str | None], transport: httpx2.BaseTransport | None = None
     ) -> None:
         self._read_key = read_key
+        self.wait = 2.0  # Seconds before a report asks again. Tests set it to 0.
         self._client = httpx2.Client(
             base_url=BASE_URL,
             timeout=15,
@@ -194,6 +219,74 @@ class OpenAlex:
         )
         return [read_work(one) for one in reply["results"]] if reply else []
 
+    def count_topic(self, topic: Topic, by: Literal["year", "country"]) -> dict[str, int]:
+        """Count all papers about a topic for each year, or for each country of their authors."""
+        groups = {"year": "publication_year", "country": "authorships.countries"}
+        reply = self._ask_about(topic, {"group_by": groups[by], "per-page": MOST_AT_ONCE})
+        return {
+            str(one["key"] if by == "year" else one["key_display_name"]): one["count"]
+            for one in reply["group_by"]
+            if not str(one["key"]).endswith("unknown")
+        }
+
+    def read_topic(self, topic: Topic) -> list[TopicPaper]:
+        """Read the papers that match a topic best. Only those with an English abstract."""
+        reply = self._ask_about(
+            topic,
+            {
+                "sort": "relevance_score:desc",
+                "per-page": MOST_AT_ONCE,
+                "select": "id,title,publication_year,abstract_inverted_index,keywords,"
+                "cited_by_count",
+            },
+            ["has_abstract:true", "language:en"],
+        )
+        return [
+            TopicPaper(
+                openalex_id=work["id"].rsplit("/", 1)[-1],
+                title=_plain_text(work.get("title")) or "Untitled",
+                year=work["publication_year"],
+                abstract=_read_abstract(work.get("abstract_inverted_index")) or "",
+                keywords=[one["display_name"] for one in work.get("keywords") or []],
+                cited_by_count=work.get("cited_by_count") or 0,
+            )
+            for work in reply["results"]
+        ]
+
+    def count_together(self, topic: Topic, things: list[tuple[str, ...]]) -> int:
+        """Count the papers about a topic that mention all these things, by any of their names."""
+        also = [f"title_and_abstract.search:({_any_of(names)})" for names in things]
+        reply = self._ask_about(topic, {"per-page": 1, "select": "id"}, also)
+        count: int = reply["meta"]["count"]
+        return count
+
+    def _ask_about(self, topic: Topic, params: dict[str, Any], also: Iterable[str] = ()) -> Any:
+        filters = [f"type:!{one}" for one in NOT_PAPERS]
+        filters += ["is_retracted:false", f"publication_year:{topic.year_from}-{topic.year_to}"]
+        if topic.words:
+            # In capital letters, words such as OR are commands to OpenAlex.
+            filters.append(f"title_and_abstract.search:{_words_only(topic.words).lower()}")
+        if topic.field:
+            filters.append(f"primary_topic.field.id:{topic.field}")
+        params = {"filter": ",".join([*filters, *also]), **params}
+        reply = self._ask_patiently("/works", params)
+        if reply is None:
+            raise SourceError("OpenAlex could not run this search. Try simpler words.")
+        return reply
+
+    def _ask_patiently(self, path: str, params: dict[str, Any]) -> Any:
+        """Ask up to three times. A report needs many answers, and one hiccup should not end it."""
+        for _ in range(2):
+            try:
+                return self._get(path, params)
+            except (KeyRefused, LimitReached) as error:
+                if not isinstance(error, Busy):
+                    raise
+            except SourceError:
+                pass
+            time.sleep(self.wait)
+        return self._get(path, params)
+
     def check_key(self, key: str) -> None:
         """Raise KeyRefused if OpenAlex does not accept this key."""
         self._get("/works/W2741809807", {"select": "id"}, key=key)
@@ -292,6 +385,10 @@ def _words_only(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s.'-]", " ", text).split())
 
 
+def _any_of(names: tuple[str, ...]) -> str:
+    return " OR ".join(f'"{_words_only(name)}"' for name in names)
+
+
 def _refusal(response: httpx2.Response, has_key: bool) -> SourceError:
     """Explain "too many requests", which has two causes: a used-up allowance or a busy website."""
     if "daily_budget" in response.text:
@@ -304,7 +401,7 @@ def _refusal(response: httpx2.Response, has_key: bool) -> SourceError:
         )
     if has_key:
         return SourceError("OpenAlex is busy right now. Try again in a minute.")
-    return LimitReached(
+    return Busy(
         "OpenAlex is busy, so it is limiting searches without a key. "
         "Try again in a minute, or add a free key."
     )

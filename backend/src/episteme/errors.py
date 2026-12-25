@@ -19,6 +19,10 @@ class LimitReached(SourceError):
     """The service allows no more requests for now."""
 
 
+class Busy(LimitReached):
+    """The service is only busy, so asking again soon can work."""
+
+
 def explain(error: SourceError) -> HTTPException:
     """Turn a problem into a reply that the page can show."""
     if isinstance(error, KeyMissing):

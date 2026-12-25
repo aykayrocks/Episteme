@@ -198,3 +198,16 @@ class SavedSearch(Base):
     total: Mapped[int]
     paper_ids: Mapped[list[int]] = mapped_column(JSON)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class TrendReport(Base):
+    """What Episteme found about one topic. trends.py describes the result."""
+
+    __tablename__ = "trend_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    words: Mapped[str] = mapped_column(Text)
+    field: Mapped[int | None]
+    years: Mapped[int]
+    result: Mapped[dict[str, Any]] = mapped_column(JSON)
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

@@ -9,9 +9,12 @@ import { LibraryProvider } from './LibraryProvider.tsx'
 import { PaperPage } from './PaperPage.tsx'
 import { SearchPage } from './SearchPage.tsx'
 import { TextPage } from './TextPage.tsx'
+import { TrendReportPage } from './TrendReportPage.tsx'
+import { TrendsPage } from './TrendsPage.tsx'
 
 const MY_PAPERS = '#my-papers'
 const COMPARE = '#compare'
+const TRENDS = '#trends'
 
 /** Everything the page can be doing. Exactly one of these is true at any moment. */
 type State = { step: 'checking' } | { step: 'answered'; health: Health } | { step: 'unreachable' }
@@ -25,7 +28,11 @@ export function App() {
   const citedBy = place.match(/^#cited-by\/(\d+)$/)?.[1]
   const comparison = place.match(/^#comparison\/(\d+)$/)?.[1]
   const isComparing = place === COMPARE || Boolean(citedBy ?? comparison)
-  const showsSearch = place !== MY_PAPERS && !textOf && !profileOf && !isComparing
+  const trendReport = place.match(/^#trends\/(\d+)$/)?.[1]
+  const isTrends = place === TRENDS || Boolean(trendReport)
+  const showsSearch =
+    place !== MY_PAPERS && !textOf && !profileOf && !isComparing && !isTrends
+  const page = showsSearch ? 'search' : isComparing ? COMPARE : isTrends ? TRENDS : place
 
   // React runs this after drawing the page, and again whenever `attempt` changes.
   useEffect(() => {
@@ -53,7 +60,7 @@ export function App() {
         <p>Find and understand research papers in any field.</p>
       </header>
       <LibraryProvider>
-        <Navigation page={showsSearch ? 'search' : isComparing ? COMPARE : place} />
+        <Navigation page={page} />
         {/* Hidden, not removed, so the user's search is still there when they come back. */}
         <div hidden={!showsSearch}>
           <SearchPage />
@@ -63,6 +70,8 @@ export function App() {
         {place === COMPARE && <ComparePage />}
         {citedBy && <CitedPapersPage key={citedBy} paperId={Number(citedBy)} />}
         {comparison && <ComparisonPage key={comparison} id={Number(comparison)} />}
+        {place === TRENDS && <TrendsPage />}
+        {trendReport && <TrendReportPage key={trendReport} id={Number(trendReport)} />}
         {textOf && <TextPage key={textOf} paperId={Number(textOf)} />}
       </LibraryProvider>
       <footer>
@@ -83,6 +92,9 @@ function Navigation({ page }: { page: string }) {
     <nav>
       <a href="#" aria-current={page === 'search' ? 'page' : undefined}>
         Find papers
+      </a>
+      <a href={TRENDS} aria-current={page === TRENDS ? 'page' : undefined}>
+        Trends
       </a>
       <a href={MY_PAPERS} aria-current={page === MY_PAPERS ? 'page' : undefined}>
         My papers

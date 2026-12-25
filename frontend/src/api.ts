@@ -102,6 +102,65 @@ export type Comparison = {
   }
 }
 
+/** Papers behind a number. `paper` is a place in the list of papers of the report. */
+export type TrendEvidence = { paper: number; quotes: string[] }
+
+/** One method, dataset, theme or country, and how many papers of each period mention it. */
+export type TrendRow = {
+  name: string
+  count: number
+  periods: number[]
+  change: 'up' | 'down' | null
+  evidence: TrendEvidence[]
+}
+
+export type TrendCell = { first: string; second: string; count: number; evidence: TrendEvidence[] }
+
+export type TrendIdea = {
+  kind: 'asked' | 'combination' | 'new_method' | 'place'
+  names: string[]
+  // Explained in the backend's trends_ideas.py.
+  counts: [number, number]
+  in_openalex: number | null
+  evidence: TrendEvidence[]
+}
+
+export type TrendPaper = {
+  openalex_id: string
+  title: string
+  year: number
+  cited_by_count: number
+}
+
+export type TrendReportLine = {
+  id: number
+  words: string
+  field: number | null
+  years: number
+  made_at: string
+}
+
+/** It must match the ReportReply class in the backend's trends.py. */
+export type TrendReport = TrendReportLine & {
+  result: {
+    total: number
+    // `share` is of every 100,000 papers in OpenAlex from that year.
+    years: { year: number; papers: number; share: number }[]
+    author_countries: [string, number][]
+    periods: { year_from: number; year_to: number; papers: number }[]
+    papers: TrendPaper[]
+    methods: TrendRow[]
+    rare_methods: TrendRow[]
+    datasets: TrendRow[]
+    themes: TrendRow[]
+    places: TrendRow[]
+    papers_with_place: number
+    grid: TrendCell[]
+    ideas: TrendIdea[]
+    questions: TrendEvidence[]
+  }
+}
+
 export type Collection = {
   id: number
   name: string
@@ -266,6 +325,24 @@ export const comparePapers = (paperIds: number[]) =>
 
 export const deleteComparison = (id: number) =>
   ask<null>(`/api/comparisons/${id}`, { method: 'DELETE' })
+
+export const listTrendReports = () => ask<TrendReportLine[]>('/api/trends')
+
+export const getTrendReport = (id: number) => ask<TrendReport>(`/api/trends/${id}`)
+
+export const makeTrendReport = (words: string, field: string, years: number) =>
+  ask<TrendReport>(
+    '/api/trends',
+    withJson('POST', { words, field: field ? Number(field) : null, years }),
+  )
+
+export const deleteTrendReport = (id: number) => ask<null>(`/api/trends/${id}`, { method: 'DELETE' })
+
+/** Get the full details of one paper by its OpenAlex ID, such as W2741809807. */
+export async function findPaper(openalexId: string): Promise<Paper> {
+  const params = new URLSearchParams({ q: `https://openalex.org/${openalexId}` })
+  return (await ask<SearchReply>(`/api/search?${params}`)).papers[0]
+}
 
 export type Service = 'openalex' | 'gemini'
 
