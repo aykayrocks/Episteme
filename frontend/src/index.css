@@ -195,11 +195,46 @@ nav a[aria-current] {
   border-radius: 0.5rem;
 }
 
-.choices label {
+.choices > .filters {
+  margin-top: 0;
+}
+
+.choices > label {
   display: flex;
   gap: 0.5rem;
   padding: 0.2rem 0;
   overflow-wrap: anywhere;
+}
+
+.reading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin-top: 0.6rem;
+  font-size: 0.9rem;
+  color: var(--quiet);
+}
+
+.reading label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.reading select,
+.reading input {
+  padding: 0.2rem 0.5rem;
+}
+
+.reading input {
+  width: 5rem;
+}
+
+.citations {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0.75rem 0 0.5rem;
+  font-size: 0.85rem;
 }
 
 .raw {

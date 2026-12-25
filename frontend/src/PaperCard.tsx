@@ -43,6 +43,7 @@ export function PaperCard({ paper: given, onRemoved }: Props) {
         )}
         {paper.pdf_url && <PaperLink href={paper.pdf_url}>Free PDF</PaperLink>}
       </p>
+      {paper.tags.length > 0 && <p className="facts">Tags: {paper.tags.join(', ')}</p>}
       {paper.note && <p className="note">{paper.note}</p>}
       <PaperActions paper={paper} onRemoved={onRemoved} />
     </article>

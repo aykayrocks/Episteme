@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import {
   addToCollection,
   addToComparison,
@@ -6,34 +6,44 @@ import {
   Problem,
   removePaper,
   savePaper,
+  setReading,
+  setTags,
   takeFromCollection,
   takeOffComparison,
   type Paper,
 } from './api.ts'
+import { Choices } from './Choices.tsx'
+import { Citations } from './Citations.tsx'
 import { canTakeOff } from './comparisonList.ts'
-import { useLibrary } from './library.ts'
+import { listTags, useLibrary } from './library.ts'
+import { ReadingProgress } from './ReadingProgress.tsx'
 
 type Props = { paper: Paper; onRemoved?: () => void }
 
-/** The buttons under a paper: save it, remove it, and choose its collections. */
+/** The buttons under a paper: save it, remove it, organise it and cite it. */
 export function PaperActions({ paper, onRemoved }: Props) {
-  const { collections, reload } = useLibrary()
-  const [isChoosing, setIsChoosing] = useState(false)
+  const { papers, collections, reload } = useLibrary()
+  const [open, setOpen] = useState<'collections' | 'tags' | 'citation' | null>(null)
   const [isBusy, setIsBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const [newName, setNewName] = useState('')
 
-  async function run(work: () => Promise<unknown>) {
+  /** Do some work, then show its result everywhere. Resolves to true if it worked. */
+  async function run(work: () => Promise<unknown>): Promise<boolean> {
+    let worked = true
     setIsBusy(true)
     setMessage('')
     try {
       await work()
     } catch (error) {
+      worked = false
       setMessage(error instanceof Problem ? error.message : 'Something went wrong.')
     }
     await reload()
     setIsBusy(false)
+    return worked
   }
+
+  const toggle = (part: typeof open) => setOpen(open === part ? null : part)
 
   function remove() {
     const losses = [
@@ -44,6 +54,8 @@ export function PaperActions({ paper, onRemoved }: Props) {
           'Your note and its saved methodology will be deleted.'
         : (paper.note || paper.has_profile || paper.saved_method) &&
           'Your note, its profile and its saved methodology will be deleted.',
+      (paper.tags.length > 0 || paper.reading_status) &&
+        'Its tags and your reading progress will be deleted.',
       paper.has_profile && 'Comparisons you made with it stay, with their quotes from it.',
       paper.full_text === 'yours' &&
         !paper.is_listed &&
@@ -60,15 +72,6 @@ export function PaperActions({ paper, onRemoved }: Props) {
   function compare() {
     if (!paper.is_listed) void run(() => addToComparison(paper.id))
     else if (canTakeOff([paper])) void run(() => takeOffComparison(paper.id))
-  }
-
-  function addNew(event: FormEvent) {
-    event.preventDefault()
-    void run(async () => {
-      const collection = await createCollection(newName)
-      setNewName('')
-      await addToCollection(collection.id, paper.id)
-    })
   }
 
   const names = collections
@@ -105,10 +108,28 @@ export function PaperActions({ paper, onRemoved }: Props) {
         <button
           type="button"
           className="small"
-          aria-expanded={isChoosing}
-          onClick={() => setIsChoosing(!isChoosing)}
+          aria-expanded={open === 'collections'}
+          onClick={() => toggle('collections')}
         >
           Collections
+        </button>
+        {paper.is_saved && (
+          <button
+            type="button"
+            className="small"
+            aria-expanded={open === 'tags'}
+            onClick={() => toggle('tags')}
+          >
+            Tags
+          </button>
+        )}
+        <button
+          type="button"
+          className="small"
+          aria-expanded={open === 'citation'}
+          onClick={() => toggle('citation')}
+        >
+          Cite
         </button>
         {paper.is_saved && (
           <span className="facts">Saved{names.length > 0 && ` in ${names.join(', ')}`}</span>
@@ -120,38 +141,50 @@ export function PaperActions({ paper, onRemoved }: Props) {
         )}
       </div>
 
-      {isChoosing && (
-        <div className="choices">
-          {collections.map((collection) => {
-            const isIn = paper.collection_ids.includes(collection.id)
-            const change = isIn ? takeFromCollection : addToCollection
-            return (
-              <label key={collection.id}>
-                <input
-                  type="checkbox"
-                  checked={isIn}
-                  disabled={isBusy}
-                  onChange={() => void run(() => change(collection.id, paper.id))}
-                />
-                {collection.name}
-              </label>
-            )
-          })}
-          <form className="row" onSubmit={addNew}>
-            <input
-              type="text"
-              aria-label="Name of a new collection"
-              placeholder="New collection, such as Thesis"
-              maxLength={100}
-              value={newName}
-              onChange={(event) => setNewName(event.target.value)}
-            />
-            <button type="submit" className="small" disabled={isBusy || !newName.trim()}>
-              Add
-            </button>
-          </form>
-        </div>
+      {paper.is_saved && (
+        <ReadingProgress
+          paper={paper}
+          isBusy={isBusy}
+          onChange={(status, page) => void run(() => setReading(paper.id, status, page))}
+        />
       )}
+
+      {open === 'collections' && (
+        <Choices
+          choices={collections.map(({ id, name }) => {
+            const isChosen = paper.collection_ids.includes(id)
+            const change = isChosen ? takeFromCollection : addToCollection
+            return { name, isChosen, toggle: () => void run(() => change(id, paper.id)) }
+          })}
+          isBusy={isBusy}
+          label="Name of a new collection"
+          example="New collection, such as Thesis"
+          longest={100}
+          onAdd={(name) =>
+            run(async () => {
+              const collection = await createCollection(name)
+              await addToCollection(collection.id, paper.id)
+            })
+          }
+        />
+      )}
+      {open === 'tags' && (
+        <Choices
+          choices={listTags(papers).map((name) => {
+            const isChosen = paper.tags.includes(name)
+            const tags = isChosen
+              ? paper.tags.filter((tag) => tag !== name)
+              : [...paper.tags, name]
+            return { name, isChosen, toggle: () => void run(() => setTags(paper.id, tags)) }
+          })}
+          isBusy={isBusy}
+          label="Name of a new tag"
+          example="New tag, such as sleep"
+          longest={50}
+          onAdd={(name) => run(() => setTags(paper.id, [...paper.tags, name]))}
+        />
+      )}
+      {open === 'citation' && <Citations paperIds={[paper.id]} />}
       {message && (
         <p className="problem" role="alert">
           {message}

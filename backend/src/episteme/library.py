@@ -4,15 +4,15 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from episteme.errors import refuse
-from episteme.models import Collection, Paper
+from episteme.models import Collection, Paper, now
 from episteme.pdf import delete_pdf
-from episteme.search import PaperReply
+from episteme.search import PaperReply, ReadingStatus
 
 router = APIRouter()
 
@@ -32,6 +32,19 @@ class CollectionForm(BaseModel):
 
 class Note(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20_000)]
+
+
+Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+
+
+class Tags(BaseModel):
+    tags: Annotated[list[Tag], Field(max_length=30)]
+
+
+class Reading(BaseModel):
+    # None takes the paper off the reading list.
+    status: ReadingStatus | None
+    page: Annotated[int | None, Field(ge=1, le=99_999)] = None
 
 
 @router.get("/api/papers")
@@ -69,6 +82,7 @@ def remove_paper(paper_id: int, request: Request) -> PaperReply:
         paper.bookmarked_at = None
         paper.collections.clear()
         paper.note = paper.saved_method = None
+        paper.forget_organising()
         if not paper.is_listed:
             paper.file_hash = paper.file_name = paper.profile = None
         paper.questions = []
@@ -83,6 +97,39 @@ def write_note(paper_id: int, note: Note, request: Request) -> PaperReply:
     with Session(request.app.state.engine) as session:
         paper = _get(session, Paper, paper_id)
         paper.note = note.text or None
+        paper.keep()
+        session.commit()
+        return PaperReply.model_validate(paper)
+
+
+@router.put("/api/papers/{paper_id}/tags")
+def set_tags(paper_id: int, form: Tags, request: Request) -> PaperReply:
+    """Replace the tags of a paper. A tag exists as long as a paper has it."""
+    with Session(request.app.state.engine) as session:
+        paper = _get(session, Paper, paper_id)
+        # "NLP" and "nlp" are one tag. The spelling that the user chose first stays.
+        spellings: dict[str, str] = {}
+        others = select(Paper.tags).where(Paper.bookmarked_at.is_not(None), Paper.id != paper_id)
+        for tags in session.scalars(others.order_by(Paper.id)):
+            for tag in tags:
+                spellings.setdefault(tag.casefold(), tag)
+        wanted = [" ".join(tag.split()) for tag in form.tags]
+        chosen = [spellings.setdefault(tag.casefold(), tag) for tag in wanted]
+        paper.tags = sorted(set(chosen), key=str.casefold)
+        paper.keep()
+        session.commit()
+        return PaperReply.model_validate(paper)
+
+
+@router.put("/api/papers/{paper_id}/reading")
+def set_reading(paper_id: int, reading: Reading, request: Request) -> PaperReply:
+    """Put a paper on the reading list, or remember how far the user has read."""
+    with Session(request.app.state.engine) as session:
+        paper = _get(session, Paper, paper_id)
+        if reading.status != paper.reading_status:
+            paper.reading_since = now() if reading.status else None
+        paper.reading_status = reading.status
+        paper.reading_page = reading.page if reading.status else None
         paper.keep()
         session.commit()
         return PaperReply.model_validate(paper)
