@@ -3,11 +3,18 @@ import type { Answer, Paper, Quote } from './api.ts'
 // The backend uses these names when a paper's own headings do not tell us more.
 const UNKNOWN_SECTIONS = ['front', 'other']
 
-type Props = { answer: Answer; paper: Paper }
+type Props = {
+  answer: Answer
+  paper: Paper
+  /** True if the AI read no more than the abstract. The paper itself may say more. */
+  isAbstract?: boolean
+}
 
 /** One answer about a paper, with the paper's own sentences to prove it. */
-export function AnswerText({ answer, paper }: Props) {
-  if (answer.state === 'not_stated') return <p className="facts">Not stated.</p>
+export function AnswerText({ answer, paper, isAbstract }: Props) {
+  if (answer.state === 'not_stated') {
+    return <p className="facts">Not stated{isAbstract && ' in the abstract'}.</p>
+  }
   if (answer.state === 'unconfirmed') {
     return (
       <p className="facts">

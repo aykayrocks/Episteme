@@ -9,6 +9,7 @@ import {
 } from './api.ts'
 import { canTakeOff, describe, isReadable, MOST_PAPERS } from './comparisonList.ts'
 import { useLibrary } from './library.ts'
+import { useKeepFocus } from './useKeepFocus.ts'
 
 const explain = (error: unknown) =>
   error instanceof Problem ? error.message : 'Something went wrong.'
@@ -19,6 +20,7 @@ export function CitedPapersPage({ paperId }: { paperId: number }) {
   const [found, setFound] = useState<Paper[] | null>(null)
   const [isBusy, setIsBusy] = useState(false)
   const [problem, setProblem] = useState('')
+  useKeepFocus(isBusy)
 
   useEffect(() => {
     let isOpen = true
@@ -45,7 +47,7 @@ export function CitedPapersPage({ paperId }: { paperId: number }) {
     setIsBusy(false)
   }
 
-  if (!found) return problem ? <p className="problem">{problem}</p> : <p>Loading…</p>
+  if (!found) return problem ? <p className="problem">{problem}</p> : <p role="status">Loading…</p>
 
   const papers = found.map(withLatest)
   const number = listed?.length ?? 0
@@ -59,7 +61,7 @@ export function CitedPapersPage({ paperId }: { paperId: number }) {
         same topic.
       </p>
       {papers.length === 1 && <p>OpenAlex does not know which papers this one cites.</p>}
-      <ul className="picks">
+      <ul className="picks long">
         {papers.map((paper) => (
           <li key={paper.id}>
             <label>

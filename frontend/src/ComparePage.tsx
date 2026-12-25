@@ -21,6 +21,7 @@ import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { MorePapers } from './MorePapers.tsx'
 import { UploadedPaper } from './UploadedPaper.tsx'
+import { useKeepFocus } from './useKeepFocus.ts'
 
 const explain = (error: unknown) =>
   error instanceof Problem ? error.message : 'Something went wrong.'
@@ -38,6 +39,7 @@ export function ComparePage() {
   const filePicker = useRef<HTMLInputElement>(null)
   // Comparing takes minutes. If the user leaves in the meantime, we stop after the current paper.
   const isOpen = useRef(true)
+  useKeepFocus(isBusy)
 
   useEffect(() => {
     isOpen.current = true
@@ -55,7 +57,7 @@ export function ComparePage() {
   }, [lacksFields, reload])
 
   if (!listed) {
-    if (!libraryProblem) return <p>Loading…</p>
+    if (!libraryProblem) return <p role="status">Loading…</p>
     return (
       <>
         <p className="problem">{libraryProblem}</p>
@@ -67,6 +69,7 @@ export function ComparePage() {
   }
 
   const readable = listed.filter(isReadable)
+  const unreadable = listed.filter((paper) => !isReadable(paper))
 
   async function change(work: () => Promise<unknown>) {
     setIsBusy(true)
@@ -200,6 +203,7 @@ export function ComparePage() {
             </button>
           )}
         </div>
+        <AbstractOnly papers={readable} />
       </section>
       {upload && listed.some((paper) => paper.id === upload.paper.id) && (
         <UploadedPaper
@@ -211,17 +215,20 @@ export function ComparePage() {
       <FieldWarning papers={readable} />
       {!progress && !needsKey && <MorePapers papers={listed} onSaved={() => void reload()} />}
       {listed.length > 0 && !progress && !needsKey && (
-        <Costs papers={readable} onStart={() => void run()} />
+        <Costs papers={readable} leftOut={unreadable} onStart={() => void run()} />
       )}
-      {progress && (
-        <div role="status" className="panel">
-          <p>{progress}</p>
-          <p className="facts">
-            Keep this page open. If you leave, it stops after the paper it is reading, and finished
-            profiles are kept.
-          </p>
-        </div>
-      )}
+      {/* Always on the page, because a screen reader only speaks up when its text changes. */}
+      <div role="status">
+        {progress && (
+          <div className="panel">
+            <p>{progress}</p>
+            <p className="facts">
+              Keep this page open. If you leave, it stops after the paper it is reading, and finished
+              profiles are kept.
+            </p>
+          </div>
+        )}
+      </div>
       {problem && (
         <p className="problem" role="alert">
           {problem}
@@ -229,25 +236,57 @@ export function ComparePage() {
             ' Finished profiles are kept, so you can go on later without using requests on them again.'}
         </p>
       )}
-      {needsKey && <KeyForm service="gemini" onSaved={() => void run()} />}
+      {needsKey && <KeyForm service="gemini" takesFocus onSaved={() => void run()} />}
       <EarlierComparisons />
     </>
   )
 }
 
+/** Explains the words "Abstract only" in the list, and what the user can do about it. */
+function AbstractOnly({ papers }: { papers: Paper[] }) {
+  if (papers.every(hasFullText)) return null
+  return (
+    <p>
+      <strong>What does “Abstract only” mean?</strong> Episteme could not get the whole paper for free,
+      so it reads only the abstract, the short summary at the start. It still compares the paper, but
+      it will find less in it. If you have the PDF, press <strong>Add a PDF</strong> and Episteme
+      reads all of it.
+    </p>
+  )
+}
+
+type CostsProps = { papers: Paper[]; leftOut: Paper[]; onStart: () => void }
+
 /** Says what a comparison takes from the free allowance, and what goes to Google. */
-function Costs({ papers, onStart }: { papers: Paper[]; onStart: () => void }) {
+function Costs({ papers, leftOut, onStart }: CostsProps) {
   const missing = papers.filter((paper) => !paper.has_profile)
   const hasOwnPdf = missing.some((paper) => paper.full_text === 'yours')
   const hasOnline = missing.some((paper) => paper.full_text === 'online')
-  const hasAbstract = papers.some((paper) => !hasFullText(paper))
-  if (papers.length < 2) return <p>Add at least one more paper that can be read.</p>
+  const leftOutNote = leftOut.length > 0 && (
+    <p>
+      <strong>Left out:</strong> {leftOut.map((paper) => paper.title).join('; ')}. Episteme has no
+      abstract and no PDF to read. Press <strong>Add a PDF</strong> to include{' '}
+      {leftOut.length === 1 ? 'it' : 'them'}.
+    </p>
+  )
+  if (papers.length < 2) {
+    return (
+      <>
+        {leftOutNote}
+        <p>
+          {papers.length === 0
+            ? 'Add at least two papers that Episteme can read.'
+            : 'Add at least one more paper that Episteme can read.'}
+        </p>
+      </>
+    )
+  }
   return (
     <section className="panel" aria-labelledby="costs">
       <h2 id="costs">This needs {count(missing.length + 1, 'Gemini request')}</h2>
       <p>
         {missing.length > 0
-          ? `${count(missing.length, 'paper')} without a profile, one request each, and one request to compare.`
+          ? `${missing.length === 1 ? '1 paper has no profile yet, which takes one request' : `${missing.length} papers have no profile yet, which takes one request each`}. Comparing takes one more.`
           : 'All these papers have a profile already, so it is only one request to compare them.'}{' '}
         A free key allows about 20 a day for each of Google’s AI models.
       </p>
@@ -270,12 +309,7 @@ function Costs({ papers, onStart }: { papers: Paper[]; onStart: () => void }) {
           Google, which may use them to improve its products.
         </p>
       )}
-      {hasAbstract && (
-        <p>
-          An abstract leaves a lot out, so “Abstract only” papers will show less. If you have
-          their PDFs, add them with the button above for a fuller comparison.
-        </p>
-      )}
+      {leftOutNote}
       <button type="button" className="primary" onClick={onStart}>
         Compare {count(papers.length, 'paper')}
       </button>

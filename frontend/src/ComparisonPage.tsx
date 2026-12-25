@@ -36,7 +36,7 @@ export function ComparisonPage({ id }: { id: number }) {
     }
   }, [id])
 
-  if (!comparison) return problem ? <p className="problem">{problem}</p> : <p>Loading…</p>
+  if (!comparison) return problem ? <p className="problem">{problem}</p> : <p role="status">Loading…</p>
 
   const { papers, topics, model } = comparison.result
   return (
@@ -51,7 +51,7 @@ export function ComparisonPage({ id }: { id: number }) {
       </p>
       <p className="facts">
         This is only about these {papers.length} papers, not about the whole field.{' '}
-        {`${model} decided which words mean the same thing. Episteme looked up the words in each paper’s profile, and did the counting. `}
+        {`Google’s AI (${model}) decided which words mean the same thing. Episteme looked up the words in each paper’s profile, and did the counting. `}
         The AI can still miss something, so a count can be too low.
         {model.includes('lite') &&
           ' This is Google’s simpler AI, because the better ones were busy or used up for today.'}
@@ -92,8 +92,9 @@ function Topic({ title, one, items, papers }: TopicProps) {
       {single.length > 0 && (
         <details className="singles">
           <summary>
-            {one === 'method' ? 'Less explored here: ' : ''}
-            {single.length} found in only one paper
+            {one === 'method' && 'Less explored here: '}
+            {single.length} {one}
+            {single.length > 1 && 's'} found in only one paper
           </summary>
           {one === 'method' && (
             <p className="facts">

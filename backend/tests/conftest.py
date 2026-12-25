@@ -58,6 +58,7 @@ def make_client(
 
     def make(gemini_key: str | None) -> TestClient:
         openalex = OpenAlex(lambda: "my-key", transport=httpx2.MockTransport(website))
+        openalex.wait = 0
         gemini = Gemini(lambda: gemini_key, transport=httpx2.MockTransport(google))
         gemini.wait = 0
         full_text = FullText(openalex, transport=httpx2.MockTransport(internet))

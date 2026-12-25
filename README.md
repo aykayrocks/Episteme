@@ -8,7 +8,8 @@ papers and group them into collections. The paper profile works too: short answe
 each with a quote that Episteme has looked up in the paper, plus your questions, notes and saved
 methodologies. You can also compare up to 15 papers, saved or not, and see which methods, datasets, measures,
 regions and assumptions they share. My papers also has tags, a reading list with your progress, and
-citation export for Word, Zotero and LaTeX. Trends and research gaps are next.
+citation export for Word, Zotero and LaTeX. Trends shows how a topic changes over the years, and
+where a research gap may be.
 
 ## How it fits together
 
@@ -56,50 +57,51 @@ A count is only about the papers you picked, never about a whole field.
 When you export citations, `citations.py` writes them from what OpenAlex says about each paper. The
 AI has no part in it, because it could make up a page number.
 
+When you explore a topic under **Trends**:
+
+1. OpenAlex counts all papers about the topic for each year and each country.
+2. `trends.py` asks OpenAlex for up to 1,000 abstracts: the 200 best matches from each of five
+   periods. The number is the same for each period, so an early share can be compared with a late one.
+3. `trends_count.py` looks for methods, datasets, themes and countries in them. It takes the names
+   from a list, from the keywords that OpenAlex gives to papers, and from the abstracts themselves. A
+   paper counts only if its own title or abstract has the words, so every count has a sentence behind it.
+4. `trends_ideas.py` suggests where a gap may be: questions that several authors call open, common
+   methods and themes that no paper joins, new methods, and continents that few papers name.
+
+This uses no Gemini requests. It takes 8 to 13 OpenAlex requests, and the report is kept.
+
 **What goes to Google:** the text of the paper, and the profiles when you compare, only after you press the button. On a free key,
 Google may use that text to improve its products and people may read it, so do not send a paper that
 is secret or not published yet. Google also says that you must be 18 or older, that the service is
 not for consumer use, and that free use is not allowed for apps offered to people in the EEA,
-Switzerland and the United Kingdom.
+Switzerland and the United Kingdom. The [install guide](docs/install.md#gemini-to-understand-and-compare-papers)
+explains what that means for you.
 
-## Run it on Windows
+## Install it
 
-You need [Git](https://git-scm.com/), [Python](https://www.python.org/) 3.12,
-[uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 24.15 or newer. Open PowerShell and check what you have:
+**[Follow the install guide](docs/install.md).** It covers Windows, Mac and Linux, and you don't need
+to know how to code. It also explains the free keys, and how to update or remove Episteme.
 
-```powershell
-git --version
-py -3.12 --version
-uv --version
-node --version
-```
+## Run it as a developer
 
-Install whichever is missing, then close PowerShell and open it again:
-
-```powershell
-winget install --id Git.Git -e
-winget install --id Python.Python.3.12 -e
-winget install --id astral-sh.uv -e
-winget install --id OpenJS.NodeJS.LTS -e
-```
-
-Download the project. Avoid OneDrive folders, because syncing can lock files while tools use them.
+You need [Git](https://git-scm.com/) as well as the tools in the install guide. On Windows,
+`winget install --id Git.Git -e` installs it. Avoid OneDrive folders, because syncing can lock files
+while tools use them.
 
 ```powershell
 mkdir C:\dev
 cd C:\dev
 git clone https://github.com/aykayrocks/episteme.git
-cd episteme
 ```
 
-**Terminal 1: the backend.** The first run downloads the packages.
+Start the backend in one terminal:
 
 ```powershell
 cd C:\dev\episteme\backend
 uv run python -m episteme
 ```
 
-**Terminal 2: the page.** Leave the first terminal running and open a second one.
+Start the page in a second one, and open <http://127.0.0.1:5173>:
 
 ```powershell
 cd C:\dev\episteme\frontend
@@ -107,16 +109,8 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open <http://127.0.0.1:5173>. You should see a search box, and "Backend running. Database healthy" below it. Press `Ctrl+C` in
-a terminal to stop that program.
-
-You can search straight away. OpenAlex allows about 100 searches a day without a key and about
-1,000 with a free one, and the page asks for a key when you need it. The key is kept in the Windows
-Credential Manager, never in the project.
-
-The page asks for a free [Gemini key](https://aistudio.google.com/apikey) when you make your first
-profile. In December 2026 a free key allowed 20 requests a day for each AI model. A profile, a
-question or a comparison is one request.
+`npm.cmd` is the same tool as `npm`. Windows often blocks the plain `npm` command in PowerShell
+because it is a script. On a Mac or Linux, type `npm`.
 
 ## Known limitations
 
@@ -130,11 +124,11 @@ question or a comparison is one request.
   those downloads takes about 1% of the key's free allowance for the day.
 - **Check your citations.** OpenAlex gives an author's name as one piece of text, so Episteme guesses
   which part is the family name. Some papers also have no volume or page numbers there.
+- **Trends read only titles and abstracts, in English.** A paper that mentions a method may not use
+  it, and a dataset that is only in the full text is missed. A suggested gap is a starting point:
+  Episteme never claims that nobody has studied something.
 - **Symbols, tables and scans.** Some Greek letters come out wrong, most tables and formulas are left
   out, and a scan has no text to read.
-
-`npm.cmd` is the same tool as `npm`. Windows often blocks the plain `npm` command in PowerShell
-because it is a script.
 
 ## Run the checks
 
@@ -155,6 +149,21 @@ GitHub runs the same checks after every push.
 
 Commands start with `python -m` because Windows Smart App Control blocks the small `.exe` files
 that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allows.md) explains it.
+
+## The demo website
+
+The demo lets people look around without installing anything. It shows the app's own pages, so a
+change to a page shows up in the demo too. `frontend/demo/backend.ts` answers the requests of the
+pages from recorded samples. If you add a request to the app, add an answer there. Until then the
+demo says that this part is missing.
+
+```powershell
+cd C:\dev\episteme\frontend
+npm.cmd run build:demo
+```
+
+The result is in `frontend/demo/dist`. Nothing publishes it by itself. All sample papers have a CC BY
+or CC0 licence, and `backend/demo/record.py` checks that.
 
 ## Where things are
 
@@ -179,6 +188,10 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/profile.py` | Makes profiles and answers questions |
 | `backend/src/episteme/compare.py` | Compares papers and counts what they share |
 | `backend/src/episteme/compare_list.py` | The comparison list |
+| `backend/src/episteme/trends.py` | Makes a report about the trends in a topic |
+| `backend/src/episteme/trends_count.py` | Counts methods, datasets, themes and countries in many abstracts |
+| `backend/src/episteme/trends_ideas.py` | Suggests where a gap may be |
+| `backend/src/episteme/trends_words.py` | The lists of names to look for |
 | `backend/src/episteme/links.py` | Finds the paper's ID in a link |
 | `backend/src/episteme/openalex.py` | Talks to OpenAlex |
 | `backend/src/episteme/user_keys.py`, `keys.py` | Save the user's own keys safely |
@@ -197,6 +210,8 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `frontend/src/MorePapers.tsx`, `KeyForm.tsx` | Ask for the user's own free keys |
 | `frontend/src/FieldWarning.tsx`, `fields.ts` | Warn when papers are from different fields |
 | `frontend/src/ComparisonPage.tsx` | The charts of one comparison |
+| `frontend/src/TrendsPage.tsx`, `TrendReportPage.tsx` | Choose a topic, and the report about it |
+| `frontend/src/TrendCharts.tsx`, `TrendEvidence.tsx` | The charts of a report, and the papers behind them |
 | `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |
 | `frontend/src/library.ts`, `LibraryProvider.tsx` | Tell every part of the page what is saved |
 | `frontend/src/Choices.tsx` | The boxes to tick for collections and tags |
@@ -204,9 +219,13 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `frontend/src/Citations.tsx` | Shows citations to copy or download |
 | `frontend/src/PaperCard.tsx`, `PaperActions.tsx` | One paper, with its buttons |
 | `frontend/src/UploadedPaper.tsx` | An uploaded PDF, and the form to correct its paper |
+| `frontend/src/useKeepFocus.ts` | Keeps a keyboard user's place while a button is off |
 | `frontend/src/api.ts` | Sends the page's requests to the backend |
 | `frontend/src/health.ts` | Asks the backend for its health |
+| `frontend/demo/` | The demo website: the same pages, with recorded answers instead of a backend |
+| `backend/demo/record.py` | Records those answers by running Episteme. Not part of the program |
+| `docs/install.md` | The install guide for users |
 | `docs/decisions/` | Why we chose what we chose |
 
-Your data is kept outside the project, in `%LOCALAPPDATA%\Episteme`: the database is `episteme.db`,
+Your data is kept outside the project. On Windows it is in `%LOCALAPPDATA%\Episteme`: the database is `episteme.db`,
 and your PDFs are in the `pdfs` folder.

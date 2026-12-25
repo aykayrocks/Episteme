@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
@@ -25,6 +25,7 @@ from episteme.openalex import (
     SearchRequest,
     SearchResult,
     Sort,
+    standard_words,
 )
 from episteme.pdf import delete_pdf
 
@@ -75,6 +76,8 @@ class SearchReply(BaseModel):
     found_by: Literal["words", "link"]
     total: int
     has_more: bool
+    # Few titles had all the words, so we looked in the abstracts too.
+    in_abstracts: bool
     papers: list[PaperReply]
 
 
@@ -106,7 +109,7 @@ def search(
             total, papers = _remember(
                 session, folder, f"{wanted.kind}:{wanted.value}", lambda: _look_up(openalex, wanted)
             )
-            has_more = False
+            has_more = in_abstracts = False
         else:
             author_name = " ".join((author or "").split())
             details = SearchRequest(
@@ -121,13 +124,20 @@ def search(
                 has_pdf=has_pdf,
                 has_abstract=has_abstract,
             )
-            name = json.dumps(asdict(details) | {"words": wanted.text.lower()}, sort_keys=True)
-            total, papers = _remember(session, folder, name, lambda: openalex.search(details))
+            if sort != "best":
+                # These orders look in titles only, because an abstract often names the words in
+                # passing. If that finds less than one page, the abstracts are worth it.
+                in_titles, _ = _search_words(session, folder, openalex, replace(details, page=1))
+                if in_titles < PAGE_SIZE:
+                    details = replace(details, in_abstracts=True)
+            in_abstracts = details.in_abstracts
+            total, papers = _search_words(session, folder, openalex, details)
             has_more = page < LAST_PAGE and page * PAGE_SIZE < total
         return SearchReply(
             found_by="link" if isinstance(wanted, Identifier) else "words",
             total=total,
             has_more=has_more,
+            in_abstracts=in_abstracts,
             papers=[PaperReply.model_validate(paper) for paper in papers],
         )
 
@@ -170,6 +180,13 @@ def find_missing_fields(request: Request) -> None:
             for paper in papers:
                 paper.field_ids = found.get(paper.openalex_id or "", [])
             session.commit()
+
+
+def _search_words(
+    session: Session, folder: Path, openalex: OpenAlex, details: SearchRequest
+) -> tuple[int, list[Paper]]:
+    name = json.dumps(asdict(details) | {"words": standard_words(details.words)}, sort_keys=True)
+    return _remember(session, folder, name, lambda: openalex.search(details))
 
 
 def _look_up(openalex: OpenAlex, identifier: Identifier) -> SearchResult:

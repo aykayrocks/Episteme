@@ -1,18 +1,26 @@
+import { useId } from 'react'
 import type { Paper } from './api.ts'
 import { useLibrary } from './library.ts'
 import { PaperActions } from './PaperActions.tsx'
 
 const SHOWN_AUTHORS = 3
 
-type Props = { paper: Paper; onRemoved?: () => void }
+type Props = {
+  paper: Paper
+  /** True on the paper's own page, which needs no link to itself. */
+  isOpen?: boolean
+  onRemoved?: () => void
+}
 
-export function PaperCard({ paper: given, onRemoved }: Props) {
+export function PaperCard({ paper: given, isOpen, onRemoved }: Props) {
   const paper = useLibrary().withLatest(given)
+  // A screen reader says the title after the name of each button: "Save, Clean air".
+  const title = useId()
   const facts = [listAuthors(paper.authors), paper.year, paper.venue].filter(Boolean)
 
   return (
     <article>
-      <h2>{paper.url ? <PaperLink href={paper.url}>{paper.title}</PaperLink> : paper.title}</h2>
+      <h2 id={title}>{paper.url ? <PaperLink href={paper.url}>{paper.title}</PaperLink> : paper.title}</h2>
       {paper.is_retracted && (
         <p className="problem">Retracted: this paper was withdrawn. Do not rely on it.</p>
       )}
@@ -26,7 +34,11 @@ export function PaperCard({ paper: given, onRemoved }: Props) {
         <p className="facts">No abstract available.</p>
       )}
       <p className="facts">
-        <a href={`#paper/${paper.id}`}>{paper.has_profile ? 'Open profile' : 'Understand it'}</a>
+        {!isOpen && (
+          <a href={`#paper/${paper.id}`} aria-describedby={title}>
+            {paper.has_profile ? 'Open profile' : 'Understand it'}
+          </a>
+        )}
         {paper.cited_by_count !== null && (
           <span>
             Cited {paper.cited_by_count.toLocaleString('en')}{' '}
@@ -45,7 +57,7 @@ export function PaperCard({ paper: given, onRemoved }: Props) {
       </p>
       {paper.tags.length > 0 && <p className="facts">Tags: {paper.tags.join(', ')}</p>}
       {paper.note && <p className="note">{paper.note}</p>}
-      <PaperActions paper={paper} onRemoved={onRemoved} />
+      <PaperActions paper={paper} titleId={title} onRemoved={onRemoved} />
     </article>
   )
 }

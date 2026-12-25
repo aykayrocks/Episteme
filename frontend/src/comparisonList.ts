@@ -25,15 +25,15 @@ const SOURCES = {
   found: 'Full paper',
   online: 'Free online: Episteme will get the full paper',
   refused: 'Abstract only: Episteme could not download the free PDF',
-  none: 'Abstract only: no free PDF is known',
+  none: 'Abstract only: no free copy is known',
 }
 
 export function describe(paper: Paper): string {
   const field = paper.field_ids?.[0]
   const facts = [paper.year, field === undefined ? 'Field unknown' : nameField(field)]
-  if (!isReadable(paper)) facts.push('Cannot be read: no abstract, and you have not added its PDF')
+  if (!isReadable(paper)) facts.push('Cannot be read yet: no abstract and no PDF')
   else {
-    if (paper.has_profile) facts.push('Has a profile')
+    if (paper.has_profile) facts.push('Profile ready')
     facts.push(SOURCES[paper.full_text])
   }
   if (paper.is_retracted) facts.push('Retracted: do not rely on it')

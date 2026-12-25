@@ -3,6 +3,9 @@
   --text: light-dark(#1d2327, #e6e9eb);
   --quiet: light-dark(#59636b, #a3adb5);
   --line: light-dark(#dce1e5, #353c42);
+  /* Edges of boxes and buttons. Three times as light or dark as what is around them, so that
+     people with weak eyesight can see where to click. */
+  --edge: light-dark(#7f8a93, #747e87);
   --surface: light-dark(#ffffff, #1f2529);
   --page: light-dark(#f6f7f8, #161a1d);
   --accent: light-dark(#0b5c78, #7cc7e2);
@@ -13,7 +16,13 @@
   background: var(--page);
 }
 
-main {
+/* The focus goes here when another page opens. A line around the whole page would say nothing. */
+main:focus-visible,
+h2:focus-visible {
+  outline: none;
+}
+
+.app {
   max-width: 46rem;
   margin: 2.5rem auto;
   padding: 0 1rem;
@@ -33,13 +42,19 @@ a {
   color: var(--accent);
 }
 
+/* The words after the slash are for screen readers. */
+a[target='_blank']::after {
+  content: ' ↗';
+  content: ' ↗' / ' (opens in a new tab)';
+}
+
 input,
 select,
 textarea,
 button {
   font: inherit;
   color: inherit;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 0.4rem;
   background: var(--surface);
   padding: 0.5rem 0.75rem;
@@ -90,6 +105,7 @@ button:disabled {
 
 .filters label {
   display: flex;
+  max-width: 100%;
   align-items: center;
   gap: 0.4rem;
   font-size: 0.9rem;
@@ -98,6 +114,7 @@ button:disabled {
 
 .filters input,
 .filters select {
+  min-width: 0;
   padding: 0.3rem 0.5rem;
 }
 
@@ -138,13 +155,15 @@ button:disabled {
 
 nav {
   display: flex;
-  gap: 1.5rem;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
   margin-bottom: 1.5rem;
   border-bottom: 1px solid var(--line);
 }
 
 nav a {
-  padding-bottom: 0.5rem;
+  padding: 0.25rem 0 0.5rem;
+  white-space: nowrap;
   text-decoration: none;
   color: var(--quiet);
 }
@@ -312,6 +331,7 @@ article h2 {
 
 summary {
   cursor: pointer;
+  padding: 0.1rem 0;
   color: var(--accent);
   font-size: 0.9rem;
 }
@@ -422,11 +442,17 @@ legend {
   list-style: none;
   margin: 0.5rem 0 0;
   padding: 0 1rem;
-  max-height: 24rem;
-  overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 0.5rem;
+}
+
+/* Only where there is room for a list that scrolls inside a page that scrolls. */
+@media (min-width: 40rem) and (min-height: 40rem) {
+  .long {
+    max-height: 24rem;
+    overflow-y: auto;
+  }
 }
 
 .picks li + li {
@@ -550,7 +576,7 @@ legend {
 
 @media (max-width: 30rem) {
   nav {
-    gap: 1rem;
+    gap: 0 1rem;
     font-size: 0.95rem;
   }
 
@@ -572,4 +598,247 @@ legend {
   margin: 0.5rem 0;
   padding-left: 1.25rem;
   overflow-wrap: anywhere;
+}
+
+/* Trends */
+.trend-report {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0;
+}
+
+.trend-report .facts {
+  display: block;
+}
+
+.trend-years {
+  margin: 1rem 0;
+}
+
+.trend-columns {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.trend-column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-column:hover .trend-bar {
+  opacity: 0.75;
+}
+
+.trend-bar {
+  width: 100%;
+  max-width: 2.5rem;
+  background: var(--accent);
+  border-radius: 4px 4px 0 0;
+}
+
+.trend-unfinished {
+  background: color-mix(in oklab, var(--accent) 45%, var(--page));
+}
+
+/* A fixed height keeps all columns on one line, also when a label is left out. */
+.trend-value,
+.trend-year {
+  height: 1.3rem;
+  white-space: nowrap;
+  color: var(--quiet);
+}
+
+.trend-year {
+  width: 100%;
+  text-align: center;
+  border-top: 1px solid var(--line);
+}
+
+.trend-years table {
+  font-size: 0.9rem;
+  border-spacing: 1rem 0.2rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-idea {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.trend-idea h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.trend-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(5, 3.6rem) 3.8rem;
+  align-items: center;
+  gap: 2px;
+  color: var(--text);
+  list-style: none;
+}
+
+.trend-row::-webkit-details-marker {
+  display: none;
+}
+
+.trend-row .bar-name {
+  text-align: left;
+  padding-right: 0.5rem;
+}
+
+.trend-row:hover .bar-name {
+  text-decoration: underline;
+}
+
+.trend-head {
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--quiet);
+}
+
+.trend-cell {
+  padding: 0.3rem 0;
+  text-align: center;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  /* Not the full strength, or the number would be hard to read in dark mode. */
+  background: color-mix(in oklab, var(--accent) calc(var(--strength) * 0.8), var(--surface));
+  border-radius: 2px;
+}
+
+.trend-rows details {
+  margin-bottom: 2px;
+}
+
+.trend-change {
+  padding-left: 0.4rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.trend-evidence {
+  margin: 0.4rem 0 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.trend-idea .trend-evidence {
+  padding: 0;
+  border: none;
+}
+
+.trend-evidence > p {
+  margin: 0 0 0.5rem;
+}
+
+.trend-evidence ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.trend-evidence li + li {
+  margin-top: 0.9rem;
+}
+
+.trend-evidence .link {
+  margin: 0;
+}
+
+.trend-bars {
+  list-style: none;
+  padding: 0;
+}
+
+.trend-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.15rem 0;
+}
+
+.trend-scroll {
+  /* Keeps the hidden texts for screen readers inside, or they would widen the page. */
+  position: relative;
+  overflow-x: auto;
+}
+
+.trend-grid {
+  border-spacing: 2px;
+}
+
+.trend-grid th {
+  font-weight: normal;
+  font-size: 0.9rem;
+}
+
+.trend-grid th[scope='row'] {
+  text-align: left;
+  padding-right: 0.75rem;
+}
+
+.trend-grid .trend-cell {
+  width: 3rem;
+  border: 1px solid transparent;
+  color: var(--text);
+  opacity: 1;
+}
+
+.trend-grid .trend-cell[aria-pressed='true'] {
+  border-color: var(--text);
+}
+
+@media (max-width: 40rem) {
+  .trend-row {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) 3.6rem;
+  }
+
+  .trend-row .bar-name {
+    grid-column: 1 / -1;
+    padding-top: 0.4rem;
+  }
+
+  .trend-column {
+    font-size: 0.65rem;
+  }
+
+  /* Every second number, so that they do not run into each other. The table has them all. */
+  .trend-column:nth-child(odd) :is(.trend-value, .trend-year) {
+    color: transparent;
+  }
+
+  .trend-head > :first-child {
+    display: none;
+  }
+}
+
+/* Windows has a mode with a few strong colours, which removes our own. Keep what has a meaning. */
+@media (forced-colors: active) {
+  .bar-fill,
+  .trend-bar {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  [aria-pressed='true'] {
+    color: HighlightText;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
 }

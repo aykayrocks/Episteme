@@ -222,3 +222,25 @@ test('exports the citations of the papers that are shown', async () => {
   expect(await screen.findByDisplayValue('Citations as ris')).toBeTruthy()
   expect(sentBodies.at(-1)).toEqual({ paper_ids: [1], format: 'ris' })
 })
+
+test('shows a big library 50 papers at a time', async () => {
+  papers = Array.from({ length: 120 }, (_, index) => ({ ...air, id: index + 1 }))
+  show()
+  await screen.findByRole('button', { name: 'Show 50 more' })
+  const count = () => screen.getAllByRole('article').length
+  expect(count()).toBe(50)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Show 50 more' }))
+  expect(count()).toBe(100)
+  fireEvent.click(screen.getByRole('button', { name: 'Show all 120' }))
+  expect(count()).toBe(120)
+  expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull()
+
+  cleanup() // The user opens a paper and comes back.
+  show()
+  await screen.findByRole('button', { name: 'Thesis (120)' })
+  expect(count()).toBe(120)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Thesis (120)' }))
+  expect(count()).toBe(50)
+})

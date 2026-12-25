@@ -25,7 +25,7 @@ test('says it is checking, then shows that everything works', async () => {
   render(<App />)
 
   expect(screen.getByText('Checking…')).toBeTruthy()
-  expect(await screen.findByText(/Database healthy \(structure version 0003\)/)).toBeTruthy()
+  expect(await screen.findByText('Episteme is running.')).toBeTruthy()
 })
 
 test('explains a database problem', async () => {
@@ -33,7 +33,7 @@ test('explains a database problem', async () => {
 
   render(<App />)
 
-  expect(await screen.findByText(/cannot read the database/)).toBeTruthy()
+  expect(await screen.findByText(/cannot open its database/)).toBeTruthy()
 })
 
 test.each([
@@ -44,7 +44,7 @@ test.each([
 
   render(<App />)
 
-  expect(await screen.findByText(/Cannot reach the backend/)).toBeTruthy()
+  expect(await screen.findByText(/Episteme has stopped/)).toBeTruthy()
 })
 
 test('recovers when the user checks again', async () => {
@@ -54,9 +54,9 @@ test('recovers when the user checks again', async () => {
     .mockResolvedValueOnce(reply(200, healthy))
   vi.stubGlobal('fetch', fetchStub)
   render(<App />)
-  await screen.findByText(/Cannot reach the backend/)
+  await screen.findByText(/Episteme has stopped/)
 
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
 
-  expect(await screen.findByText(/Database healthy/)).toBeTruthy()
+  expect(await screen.findByText('Episteme is running.')).toBeTruthy()
 })

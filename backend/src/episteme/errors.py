@@ -15,8 +15,20 @@ class KeyMissing(KeyRefused):
     """The user has not saved a key yet."""
 
 
+class Unreachable(SourceError):
+    """The computer is most likely offline."""
+
+
+class TooSlow(SourceError):
+    """The service took the question and never answered."""
+
+
 class LimitReached(SourceError):
     """The service allows no more requests for now."""
+
+
+class Busy(LimitReached):
+    """The service is only busy, so asking again soon can work."""
 
 
 def explain(error: SourceError) -> HTTPException:
