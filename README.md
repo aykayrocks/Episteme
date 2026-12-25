@@ -107,7 +107,7 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open <http://127.0.0.1:5173>. You should see a search box, and "Backend running. Database healthy" below it. Press `Ctrl+C` in
+Open <http://127.0.0.1:5173>. You should see a search box, and "Episteme is running" below it. Press `Ctrl+C` in
 a terminal to stop that program.
 
 You can search straight away. OpenAlex allows about 100 searches a day without a key and about
@@ -204,6 +204,7 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `frontend/src/Citations.tsx` | Shows citations to copy or download |
 | `frontend/src/PaperCard.tsx`, `PaperActions.tsx` | One paper, with its buttons |
 | `frontend/src/UploadedPaper.tsx` | An uploaded PDF, and the form to correct its paper |
+| `frontend/src/useKeepFocus.ts` | Keeps a keyboard user's place while a button is off |
 | `frontend/src/api.ts` | Sends the page's requests to the backend |
 | `frontend/src/health.ts` | Asks the backend for its health |
 | `docs/decisions/` | Why we chose what we chose |

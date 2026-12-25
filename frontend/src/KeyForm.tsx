@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Problem, saveKey, type Service } from './api.ts'
 
 const ABOUT: Record<Service, { name: string; page: string; why: ReactNode }> = {
@@ -24,14 +24,24 @@ const ABOUT: Record<Service, { name: string; page: string; why: ReactNode }> = {
   },
 }
 
-type Props = { service: Service; onSaved: () => void }
+type Props = {
+  service: Service
+  /** True if the form appears as the answer to a press, so that a screen reader goes to it. */
+  takesFocus?: boolean
+  onSaved: () => void
+}
 
 /** Asks for the user's own free key, only when they need it. */
-export function KeyForm({ service, onSaved }: Props) {
+export function KeyForm({ service, takesFocus = false, onSaved }: Props) {
   const [key, setKey] = useState('')
   const [message, setMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const { name, page, why } = ABOUT[service]
+  const heading = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    if (takesFocus) heading.current?.focus()
+  }, [takesFocus])
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -48,7 +58,9 @@ export function KeyForm({ service, onSaved }: Props) {
 
   return (
     <section className="panel" aria-labelledby={`${service}-key`}>
-      <h2 id={`${service}-key`}>Add your free {name} key</h2>
+      <h2 ref={heading} id={`${service}-key`} tabIndex={-1}>
+        Add your free {name} key
+      </h2>
       {why}
       <ol>
         <li>

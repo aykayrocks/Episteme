@@ -31,7 +31,7 @@ export function LibraryPage() {
       </>
     )
   }
-  if (!papers) return <p>Loading…</p>
+  if (!papers) return <p role="status">Loading…</p>
 
   // The chosen collection may have been deleted.
   const collection = collections.find((one) => one.id === chosen)
@@ -55,6 +55,7 @@ export function LibraryPage() {
 
   return (
     <>
+      <h2 className="for-screen-readers">My papers</h2>
       <div className="row" role="group" aria-label="Which papers to show">
         {views.map((one) => (
           <button

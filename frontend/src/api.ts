@@ -1,5 +1,6 @@
 // The backend has the same limit in uploads.py.
 const LARGEST_PDF = 50 * 1024 * 1024
+const STOPPED = 'Episteme has stopped. Start it again, then try once more.'
 
 /** One paper. It must match the PaperReply class in the backend's search.py. */
 export type Paper = {
@@ -290,7 +291,7 @@ async function ask<Reply>(address: string, options?: RequestInit): Promise<Reply
   try {
     response = await fetch(address, options)
   } catch {
-    throw new Problem('unreachable', 'Cannot reach the backend. Is it running?')
+    throw new Problem('unreachable', STOPPED)
   }
   // 204 means that it worked and there is nothing to send back.
   if (response.status === 204) return null as Reply
@@ -303,10 +304,10 @@ async function ask<Reply>(address: string, options?: RequestInit): Promise<Reply
     throw new Problem(body.detail.code, body.detail.message)
   }
   if (response.status === 502) {
-    throw new Problem('unreachable', 'Cannot reach the backend. Is it running?')
+    throw new Problem('unreachable', STOPPED)
   }
   if (response.status === 422) {
     throw new Problem('invalid', 'Check what you typed. Years need four digits.')
   }
-  throw new Problem('unknown', 'Something went wrong. The terminal shows the reason.')
+  throw new Problem('unknown', 'Something went wrong. The window that Episteme runs in shows the reason.')
 }

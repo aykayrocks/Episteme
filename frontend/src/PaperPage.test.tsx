@@ -209,3 +209,12 @@ test('empties the question box after an answer', async () => {
   await screen.findByRole('heading', { name: 'Who paid?' })
   await waitFor(() => expect(box.value).toBe(''))
 })
+
+test('does not say that a paper leaves something out when it read only the abstract', async () => {
+  const source = { kind: 'abstract' as const, is_partial: false }
+  current = { ...current, profile: { ...profile, source } }
+  show()
+
+  expect(await screen.findByText('Students kept a diary.')).toBeTruthy()
+  expect(part('Dataset').getByText('Not stated in the abstract.')).toBeTruthy()
+})

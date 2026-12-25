@@ -17,15 +17,17 @@ import { Citations } from './Citations.tsx'
 import { canTakeOff } from './comparisonList.ts'
 import { listTags, useLibrary } from './library.ts'
 import { ReadingProgress } from './ReadingProgress.tsx'
+import { useKeepFocus } from './useKeepFocus.ts'
 
-type Props = { paper: Paper; onRemoved?: () => void }
+type Props = { paper: Paper; titleId: string; onRemoved?: () => void }
 
 /** The buttons under a paper: save it, remove it, organise it and cite it. */
-export function PaperActions({ paper, onRemoved }: Props) {
+export function PaperActions({ paper, titleId, onRemoved }: Props) {
   const { papers, collections, reload } = useLibrary()
   const [open, setOpen] = useState<'collections' | 'tags' | 'citation' | null>(null)
   const [isBusy, setIsBusy] = useState(false)
   const [message, setMessage] = useState('')
+  useKeepFocus(isBusy)
 
   /** Do some work, then show its result everywhere. Resolves to true if it worked. */
   async function run(work: () => Promise<unknown>): Promise<boolean> {
@@ -82,13 +84,15 @@ export function PaperActions({ paper, onRemoved }: Props) {
     <div className="actions">
       <div className="row">
         {paper.is_saved ? (
-          <button type="button" className="small" disabled={isBusy} onClick={remove}>
+          <button type="button" className="small"
+ aria-describedby={titleId} disabled={isBusy} onClick={remove}>
             Remove
           </button>
         ) : (
           <button
             type="button"
             className="small"
+            aria-describedby={titleId}
             disabled={isBusy}
             onClick={() => void run(() => savePaper(paper.id))}
           >
@@ -99,6 +103,7 @@ export function PaperActions({ paper, onRemoved }: Props) {
         <button
           type="button"
           className="small"
+          aria-describedby={titleId}
           aria-pressed={paper.is_listed}
           disabled={isBusy}
           onClick={compare}
@@ -108,6 +113,7 @@ export function PaperActions({ paper, onRemoved }: Props) {
         <button
           type="button"
           className="small"
+          aria-describedby={titleId}
           aria-expanded={open === 'collections'}
           onClick={() => toggle('collections')}
         >
@@ -117,6 +123,7 @@ export function PaperActions({ paper, onRemoved }: Props) {
           <button
             type="button"
             className="small"
+            aria-describedby={titleId}
             aria-expanded={open === 'tags'}
             onClick={() => toggle('tags')}
           >
@@ -126,19 +133,23 @@ export function PaperActions({ paper, onRemoved }: Props) {
         <button
           type="button"
           className="small"
+          aria-describedby={titleId}
           aria-expanded={open === 'citation'}
           onClick={() => toggle('citation')}
         >
           Cite
         </button>
-        {paper.is_saved && (
-          <span className="facts">Saved{names.length > 0 && ` in ${names.join(', ')}`}</span>
-        )}
-        {paper.is_listed && (
-          <span className="facts">
-            On your <a href="#compare">comparison list</a>
-          </span>
-        )}
+        {/* Always on the page, because a screen reader only speaks up when its text changes. */}
+        <span role="status" className="row">
+          {paper.is_saved && (
+            <span className="facts">Saved{names.length > 0 && ` in ${names.join(', ')}`}</span>
+          )}
+          {paper.is_listed && (
+            <span className="facts">
+              On your <a href="#compare">comparison list</a>
+            </span>
+          )}
+        </span>
       </div>
 
       {paper.is_saved && (

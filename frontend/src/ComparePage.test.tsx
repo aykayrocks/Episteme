@@ -124,6 +124,8 @@ test('says what it costs, makes only the missing profiles, and saves nothing', a
 
   expect(await screen.findByText('This needs 2 Gemini requests')).toBeTruthy()
   expect(screen.getByText(/Cannot be read/)).toBeTruthy()
+  const leftOut = screen.getByText('Left out:').closest('p')
+  expect(leftOut?.textContent).toContain('Nothing to read')
   expect(sent).toEqual([])
   fireEvent.click(screen.getByRole('button', { name: 'Compare 2 papers' }))
 
@@ -207,7 +209,7 @@ test('shows the papers and quotes behind each bar', async () => {
   expect(within(bar).getByTitle('2 of 2 papers')).toBeTruthy()
   expect(within(bar).getByText('Its words: “ANOVA”')).toBeTruthy()
   expect(within(bar).getByText(/summary of it says “variance test”/)).toBeTruthy()
-  expect(screen.getByText('Less explored here: 1 found in only one paper')).toBeTruthy()
+  expect(screen.getByText('Less explored here: 1 method found in only one paper')).toBeTruthy()
 })
 
 test('can try again when the backend starts late', async () => {
@@ -232,6 +234,7 @@ test('says which papers it gets in full, and which only have an abstract', async
 
   expect(await screen.findAllByText(/Free online: Episteme will get the full paper/)).toHaveLength(2)
   expect(screen.getByText(/Episteme could not download the free PDF/)).toBeTruthy()
+  expect(screen.getByText('What does “Abstract only” mean?')).toBeTruthy()
   expect(screen.getByText(/first downloads the free papers for you/)).toBeTruthy()
   expect(screen.queryByText(/Do not send a paper that is secret/)).toBeNull()
   expect(screen.getByRole('button', { name: 'Compare 3 papers' })).toBeTruthy()

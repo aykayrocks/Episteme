@@ -13,6 +13,7 @@ import { useLibrary } from './library.ts'
 import { PaperCard } from './PaperCard.tsx'
 import { SearchFilters } from './SearchFilters.tsx'
 import { UploadedPaper } from './UploadedPaper.tsx'
+import { useKeepFocus } from './useKeepFocus.ts'
 
 type Results = {
   form: SearchForm
@@ -49,6 +50,7 @@ export function SearchPage() {
   const latest = useRef(0)
   const filePicker = useRef<HTMLInputElement>(null)
   const isBusy = busyWith !== null
+  useKeepFocus(isBusy)
 
   useEffect(() => {
     isKeySaved('openalex')
@@ -183,6 +185,7 @@ export function SearchPage() {
       {showKeyForm ? (
         <KeyForm
           service="openalex"
+          takesFocus
           onSaved={() => {
             setHasKey(true)
             setProblem(null)
