@@ -16,6 +16,7 @@ export type Paper = {
   is_retracted: boolean
   // The main field first. fields.ts has the names. null means that nobody looked it up yet.
   field_ids: number[] | null
+  // null for a paper that Episteme has only as text, without a PDF.
   file_name: string | null
   // Where the whole text comes from. "yours": the user's PDF. "found": a PDF that Episteme
   // downloaded. "online": a free copy that it will try to download. "refused": it tried, and no
@@ -40,7 +41,7 @@ export type Answer = {
 }
 
 /** What the AI read. It must match the Source class in the backend's profile.py. */
-type Source = { kind: 'pdf' | 'abstract'; is_partial: boolean }
+type Source = { kind: 'pdf' | 'text' | 'abstract'; is_partial: boolean }
 
 export type Question = { text: string; answer: Answer; source: Source }
 
@@ -74,7 +75,7 @@ export type Comparison = {
     papers: {
       id: number
       title: string
-      source: 'pdf' | 'abstract'
+      source: 'pdf' | 'text' | 'abstract'
       field_ids: number[] | null
       has_pdf: boolean
     }[]

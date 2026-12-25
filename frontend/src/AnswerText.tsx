@@ -46,7 +46,10 @@ export function Quotes({ quotes, pdfOf }: QuotesProps) {
 type PlaceProps = { page: number | null; section: string; pdfOf: number | null }
 
 function QuotePlace({ page, section, pdfOf }: PlaceProps) {
-  if (page === null) return 'From the abstract'
+  if (page === null) {
+    if (section === 'abstract') return 'From the abstract'
+    return `From the full text${UNKNOWN_SECTIONS.includes(section) ? '' : `, ${section}`}`
+  }
   const name = `Page ${page} of the PDF`
   return (
     <>

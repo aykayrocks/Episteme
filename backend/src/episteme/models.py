@@ -66,7 +66,8 @@ class Paper(Base):
     # OpenAlex's numbers for the fields, such as medicine. None means that we have not asked yet.
     field_ids: Mapped[list[int] | None] = mapped_column(JSON(none_as_null=True))
 
-    # The PDF, if we have one. The file is stored under its fingerprint (SHA-256).
+    # The PDF or text of the paper, if we have it, stored under its fingerprint (SHA-256). Only a
+    # PDF has a name.
     file_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     file_name: Mapped[str | None] = mapped_column(Text)
     # True if Episteme downloaded the PDF, and False if the user uploaded it.
@@ -114,8 +115,8 @@ class Paper(Base):
     def full_text(self) -> str:
         """Where the AI gets the text of the whole paper from.
 
-        "yours": the user's PDF. "found": a PDF that Episteme downloaded. "online": a free copy
-        that Episteme will try to download. "refused": it tried, and no website gave the PDF.
+        "yours": the user's PDF. "found": a PDF or text that Episteme downloaded. "online": a free
+        copy that Episteme will try to download. "refused": it tried, and no website gave one.
         "none": no free copy is known, so there is only the abstract.
         """
         if self.file_hash:

@@ -19,12 +19,15 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from episteme.errors import SourceError
+from episteme.manuscript import read_manuscript
 from episteme.models import Paper
 from episteme.openalex import OpenAlex
 from episteme.pdf import is_title_near_start, letters, read_clues
 from episteme.uploads import LARGEST_PDF, save_file
 
 MOST_COPIES = 4
+# In letters, without the subtitle. Many papers are just called "Introduction".
+SHORTEST_TITLE = 20
 MOST_SECONDS = 60  # For one paper, however many copies there are.
 # PubMed Central turns programs away from its website, and offers them this place instead.
 PMC = "https://pmc-oa-opendata.s3.amazonaws.com"
@@ -72,7 +75,8 @@ class FullText:
             else:
                 save_file(folder, file_hash, content)
                 paper.file_hash = file_hash
-                paper.file_name = f"{openalex_id}.pdf"
+                is_pdf = b"%PDF-" in content[:1024]
+                paper.file_name = f"{openalex_id}.pdf" if is_pdf else None
                 paper.is_file_found = True
             session.commit()
 
@@ -85,10 +89,15 @@ class FullText:
         # The free place of PubMed Central always answers, so it goes first.
         numbers = [match[1] for link in links if (match := PMC_ID.search(link))]
         end = monotonic() + MOST_SECONDS
-        for link in [*(f"PMC{one}" for one in dict.fromkeys(numbers)), *links][:MOST_COPIES]:
+        in_pmc = [f"PMC{one}" for one in dict.fromkeys(numbers)]
+        for link in [*in_pmc, *links][:MOST_COPIES]:
             if monotonic() > end:
                 break
             if content := self._try(link, title, end):
+                return content
+        # A text has no pages to point to, so a PDF is better.
+        for number in in_pmc[:1]:
+            if content := self._get_manuscript(number, title):
                 return content
         # This one takes from the user's free OpenAlex allowance, so it goes last.
         if is_kept and (address := self._openalex.own_copy(openalex_id)):
@@ -98,7 +107,7 @@ class FullText:
     def _try(self, link: str, title: str, end: float) -> bytes | None:
         host = urlsplit(link).hostname or link  # The rest of a link can hold a key.
         try:
-            address = self._find_in_pmc(link, title) if link.startswith("PMC") else link
+            address = self._find_in_pmc(link, title, "pdf_url") if link.startswith("PMC") else link
             content = self._download(address, end) if address else None
         except (httpx2.HTTPError, httpx2.InvalidURL, ValueError) as error:
             log.info("No free copy at %s: %s", host, type(error).__name__)
@@ -114,17 +123,28 @@ class FullText:
         is_right = is_title_near_start(title, clues.text) or letters(title) == letters(clues.title)
         return content if is_right else None
 
-    def _find_in_pmc(self, number: str, title: str) -> str | None:
+    def _get_manuscript(self, number: str, title: str) -> bytes | None:
+        """PubMed Central has many authors' own versions only as text."""
+        try:
+            address = self._find_in_pmc(number, title, "xml_url")
+            end = monotonic() + MOST_SECONDS
+            content = self._download(address, end, b"<article") if address else None
+        except (httpx2.HTTPError, httpx2.InvalidURL, ValueError) as error:
+            log.info("No text of %s: %s", number, type(error).__name__)
+            return None
+        return content if content and read_manuscript(content) else None
+
+    def _find_in_pmc(self, number: str, title: str, kind: str) -> str | None:
         reply = self._client.get(f"{PMC}/metadata/{number}.1.json")
         if reply.status_code != 200:
             return None
         about = reply.json()
-        if letters(about.get("title") or "") != letters(title):
+        if not _is_same_title(about.get("title") or "", title):
             return None
-        place = about.get("pdf_url") or ""  # Such as s3://pmc-oa-opendata/PMC1.1/PMC1.1.pdf
+        place = about.get(kind) or ""  # Such as s3://pmc-oa-opendata/PMC1.1/PMC1.1.pdf
         return place.replace("s3://pmc-oa-opendata", PMC, 1) if place.startswith("s3://") else None
 
-    def _download(self, address: str, end: float) -> bytes | None:
+    def _download(self, address: str, end: float, mark: bytes = b"%PDF-") -> bytes | None:
         with self._client.stream("GET", address) as reply:
             if reply.status_code != 200:
                 return None
@@ -132,11 +152,17 @@ class FullText:
             for piece in _limited(reply.iter_bytes(), end):
                 content += piece
                 # Often the answer is a web page that asks whether you are a person.
-                if len(content) >= 1024 and b"%PDF-" not in content[:1024]:
+                if len(content) >= 1024 and mark not in content[:1024]:
                     return None
                 if len(content) > LARGEST_PDF:
                     return None
-        return bytes(content) if b"%PDF-" in content[:1024] else None
+        return bytes(content) if mark in content[:1024] else None
+
+
+def _is_same_title(one: str, other: str) -> bool:
+    """One of the two may leave out the subtitle."""
+    short, long = sorted((letters(one), letters(other)), key=len)
+    return short == long or (len(short) >= SHORTEST_TITLE and long.startswith(short))
 
 
 def _limited(pieces: Iterator[bytes], end: float) -> Iterator[bytes]:

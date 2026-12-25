@@ -52,7 +52,7 @@ class PaperReply(BaseModel):
     cited_by_count: int | None
     is_retracted: bool
     field_ids: list[int] | None
-    # The name of the PDF, if we have one.
+    # The name of the PDF, if we have one. A text from PubMed Central has none.
     file_name: str | None
     is_saved: bool
     is_listed: bool  # On the comparison list.

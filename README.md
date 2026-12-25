@@ -27,8 +27,9 @@ pages, looks for the paper's ID, and asks OpenAlex about that ID only.
 When you ask for a profile:
 
 1. If you have not uploaded a PDF, `full_text.py` downloads the free copy, if there is one. It tries
-   PubMed Central and the websites that OpenAlex lists, and then OpenAlex's own copy. It keeps a PDF
-   only if it begins with the title of the paper. If no website helps, the AI reads the abstract, and
+   PubMed Central and the websites that OpenAlex lists, and then OpenAlex's own copy. Some authors'
+   own versions are in PubMed Central only as text, for text mining, and `manuscript.py` reads those.
+   Episteme keeps a file only if it has the title of the paper. If no website helps, the AI reads the abstract, and
    the page says so.
 2. The backend turns the PDF into clean sentences. Each one knows its page and its section.
 3. `finder.py` chooses which sentences the AI reads. For nearly every paper that is all of them. A
@@ -160,6 +161,7 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/uploads.py` | Keeps uploaded PDFs and finds which paper each one is |
 | `backend/src/episteme/library.py` | Saves papers and groups them into collections |
 | `backend/src/episteme/full_text.py` | Finds and downloads the free PDF of a paper |
+| `backend/src/episteme/manuscript.py` | Reads a paper that PubMed Central has only as text |
 | `backend/src/episteme/pdf.py` | Reads the raw text of a PDF |
 | `backend/src/episteme/paper_text.py` | Turns raw text into clean paragraphs with page numbers |
 | `backend/src/episteme/sections.py` | Recognises headings such as "Methods" |
