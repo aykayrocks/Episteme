@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { changeCollection, deleteCollection, Problem, type Collection, type Paper } from './api.ts'
 import { AnswerText } from './AnswerText.tsx'
-import { useLibrary } from './library.ts'
+import { Citations } from './Citations.tsx'
+import { listTags, useLibrary } from './library.ts'
 import { PaperCard } from './PaperCard.tsx'
 
-type View = 'all' | 'pdfs' | 'methods' | number // A number is the ID of a collection.
+type View = 'all' | 'reading' | 'finished' | 'pdfs' | 'methods' | number // A number is the ID of a collection.
 
 type Order = 'saved' | 'newest' | 'cited' | 'title'
 
@@ -12,6 +13,8 @@ export function LibraryPage() {
   const { papers, collections, problem, reload } = useLibrary()
   const [order, setOrder] = useState<Order>('saved')
   const [chosen, setChosen] = useState<View>('all')
+  const [chosenTag, setChosenTag] = useState('')
+  const [isCiting, setIsCiting] = useState(false)
 
   // The backend may have started after the page did.
   useEffect(() => {
@@ -33,12 +36,18 @@ export function LibraryPage() {
   // The chosen collection may have been deleted.
   const collection = collections.find((one) => one.id === chosen)
   const view = typeof chosen === 'number' && !collection ? 'all' : chosen
+  // The last paper with the chosen tag may have lost it.
+  const tags = listTags(papers)
+  const tag = tags.includes(chosenTag) ? chosenTag : ''
   const shown = sortPapers(
-    papers.filter((paper) => belongs(paper, view)),
+    papers.filter((paper) => belongs(paper, view) && (!tag || paper.tags.includes(tag))),
     order,
+    view,
   )
   const views: { view: View; name: string }[] = [
     { view: 'all', name: 'All papers' },
+    { view: 'reading', name: 'Reading list' },
+    { view: 'finished', name: 'Finished' },
     { view: 'pdfs', name: 'Your PDFs' },
     { view: 'methods', name: 'Saved methodologies' },
     ...collections.map((one) => ({ view: one.id, name: one.name })),
@@ -62,22 +71,44 @@ export function LibraryPage() {
 
       {collection && <CollectionHeader key={collection.id} collection={collection} />}
 
-      {shown.length > 1 && (
-        <div className="filters">
+      <div className="filters">
+        {shown.length > 1 && (
           <label>
             Sort by
             <select value={order} onChange={(event) => setOrder(event.target.value as Order)}>
-              <option value="saved">Last saved</option>
+              <option value="saved">{nameUsualOrder(view)}</option>
               <option value="newest">Newest</option>
               <option value="cited">Most cited</option>
               <option value="title">Title</option>
             </select>
           </label>
-        </div>
-      )}
+        )}
+        {tags.length > 0 && (
+          <label>
+            Tag
+            <select value={tag} onChange={(event) => setChosenTag(event.target.value)}>
+              <option value="">All</option>
+              {tags.map((one) => (
+                <option key={one}>{one}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {shown.length > 0 && (
+          <button
+            type="button"
+            className="small"
+            aria-expanded={isCiting}
+            onClick={() => setIsCiting(!isCiting)}
+          >
+            Export citations ({shown.length})
+          </button>
+        )}
+      </div>
+      {isCiting && shown.length > 0 && <Citations paperIds={shown.map((paper) => paper.id)} />}
 
       {shown.length === 0 ? (
-        <p>{explainEmpty(view)}</p>
+        <p>{tag ? `No paper here has the tag “${tag}”.` : explainEmpty(view)}</p>
       ) : (
         <ol className="papers">
           {shown.map((paper) => (
@@ -96,9 +127,20 @@ export function LibraryPage() {
   )
 }
 
+function nameUsualOrder(view: View): string {
+  if (view === 'reading') return 'What to read next'
+  return view === 'finished' ? 'Last finished' : 'Last saved'
+}
+
 /** The backend already sends the last saved paper first. A paper without a year goes last. */
-function sortPapers(papers: Paper[], order: Order): Paper[] {
-  if (order === 'saved') return papers
+function sortPapers(papers: Paper[], order: Order, view: View): Paper[] {
+  if (order === 'saved') {
+    if (view === 'finished') return papers.toSorted((a, b) => compareDates(b, a))
+    if (view !== 'reading') return papers
+    // What the user is reading now, then what has waited longest.
+    const rank = (paper: Paper) => (paper.reading_status === 'reading' ? 0 : 1)
+    return papers.toSorted((a, b) => rank(a) - rank(b) || compareDates(a, b))
+  }
   return papers.toSorted((a, b) => {
     if (order === 'title') return a.title.localeCompare(b.title)
     if (order === 'newest') return (b.year ?? 0) - (a.year ?? 0)
@@ -106,8 +148,14 @@ function sortPapers(papers: Paper[], order: Order): Paper[] {
   })
 }
 
+function compareDates(a: Paper, b: Paper): number {
+  return Date.parse(a.reading_since ?? '') - Date.parse(b.reading_since ?? '')
+}
+
 function belongs(paper: Paper, view: View): boolean {
   if (view === 'all') return true
+  if (view === 'reading') return ['to_read', 'reading'].includes(paper.reading_status ?? '')
+  if (view === 'finished') return paper.reading_status === 'finished'
   if (view === 'pdfs') return paper.full_text === 'yours'
   if (view === 'methods') return paper.saved_method !== null
   return paper.collection_ids.includes(view)
@@ -115,6 +163,10 @@ function belongs(paper: Paper, view: View): boolean {
 
 function explainEmpty(view: View): string {
   if (view === 'all') return 'Nothing here yet. Find a paper and press Save, or upload a PDF.'
+  if (view === 'reading') {
+    return 'Your reading list is empty. Under a saved paper, set Reading to “To read”.'
+  }
+  if (view === 'finished') return 'You have not finished a paper yet.'
   if (view === 'pdfs') return 'You have not uploaded a PDF yet.'
   if (view === 'methods') return 'Open the profile of a paper to save its methodology here.'
   return 'This collection is empty. Press Collections under a paper to add it.'

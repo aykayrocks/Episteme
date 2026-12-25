@@ -24,6 +24,10 @@ const paper: Paper = {
   has_profile: false,
   note: null,
   saved_method: null,
+  tags: [],
+  reading_status: null,
+  reading_page: null,
+  reading_since: null,
   field_ids: [17],
 }
 const nothing: Answer = { state: 'not_stated', text: '', quotes: [] }

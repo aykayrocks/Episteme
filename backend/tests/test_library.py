@@ -119,3 +119,57 @@ def test_the_update_bookmarks_papers_kept_before(engine: Engine) -> None:
     with Session(engine) as session:
         kept = session.scalars(select(Paper.title).where(Paper.bookmarked_at.is_not(None)))
         assert set(kept) == {"PDF", "Collected"}
+
+
+def test_tags_have_one_spelling(client: TestClient, papers: list[int]) -> None:
+    first, second, _ = papers
+    reply = client.put(f"/api/papers/{first}/tags", json={"tags": ["NLP", " deep  learning "]})
+    assert reply.json()["tags"] == ["deep learning", "NLP"]
+    assert reply.json()["is_saved"] is True
+
+    reply = client.put(f"/api/papers/{second}/tags", json={"tags": ["nlp", "Nlp", "Sleep"]})
+    assert reply.json()["tags"] == ["NLP", "Sleep"]
+
+    assert client.put(f"/api/papers/{first}/tags", json={"tags": [" "]}).status_code == 422
+    assert client.put(f"/api/papers/{first}/tags", json={"tags": []}).json()["tags"] == []
+
+
+def test_remembers_reading_progress(client: TestClient, papers: list[int]) -> None:
+    address = f"/api/papers/{papers[0]}/reading"
+    planned = client.put(address, json={"status": "to_read"}).json()
+    assert (planned["reading_status"], planned["is_saved"]) == ("to_read", True)
+
+    started = client.put(address, json={"status": "reading", "page": 4}).json()
+    assert started["reading_page"] == 4
+    assert started["reading_since"] > planned["reading_since"]
+    # Another page is not another status, so the paper keeps its place in the list.
+    later = client.put(address, json={"status": "reading", "page": 9}).json()
+    assert later["reading_since"] == started["reading_since"]
+
+    stopped = client.put(address, json={"status": None, "page": 9}).json()
+    assert (stopped["reading_status"], stopped["reading_page"]) == (None, None)
+    assert client.put(address, json={"status": "burnt"}).status_code == 422
+    assert client.put(address, json={"status": "reading", "page": 0}).status_code == 422
+
+
+def test_removing_a_paper_forgets_tags_and_progress(client: TestClient, papers: list[int]) -> None:
+    client.put(f"/api/papers/{papers[0]}/tags", json={"tags": ["Sleep"]})
+    client.put(f"/api/papers/{papers[0]}/reading", json={"status": "reading", "page": 2})
+    client.delete(f"/api/papers/{papers[0]}/saved")
+
+    again = client.put(f"/api/papers/{papers[0]}/saved").json()
+
+    assert (again["tags"], again["reading_status"], again["reading_page"]) == ([], None, None)
+
+
+def test_joining_two_records_keeps_tags_and_progress() -> None:
+    kept = Paper(title="A", authors=[], tags=["Sleep"])
+    other = Paper(title="A", authors=[], tags=["Sleep", "Memory"])
+    other.reading_status, other.reading_page = "reading", 5
+    kept.take_over(other)
+    assert (kept.tags, kept.reading_status, kept.reading_page) == (
+        ["Sleep", "Memory"],
+        "reading",
+        5,
+    )
+    assert not other.tags

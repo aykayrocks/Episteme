@@ -50,6 +50,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       has_profile: false,
       note: null,
       saved_method: null,
+      tags: [],
+      reading_status: null,
+      reading_page: null,
+      reading_since: null,
     }
     const withLatest = (paper: Paper) =>
       papers ? (known.get(paper.id) ?? { ...paper, ...notKept, full_text: withoutPdf(paper) }) : paper

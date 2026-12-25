@@ -17,6 +17,12 @@ export type Library = {
 
 export const LibraryContext = createContext<Library | null>(null)
 
+/** Every tag in use, in alphabetical order. */
+export function listTags(papers: Paper[] | null): string[] {
+  const tags = new Set((papers ?? []).flatMap((paper) => paper.tags))
+  return [...tags].sort((a, b) => a.localeCompare(b))
+}
+
 export function useLibrary(): Library {
   const library = useContext(LibraryContext)
   if (!library) throw new Error('useLibrary needs a LibraryProvider around it.')

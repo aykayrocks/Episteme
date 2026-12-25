@@ -27,6 +27,10 @@ function makePaper(id: number, title: string, change: Partial<Paper> = {}): Pape
     has_profile: false,
     note: null,
     saved_method: null,
+    tags: [],
+    reading_status: null,
+    reading_page: null,
+    reading_since: null,
     field_ids: [17],
     ...change,
   }
