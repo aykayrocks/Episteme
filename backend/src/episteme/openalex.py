@@ -22,7 +22,7 @@ PAGE_SIZE = 20
 MOST_IDS = 100  # OpenAlex accepts no more IDs than this at once.
 FIELDS = (
     "id,doi,title,authorships,publication_year,primary_location,best_oa_location,locations,"
-    "cited_by_count,is_retracted,abstract_inverted_index,topics"
+    "cited_by_count,is_retracted,abstract_inverted_index,topics,type,biblio"
 )
 
 Sort = Literal["best", "newest", "cited"]
@@ -58,6 +58,7 @@ class PaperRecord:
     cited_by_count: int | None
     is_retracted: bool
     field_ids: list[int]  # OpenAlex numbers its 26 fields from 11 to 36. The main one is first.
+    publication: dict[str, str]  # Details for a citation. models.py lists them.
 
 
 @dataclass(frozen=True)
@@ -245,7 +246,17 @@ def read_work(work: dict[str, Any]) -> PaperRecord:
         cited_by_count=work.get("cited_by_count"),
         is_retracted=bool(work.get("is_retracted")),
         field_ids=_read_fields(work.get("topics")),
+        publication=_read_publication(work),
     )
+
+
+def _read_publication(work: dict[str, Any]) -> dict[str, str]:
+    biblio = work.get("biblio") or {}
+    details = {
+        "type": work.get("type"),
+        **{name: biblio.get(name) for name in ("volume", "issue", "first_page", "last_page")},
+    }
+    return {name: str(value) for name, value in details.items() if value}
 
 
 def _read_fields(topics: list[dict[str, Any]] | None) -> list[int]:

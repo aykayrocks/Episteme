@@ -24,6 +24,10 @@ const air: Paper = {
   has_profile: false,
   note: null,
   saved_method: null,
+  tags: [],
+  reading_status: null,
+  reading_page: null,
+  reading_since: null,
   field_ids: [17],
 }
 const draft: Paper = {
@@ -40,14 +44,22 @@ const thesis: Collection = { id: 5, name: 'Thesis', description: 'Chapter 2' }
 let papers: Paper[]
 let collections: Collection[]
 let changes: string[]
+let sentBodies: unknown[]
 
 beforeEach(() => {
   papers = [draft, air]
   collections = [thesis]
   changes = []
+  sentBodies = []
   vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
     const method = options?.method ?? 'GET'
     if (method !== 'GET') changes.push(`${method} ${address}`)
+    if (options?.body) sentBodies.push(JSON.parse(String(options.body)))
+    if (address === '/api/citations') {
+      const { format } = sentBodies.at(-1) as { format: string }
+      const reply = { text: `Citations as ${format}`, incomplete: ['Clean air'], problem: null }
+      return Promise.resolve(Response.json(reply))
+    }
     if (address === '/api/comparison-list') return Promise.resolve(Response.json([]))
     if (method === 'GET') {
       return Promise.resolve(Response.json(address === '/api/papers' ? papers : collections))
@@ -151,4 +163,62 @@ test('can try again when the backend starts late', async () => {
   fireEvent.click(again)
 
   expect(await screen.findByText('My draft')).toBeTruthy()
+})
+
+test('shows the reading list with the current paper first', async () => {
+  const waiting = { ...air, reading_status: 'to_read' as const, reading_since: '2026-01-01T00:00' }
+  const later = { ...air, id: 3, title: 'Later', reading_status: 'to_read' as const }
+  const current = { ...draft, reading_status: 'reading' as const, reading_page: 4 }
+  papers = [
+    { ...later, reading_since: '2026-02-01T00:00' },
+    waiting,
+    { ...current, reading_since: '2026-03-01T00:00' },
+    { ...air, id: 4, title: 'Done', reading_status: 'finished', reading_since: '2026-01-01T00:00' },
+  ]
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Reading list (3)' }))
+  expect(shownTitles()).toEqual(['My draft', 'Clean air', 'Later'])
+  expect((screen.getByLabelText('I am on page') as HTMLInputElement).value).toBe('4')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Finished (1)' }))
+  expect(shownTitles()).toEqual(['Done'])
+})
+
+test('saves the reading status and the page', async () => {
+  papers = [{ ...draft, reading_status: 'reading', reading_page: 4 }]
+  show()
+  const page = await screen.findByLabelText('I am on page')
+  fireEvent.change(page, { target: { value: '12' } })
+  expect(sentBodies).toEqual([])
+  fireEvent.blur(page)
+  await waitFor(() => expect(sentBodies).toEqual([{ status: 'reading', page: 12 }]))
+
+  await waitFor(() => expect(screen.getByLabelText('Reading').hasAttribute('disabled')).toBe(false))
+  fireEvent.change(screen.getByLabelText('Reading'), { target: { value: 'finished' } })
+  await waitFor(() => expect(sentBodies[1]).toMatchObject({ status: 'finished' }))
+  expect(changes[1]).toBe('PUT /api/papers/2/reading')
+})
+
+test('filters by tag, and offers the tags of other papers', async () => {
+  papers = [{ ...draft, tags: ['Sleep'] }, air]
+  show()
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Tags' }))[1])
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Sleep' }))
+  await waitFor(() => expect(sentBodies).toEqual([{ tags: ['Sleep'] }]))
+  expect(changes).toEqual(['PUT /api/papers/1/tags'])
+
+  fireEvent.change(screen.getByLabelText('Tag'), { target: { value: 'Sleep' } })
+  expect(shownTitles()).toEqual(['My draft'])
+})
+
+test('exports the citations of the papers that are shown', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Thesis (1)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Export citations (1)' }))
+  expect(await screen.findByDisplayValue('Citations as apa')).toBeTruthy()
+  expect(screen.getByText(/does not know the authors or the year of: Clean air/)).toBeTruthy()
+
+  fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'ris' } })
+  expect(await screen.findByDisplayValue('Citations as ris')).toBeTruthy()
+  expect(sentBodies.at(-1)).toEqual({ paper_ids: [1], format: 'ris' })
 })
