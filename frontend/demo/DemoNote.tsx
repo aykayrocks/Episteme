@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { samples } from './samples.ts'
+import { loadTrends, samples, type Licence } from './samples.ts'
 
 const EXAMPLE = samples.comparison.result.papers[0].id
 
-const LICENCES = {
+const LICENCES: Record<Licence, string> = {
   'CC BY': 'https://creativecommons.org/licenses/by/4.0/',
   CC0: 'https://creativecommons.org/publicdomain/zero/1.0/',
 }
@@ -45,6 +45,9 @@ export function DemoNote() {
           for the proof behind it.
         </li>
         <li>
+          <a href="#trends/1">See how a topic changes over ten years</a>, and where a gap may be.
+        </li>
+        <li>
           <a href="#compare">Compare a few yourself</a>, or <a href="#">search the samples</a>.
         </li>
       </ol>
@@ -52,9 +55,10 @@ export function DemoNote() {
         <summary>What is real here?</summary>
         <p>
           The {samples.papers.length} papers are real. The profiles, answers and comparison were
-          made by running Episteme on the papers’ full text, and recorded without changes. The
+          made by running Episteme on the papers’ full text, and recorded. The
           demo has no AI and no server behind it, so it cannot read new papers or answer new
-          questions. Lists of cited papers show only those with a free licence. The collection, tags, reading list and note are examples. What you change stays
+          questions. Lists of cited papers show only
+          those with a free licence, and Trends shows sentences only from such papers. The collection, tags, reading list and note are examples. What you change stays
           in this tab, and reloading the page resets it.
         </p>
       </details>
@@ -62,31 +66,47 @@ export function DemoNote() {
   )
 }
 
+type Source = Awaited<ReturnType<typeof loadTrends>>['sources'][number]
+
 /** The licences ask us to name the authors of everything we show. */
 export function SampleList() {
+  const [quoted, setQuoted] = useState<Source[]>([])
+
   return (
     <aside className="demo-samples" aria-label="Sample papers and licences">
-      <details>
+      <details onToggle={() => void loadTrends().then(({ sources }) => setQuoted(sources))}>
         <summary>Sample papers and their licences</summary>
         <p>
-          Every paper here has a licence that lets anyone share it: CC BY, which asks to name the
+          Every sample paper has a licence that lets anyone share it: CC BY, which asks to name the
           authors, or CC0. PubMed Central confirms the licence of each one. Abstracts and quotes are
           the authors’ own words. Descriptions of the papers come from OpenAlex.
         </p>
-        <ul>
-          {samples.papers.map((paper) => (
-            <li key={paper.id}>
-              <a href={paper.url ?? undefined} target="_blank" rel="noreferrer">
-                {paper.title}
-              </a>
-              . {paper.authors.join(', ')}. {paper.venue}, {paper.year}.{' '}
-              <a href={LICENCES[paper.licence]} target="_blank" rel="noreferrer">
-                {paper.licence}
-              </a>
-            </li>
-          ))}
-        </ul>
+        <Sources papers={samples.papers} />
+        <h2>Papers that only Trends quotes</h2>
+        <p>
+          Trends shows a sentence from these papers. OpenAlex lists them as CC BY, and their
+          journals are in the Directory of Open Access Journals.
+        </p>
+        <Sources papers={quoted} />
       </details>
     </aside>
+  )
+}
+
+function Sources({ papers }: { papers: Source[] }) {
+  return (
+    <ul>
+      {papers.map((paper) => (
+        <li key={paper.url ?? paper.title}>
+          <a href={paper.url ?? undefined} target="_blank" rel="noreferrer">
+            {paper.title}
+          </a>
+          . {paper.authors.join(', ')}. {paper.venue}, {paper.year}.{' '}
+          <a href={LICENCES[paper.licence]} target="_blank" rel="noreferrer">
+            {paper.licence}
+          </a>
+        </li>
+      ))}
+    </ul>
   )
 }

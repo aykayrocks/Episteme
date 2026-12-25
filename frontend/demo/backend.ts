@@ -1,5 +1,5 @@
 import type { Collection, Comparison, Paper, ProfileReply, SearchReply } from '../src/api.ts'
-import { loadTexts, samples, type SamplePaper } from './samples.ts'
+import { loadTexts, loadTrends, samples, type SamplePaper } from './samples.ts'
 
 // Stands in for the Python backend. It answers the same requests, from recorded samples, and keeps
 // what the visitor does in memory. A reload starts again.
@@ -66,7 +66,9 @@ export function createBackend() {
   const usages = new Map<number, Usage>()
   let collections: Collection[] = []
   let comparisons: Comparison[] = [samples.comparison]
-  let clock = 0
+  let hasTrends = true
+  // Later numbers must not meet the ID of a recorded comparison.
+  let clock = samples.comparison.id
 
   function usageOf(id: number): Usage {
     if (!papers.has(id)) throw new Refusal(404, 'not_found', 'The demo does not have this paper.')
@@ -97,7 +99,7 @@ export function createBackend() {
 
   function show(id: number): Paper {
     const { savedAt, listedAt, hasProfile, questions: _, collectionIds, ...mine } = usageOf(id)
-    const { licence: _licence, citations: _citations, ...facts } = papers.get(id)!
+    const { openalex_id: _id, licence: _licence, citations: _citations, ...facts } = papers.get(id)!
     return {
       ...facts,
       ...mine,
@@ -299,6 +301,36 @@ export function createBackend() {
       comparisons = comparisons.filter((one) => one.id !== id)
       return null
     },
+    'GET /api/trends': async () => {
+      const { result: _, ...line } = (await loadTrends()).report
+      return hasTrends ? [line] : []
+    },
+    'GET /api/trends/:id': async ({ ids: [id] }) => {
+      const { report } = await loadTrends()
+      if (!hasTrends || report.id !== id) {
+        throw new Refusal(404, 'not_found', 'This report no longer exists.')
+      }
+      return report
+    },
+    'POST /api/trends': async ({ body }) => {
+      const { report } = await loadTrends()
+      const isRecorded =
+        String(body.words).trim().toLowerCase() === report.words &&
+        body.field === report.field &&
+        body.years === report.years
+      if (!isRecorded) {
+        const message =
+          `The demo has one recorded report: “${report.words}”, in any field, for the last ` +
+          `${report.years} years. Episteme itself can explore any topic.`
+        throw new Refusal(409, 'not_in_demo', message)
+      }
+      hasTrends = true
+      return report
+    },
+    'DELETE /api/trends/:id': () => {
+      hasTrends = false
+      return null
+    },
     'POST /api/citations': ({ body }) => cite(body.paper_ids as number[], body.format as Format),
   }
 
@@ -389,6 +421,10 @@ function search(params: URLSearchParams, show: (id: number) => Paper): SearchRep
           // Every sample is a journal article.
           ['article', null].includes(params.get('kind')),
       )
+  if (papers.length === 0 && isLink) {
+    const message = 'This paper is not among the samples of the demo. Episteme itself can open it.'
+    throw new Refusal(404, 'not_in_demo', message)
+  }
   if (papers.length === 0) {
     const topics = Object.keys(samples.topics).map((one) => `“${one}”`)
     const message =
@@ -410,6 +446,8 @@ function search(params: URLSearchParams, show: (id: number) => Paper): SearchRep
 
 function findByLink(link: string): SamplePaper[] {
   const clean = link.replace(/[/#?]+$/, '')
+  const openalexId = clean.match(/openalex\.org\/(w\d+)$/)?.[1].toUpperCase()
+  if (openalexId) return samples.papers.filter((one) => one.openalex_id === openalexId)
   return samples.papers.filter(
     (one) =>
       (one.doi && clean.endsWith(one.doi.toLowerCase())) ||
