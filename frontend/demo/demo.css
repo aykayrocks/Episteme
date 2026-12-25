@@ -33,7 +33,7 @@
 }
 
 /* The state of the backend, which the demo does not have. */
-main > footer {
+.app > footer {
   display: none;
 }
 

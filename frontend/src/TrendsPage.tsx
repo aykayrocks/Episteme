@@ -9,6 +9,7 @@ import {
 } from './api.ts'
 import { FIELDS, nameField } from './fields.ts'
 import { KeyForm } from './KeyForm.tsx'
+import { useKeepFocus } from './useKeepFocus.ts'
 
 const toProblem = (error: unknown) =>
   error instanceof Problem ? error : new Problem('unknown', 'Something went wrong.')
@@ -20,6 +21,7 @@ export function TrendsPage() {
   const [years, setYears] = useState(10)
   const [reports, setReports] = useState<TrendReportLine[]>([])
   const [isBusy, setIsBusy] = useState(false)
+  useKeepFocus(isBusy)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [hasKey, setHasKey] = useState<boolean | null>(null)
 
@@ -116,6 +118,7 @@ export function TrendsPage() {
       {needsKey && (
         <KeyForm
           service="openalex"
+          takesFocus
           onSaved={() => {
             setHasKey(true)
             setProblem(null)
@@ -144,7 +147,7 @@ export function TrendsPage() {
                       .join(' · ')}
                   </span>
                 </div>
-                <button type="button" className="small" onClick={() => void remove(report)}>
+                <button type="button" className="small" aria-label={`Delete: ${report.words}`} onClick={() => void remove(report)}>
                   Delete
                 </button>
               </li>

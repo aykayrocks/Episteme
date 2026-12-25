@@ -285,7 +285,7 @@ class OpenAlex:
             # In capital letters, words such as OR are commands to OpenAlex.
             filters.append(f"title_and_abstract.search:{_words_only(topic.words).lower()}")
         if topic.field:
-            filters.append(f"primary_topic.field.id:{topic.field}")
+            filters.append(f"topics.field.id:{topic.field}")
         params = {"filter": ",".join([*filters, *also]), **params}
         reply = self._ask_patiently("/works", params)
         if reply is None:

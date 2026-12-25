@@ -282,3 +282,14 @@ def test_tries_again_when_openalex_is_busy(
     # It asks again when OpenAlex has a problem, but not when the allowance is used up.
     assert reply.status_code == 429
     assert len(website.requests) == 2
+
+
+def test_counts_a_paper_in_all_of_its_fields_like_the_search(
+    client: TestClient, topic: FakeTopic, website: FakeOpenAlex
+) -> None:
+    client.post("/api/trends", json={"words": "clean air", "field": 27, "years": 10})
+
+    filters = [request.url.params["filter"] for request in website.requests]
+    assert filters
+    assert all("topics.field.id:27" in one for one in filters)
+    assert not any("primary_topic" in one for one in filters)

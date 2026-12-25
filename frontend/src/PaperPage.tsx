@@ -274,8 +274,7 @@ function HowToAddPdf({ paper }: { paper: Paper }) {
       <p>To let Episteme read the whole paper:</p>
       <ol>
         <li>
-          <WhereToGetPdf paper={paper} />
-          {!paper.pdf_url && '. Your university’s library may have it too'}.
+          <WhereToGetPdf paper={paper} />.
         </li>
         <li>
           Go to <a href="#">Find papers</a> and press <strong>Upload a PDF</strong>.

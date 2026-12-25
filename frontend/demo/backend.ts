@@ -384,7 +384,7 @@ function search(params: URLSearchParams, show: (id: number) => Paper): SearchRep
           (one.year ?? 0) >= yearFrom &&
           (one.year ?? 0) <= yearTo &&
           one.authors.some((name) => name.toLowerCase().includes(author)) &&
-          (!field || one.field_ids?.[0] === Number(field)) &&
+          (!field || one.field_ids?.includes(Number(field))) &&
           (!params.has('has_pdf') || one.pdf_url !== null) &&
           // Every sample is a journal article.
           ['article', null].includes(params.get('kind')),
@@ -401,6 +401,7 @@ function search(params: URLSearchParams, show: (id: number) => Paper): SearchRep
   if (sort === 'cited') papers.sort((a, b) => (b.cited_by_count ?? 0) - (a.cited_by_count ?? 0))
   return {
     found_by: isLink ? 'link' : 'words',
+    in_abstracts: false,
     total: papers.length,
     has_more: false,
     papers: papers.map((one) => show(one.id)),

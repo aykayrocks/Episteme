@@ -23,7 +23,7 @@ export function TrendReportPage({ id }: { id: number }) {
     }
   }, [id])
 
-  if (!report) return problem ? <p className="problem">{problem}</p> : <p>Loading…</p>
+  if (!report) return problem ? <p className="problem">{problem}</p> : <p role="status">Loading…</p>
 
   const { result } = report
   const { papers, periods } = result

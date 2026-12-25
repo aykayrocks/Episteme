@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { findPaper, Problem, type Paper, type TrendEvidence, type TrendPaper } from './api.ts'
 import { PaperCard } from './PaperCard.tsx'
+import { useKeepFocus } from './useKeepFocus.ts'
 
 type Props = { evidence: TrendEvidence[]; papers: TrendPaper[]; count?: number }
 
@@ -25,6 +26,7 @@ export function EvidenceList({ evidence, papers, count = evidence.length }: Prop
 function EvidencePaper({ paper, quotes }: { paper: TrendPaper; quotes: string[] }) {
   const [full, setFull] = useState<Paper | null>(null)
   const [isBusy, setIsBusy] = useState(false)
+  useKeepFocus(isBusy)
   const [problem, setProblem] = useState('')
 
   /** The report has only the title, so we get the rest when the user wants to use the paper. */
