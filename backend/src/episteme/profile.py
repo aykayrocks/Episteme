@@ -12,9 +12,10 @@ from episteme.errors import SourceError, explain, refuse
 from episteme.finder import find_sentences
 from episteme.full_text import FullText
 from episteme.gemini import Gemini
+from episteme.manuscript import read_manuscript
 from episteme.models import Paper, now
 from episteme.paper_text import clean
-from episteme.pdf import pdf_path, read_pdf
+from episteme.pdf import pdf_path, read_pdf, text_path
 from episteme.search import PaperReply
 from episteme.sentences import Sentence, split_paper, split_text
 from episteme.uploads import MOST_PAGES
@@ -92,7 +93,7 @@ class Word(BaseModel):
 class Source(BaseModel):
     """What the AI read."""
 
-    kind: str  # "pdf" or "abstract"
+    kind: str  # "pdf", "text" (from PubMed Central, without pages) or "abstract"
     # The fingerprint of the PDF the paper had at that moment, if any.
     file_hash: str | None
     # True if the AI read only a part, because the text was too long or a page was damaged.
@@ -214,7 +215,7 @@ def _reply(paper: Paper) -> ProfileReply:
 
 
 def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]:
-    """Read the PDF of a paper. Without one, or if it is a scan, the abstract has to do."""
+    """Read the full text of a paper. Without one, or if it is a scan, the abstract has to do."""
     folder: Path = request.app.state.pdf_folder
     with Session(request.app.state.engine) as session:
         paper = _get_paper(session, paper_id)
@@ -227,6 +228,9 @@ def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]
         file = read_pdf(path.read_bytes(), MOST_PAGES)
         sentences = split_paper(clean(file.pages))
         is_partial = file.is_partial
+    elif (path := text_path(folder, file_hash)) and path.is_file():
+        kind = "text"
+        sentences = read_manuscript(path.read_bytes())
     if not sentences and abstract:
         kind = "abstract"
         is_partial = False

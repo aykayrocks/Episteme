@@ -9,6 +9,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from episteme import (
+    citations,
     compare,
     compare_list,
     health,
@@ -63,6 +64,7 @@ def create_app(
     app.include_router(search.router)
     app.include_router(uploads.router)
     app.include_router(library.router)
+    app.include_router(citations.router)
     app.include_router(profile.router)
     app.include_router(compare.router)
     app.include_router(compare_list.router)

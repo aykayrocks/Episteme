@@ -154,7 +154,7 @@ def list_comparisons(request: Request) -> list[ComparisonReply]:
     with Session(request.app.state.engine) as session:
         found = session.scalars(select(Comparison).order_by(Comparison.id.desc()))
         replies = [ComparisonReply.model_validate(one) for one in found]
-        with_pdf = set(session.scalars(select(Paper.id).where(Paper.file_hash.is_not(None))))
+        with_pdf = set(session.scalars(select(Paper.id).where(Paper.file_name.is_not(None))))
         for reply in replies:
             for paper in reply.result.papers:
                 paper.has_pdf = paper.id in with_pdf

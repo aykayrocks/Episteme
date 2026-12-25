@@ -16,6 +16,7 @@ export type Paper = {
   is_retracted: boolean
   // The main field first. fields.ts has the names. null means that nobody looked it up yet.
   field_ids: number[] | null
+  // null for a paper that Episteme has only as text, without a PDF.
   file_name: string | null
   // Where the whole text comes from. "yours": the user's PDF. "found": a PDF that Episteme
   // downloaded. "online": a free copy that it will try to download. "refused": it tried, and no
@@ -28,6 +29,24 @@ export type Paper = {
   has_profile: boolean
   note: string | null
   saved_method: Answer | null
+  tags: string[]
+  // null means that the user did not plan to read it.
+  reading_status: ReadingStatus | null
+  reading_page: number | null
+  // When the status last changed.
+  reading_since: string | null
+}
+
+export type ReadingStatus = 'to_read' | 'reading' | 'finished'
+
+export type CitationFormat = 'apa' | 'bibtex' | 'ris'
+
+/** It must match the CitationReply class in the backend's citations.py. */
+export type Citations = {
+  text: string
+  // Titles of papers whose authors or year are not known.
+  incomplete: string[]
+  problem: string | null
 }
 
 export type Quote = { text: string; page: number | null; section: string }
@@ -40,7 +59,7 @@ export type Answer = {
 }
 
 /** What the AI read. It must match the Source class in the backend's profile.py. */
-type Source = { kind: 'pdf' | 'abstract'; is_partial: boolean }
+type Source = { kind: 'pdf' | 'text' | 'abstract'; is_partial: boolean }
 
 export type Question = { text: string; answer: Answer; source: Source }
 
@@ -74,7 +93,7 @@ export type Comparison = {
     papers: {
       id: number
       title: string
-      source: 'pdf' | 'abstract'
+      source: 'pdf' | 'text' | 'abstract'
       field_ids: number[] | null
       has_pdf: boolean
     }[]
@@ -217,6 +236,16 @@ export const forgetQuestion = (paperId: number, text: string) =>
 
 export const writeNote = (paperId: number, text: string) =>
   ask<Paper>(`/api/papers/${paperId}/note`, withJson('PUT', { text }))
+
+/** Replace all tags of a paper. */
+export const setTags = (paperId: number, tags: string[]) =>
+  ask<Paper>(`/api/papers/${paperId}/tags`, withJson('PUT', { tags }))
+
+export const setReading = (paperId: number, status: ReadingStatus | null, page: number | null) =>
+  ask<Paper>(`/api/papers/${paperId}/reading`, withJson('PUT', { status, page }))
+
+export const citePapers = (paperIds: number[], format: CitationFormat) =>
+  ask<Citations>('/api/citations', withJson('POST', { paper_ids: paperIds, format }))
 
 export const saveMethod = (paperId: number) =>
   ask<Paper>(`/api/papers/${paperId}/saved-method`, { method: 'PUT' })

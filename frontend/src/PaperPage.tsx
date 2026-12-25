@@ -257,6 +257,12 @@ function WhereToGetPdf({ paper }: { paper: Paper }) {
   )
 }
 
+const READ_FROM = {
+  pdf: 'the PDF',
+  text: 'the full text in PubMed Central',
+  abstract: 'the abstract only',
+}
+
 type PartsProps = { paper: Paper; profile: Profile; onRemake: () => void }
 
 function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
@@ -277,9 +283,9 @@ function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
     <section aria-labelledby="profile">
       <h2 id="profile">Profile</h2>
       <p className="facts">
-        Written by {profile.model} from {isAbstract ? 'the abstract only' : 'the PDF'}
+        Written by {profile.model} from {READ_FROM[profile.source.kind]}
         {profile.source.is_partial && ', of which it read only a part'}. An AI can misunderstand a
-        paper, and symbols such as μ can come out wrong. Check the PDF before you use a number.{' '}
+        paper, and symbols such as μ can come out wrong. Check the paper before you use a number.{' '}
         {profile.model.includes('lite') &&
           'This is Google’s simpler AI, because the better ones were busy or used up for today. '}
         <button type="button" className="link" onClick={onRemake}>

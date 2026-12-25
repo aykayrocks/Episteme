@@ -7,7 +7,8 @@ runs on your own computer.
 papers and group them into collections. The paper profile works too: short answers about a paper,
 each with a quote that Episteme has looked up in the paper, plus your questions, notes and saved
 methodologies. You can also compare up to 15 papers, saved or not, and see which methods, datasets, measures,
-regions and assumptions they share. Trends and research gaps are next.
+regions and assumptions they share. My papers also has tags, a reading list with your progress, and
+citation export for Word, Zotero and LaTeX. Trends and research gaps are next.
 
 ## How it fits together
 
@@ -27,8 +28,9 @@ pages, looks for the paper's ID, and asks OpenAlex about that ID only.
 When you ask for a profile:
 
 1. If you have not uploaded a PDF, `full_text.py` downloads the free copy, if there is one. It tries
-   PubMed Central and the websites that OpenAlex lists, and then OpenAlex's own copy. It keeps a PDF
-   only if it begins with the title of the paper. If no website helps, the AI reads the abstract, and
+   PubMed Central and the websites that OpenAlex lists, and then OpenAlex's own copy. Some authors'
+   own versions are in PubMed Central only as text, for text mining, and `manuscript.py` reads those.
+   Episteme keeps a file only if it has the title of the paper. If no website helps, the AI reads the abstract, and
    the page says so.
 2. The backend turns the PDF into clean sentences. Each one knows its page and its section.
 3. `finder.py` chooses which sentences the AI reads. For nearly every paper that is all of them. A
@@ -50,6 +52,9 @@ When you compare papers:
    see the papers and quotes behind it.
 
 A count is only about the papers you picked, never about a whole field.
+
+When you export citations, `citations.py` writes them from what OpenAlex says about each paper. The
+AI has no part in it, because it could make up a page number.
 
 **What goes to Google:** the text of the paper, and the profiles when you compare, only after you press the button. On a free key,
 Google may use that text to improve its products and people may read it, so do not send a paper that
@@ -123,6 +128,8 @@ question or a comparison is one request.
 - **Some free papers have to be downloaded by hand.** Not every website lets programs download its
   free papers. A free OpenAlex key helps, because OpenAlex keeps copies of many of them. Each of
   those downloads takes about 1% of the key's free allowance for the day.
+- **Check your citations.** OpenAlex gives an author's name as one piece of text, so Episteme guesses
+  which part is the family name. Some papers also have no volume or page numbers there.
 - **Symbols, tables and scans.** Some Greek letters come out wrong, most tables and formulas are left
   out, and a scan has no text to read.
 
@@ -158,8 +165,10 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/health.py` | Answers `/api/health` |
 | `backend/src/episteme/search.py` | Answers `/api/search` and stores the papers |
 | `backend/src/episteme/uploads.py` | Keeps uploaded PDFs and finds which paper each one is |
-| `backend/src/episteme/library.py` | Saves papers and groups them into collections |
+| `backend/src/episteme/library.py` | Saves papers, with their collections, tags and reading progress |
+| `backend/src/episteme/citations.py` | Writes citations as APA, RIS or BibTeX |
 | `backend/src/episteme/full_text.py` | Finds and downloads the free PDF of a paper |
+| `backend/src/episteme/manuscript.py` | Reads a paper that PubMed Central has only as text |
 | `backend/src/episteme/pdf.py` | Reads the raw text of a PDF |
 | `backend/src/episteme/paper_text.py` | Turns raw text into clean paragraphs with page numbers |
 | `backend/src/episteme/sections.py` | Recognises headings such as "Methods" |
@@ -190,6 +199,9 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `frontend/src/ComparisonPage.tsx` | The charts of one comparison |
 | `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |
 | `frontend/src/library.ts`, `LibraryProvider.tsx` | Tell every part of the page what is saved |
+| `frontend/src/Choices.tsx` | The boxes to tick for collections and tags |
+| `frontend/src/ReadingProgress.tsx` | To read, reading now or finished, and the page |
+| `frontend/src/Citations.tsx` | Shows citations to copy or download |
 | `frontend/src/PaperCard.tsx`, `PaperActions.tsx` | One paper, with its buttons |
 | `frontend/src/UploadedPaper.tsx` | An uploaded PDF, and the form to correct its paper |
 | `frontend/src/api.ts` | Sends the page's requests to the backend |
