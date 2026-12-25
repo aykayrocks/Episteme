@@ -60,7 +60,8 @@ AI has no part in it, because it could make up a page number.
 Google may use that text to improve its products and people may read it, so do not send a paper that
 is secret or not published yet. Google also says that you must be 18 or older, that the service is
 not for consumer use, and that free use is not allowed for apps offered to people in the EEA,
-Switzerland and the United Kingdom.
+Switzerland and the United Kingdom. The [install guide](docs/install.md#gemini-to-understand-and-compare-papers)
+explains what that means for you.
 
 ## Install it
 

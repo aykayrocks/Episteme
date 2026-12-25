@@ -273,7 +273,8 @@ Delete your papers and notes on **Linux**:
 rm -rf ~/.local/share/Episteme
 ```
 
-An error about a key that was "not found" only means that you never saved that key.
+A long error that ends in `PasswordDeleteError` or `NoKeyringError` only means that there was no such key
+to delete.
 
 You can also delete the keys themselves, on [OpenAlex](https://openalex.org/settings/api-key) and in
 [Google AI Studio](https://aistudio.google.com/apikey). Python, uv and Node.js stay on your computer,
