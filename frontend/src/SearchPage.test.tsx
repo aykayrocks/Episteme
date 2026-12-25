@@ -17,6 +17,7 @@ const paper: Paper = {
   cited_by_count: 1200,
   is_retracted: true,
   file_name: null,
+  full_text: 'none',
   is_saved: false,
   is_listed: false,
   collection_ids: [],

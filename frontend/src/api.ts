@@ -17,6 +17,10 @@ export type Paper = {
   // The main field first. fields.ts has the names. null means that nobody looked it up yet.
   field_ids: number[] | null
   file_name: string | null
+  // Where the whole text comes from. "yours": the user's PDF. "found": a PDF that Episteme
+  // downloaded. "online": a free copy that it will try to download. "refused": it tried, and no
+  // website gave the PDF. "none": no free copy is known.
+  full_text: 'yours' | 'found' | 'online' | 'refused' | 'none'
   is_saved: boolean
   // On the comparison list. That has nothing to do with being saved.
   is_listed: boolean

@@ -14,8 +14,10 @@ import {
   type Profile,
   type ProfileReply,
 } from './api.ts'
+import { hasFullText } from './comparisonList.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
+import { MorePapers } from './MorePapers.tsx'
 import { PaperCard } from './PaperCard.tsx'
 
 // The names on the left must match PARTS in the backend's profile.py.
@@ -127,6 +129,12 @@ export function PaperPage({ paperId }: { paperId: number }) {
           }
         />
       )}
+      {!waitingFor && !needsKey && (
+        <MorePapers
+          papers={[paper]}
+          onSaved={() => void run('Looking again…', () => getProfile(paperId))}
+        />
+      )}
       {waitingFor && <p role="status">{waitingFor}</p>}
       {problem && (
         <p className="problem" role="alert">
@@ -158,8 +166,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
           </div>
           <QuestionForm isBusy={waitingFor !== ''} onAsk={ask} />
           <p className="facts">
-            Each question sends {paper.file_name ? 'the text of your PDF' : 'the abstract'} to
-            Google again.
+            Each question sends the text that Episteme has of this paper to Google again.
           </p>
           {questions.map((question) => (
             <article key={question.text} className="answer">
@@ -185,12 +192,12 @@ type MakeProps = { paper: Paper; isOutdated: boolean; onMake: () => void }
 
 /** Says what goes to Google before anything is sent. */
 function MakeProfile({ paper, isOutdated, onMake }: MakeProps) {
-  if (!paper.file_name && !paper.abstract) {
+  if (!hasFullText(paper) && !paper.abstract) {
     return (
       <section className="panel" aria-labelledby="make">
         <h2 id="make">Episteme cannot read this paper yet</h2>
         <p>
-          There is no abstract. Download the PDF and add it under <a href="#">Find papers</a>. Then
+          There is no abstract. <WhyNoPdf paper={paper} /> Download the PDF and add it under <a href="#">Find papers</a>. Then
           open this page again. <WhereToGetPdf paper={paper} />
         </p>
       </section>
@@ -199,29 +206,42 @@ function MakeProfile({ paper, isOutdated, onMake }: MakeProps) {
   return (
     <section className="panel" aria-labelledby="make">
       <h2 id="make">
-        {isOutdated ? 'Your PDF is new, so make the profile again' : 'Make a profile'}
+        {isOutdated ? 'There is more to read now, so make the profile again' : 'Make a profile'}
       </h2>
       <p>
-        Gemini, Google’s AI, reads the {paper.file_name ? 'text of your PDF' : 'abstract'} and
+        Gemini, Google’s AI, reads the {hasFullText(paper) ? 'whole paper' : 'abstract'} and
         writes short answers. Episteme then checks that each quote is really in the paper.
       </p>
-      {paper.file_name ? (
+      {paper.full_text === 'online' && (
+        <p>
+          This paper is free online, so Episteme downloads it for you. If the website refuses, it
+          reads the abstract instead and tells you.
+        </p>
+      )}
+      {paper.full_text === 'yours' && (
         <p>
           <strong>The text of your PDF goes to Google.</strong> On a free key, Google may use it to
           improve its products, and people at Google may read it. Do not send a paper that is
           secret, not published yet, or full of personal details.
         </p>
-      ) : (
+      )}
+      {!hasFullText(paper) && (
         <p>
-          An abstract is short, so many parts will say “Not stated”. For a full profile, first add
+          <WhyNoPdf paper={paper} /> An abstract is short, so many parts will say “Not stated”. For a full profile, first add
           the PDF under <a href="#">Find papers</a>. <WhereToGetPdf paper={paper} />
         </p>
       )}
       <button type="button" className="primary" onClick={onMake}>
-        {paper.file_name ? 'Send it and make the profile' : 'Make the profile'}
+        {paper.full_text === 'yours' ? 'Send it and make the profile' : 'Make the profile'}
       </button>
     </section>
   )
+}
+
+function WhyNoPdf({ paper }: { paper: Paper }) {
+  return paper.full_text === 'refused'
+    ? 'Episteme tried to download the free PDF, but could not get it from the website.'
+    : 'OpenAlex knows no free PDF of this paper.'
 }
 
 function WhereToGetPdf({ paper }: { paper: Paper }) {
@@ -231,12 +251,9 @@ function WhereToGetPdf({ paper }: { paper: Paper }) {
       Download the free PDF
     </a>
   ) : (
-    <>
-      OpenAlex knows no free PDF of this paper.{' '}
-      <a href={scholar} target="_blank" rel="noreferrer">
-        Look for one on Google Scholar
-      </a>
-    </>
+    <a href={scholar} target="_blank" rel="noreferrer">
+      Look for one on Google Scholar
+    </a>
   )
 }
 
@@ -260,7 +277,7 @@ function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
     <section aria-labelledby="profile">
       <h2 id="profile">Profile</h2>
       <p className="facts">
-        Written by {profile.model} from {isAbstract ? 'the abstract only' : 'your PDF'}
+        Written by {profile.model} from {isAbstract ? 'the abstract only' : 'the PDF'}
         {profile.source.is_partial && ', of which it read only a part'}. An AI can misunderstand a
         paper, and symbols such as μ can come out wrong. Check the PDF before you use a number.{' '}
         {profile.model.includes('lite') &&
@@ -269,6 +286,12 @@ function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
           Make it again
         </button>
       </p>
+      {isAbstract && !hasFullText(paper) && (
+        <p className="facts">
+          <WhyNoPdf paper={paper} /> With the PDF, the profile will say more: add it under{' '}
+          <a href="#">Find papers</a>. <WhereToGetPdf paper={paper} />
+        </p>
+      )}
       {Object.entries(TITLES).map(([name, title]) => (
         <article key={name} className="answer">
           <h3>{title}</h3>

@@ -1,17 +1,19 @@
 """Shared set-up. pytest gives these to any test that names them as an argument."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import httpx2
 import pytest
 from fake_gemini import FakeGemini
+from fake_internet import FakeInternet
 from fake_openalex import FakeOpenAlex
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from episteme.app import create_app
 from episteme.database import create_database_engine, upgrade_database
+from episteme.full_text import FullText
 from episteme.gemini import Gemini
 from episteme.openalex import OpenAlex
 
@@ -40,12 +42,32 @@ def google() -> FakeGemini:
 
 
 @pytest.fixture
-def client(
-    engine: Engine, tmp_path: Path, website: FakeOpenAlex, google: FakeGemini
-) -> Iterator[TestClient]:
-    openalex = OpenAlex(lambda: "my-key", transport=httpx2.MockTransport(website))
-    gemini = Gemini(lambda: "my-gemini-key", transport=httpx2.MockTransport(google))
-    gemini.wait = 0
-    app = create_app(engine, tmp_path / "pdfs", openalex, gemini)
-    with TestClient(app, base_url="http://127.0.0.1") as client:
+def internet() -> FakeInternet:
+    return FakeInternet()
+
+
+@pytest.fixture
+def make_client(
+    engine: Engine,
+    tmp_path: Path,
+    website: FakeOpenAlex,
+    google: FakeGemini,
+    internet: FakeInternet,
+) -> Callable[[str | None], TestClient]:
+    """Start the backend with this Gemini key, or without one."""
+
+    def make(gemini_key: str | None) -> TestClient:
+        openalex = OpenAlex(lambda: "my-key", transport=httpx2.MockTransport(website))
+        gemini = Gemini(lambda: gemini_key, transport=httpx2.MockTransport(google))
+        gemini.wait = 0
+        full_text = FullText(openalex, transport=httpx2.MockTransport(internet))
+        app = create_app(engine, tmp_path / "pdfs", openalex, gemini, full_text)
+        return TestClient(app, base_url="http://127.0.0.1")
+
+    return make
+
+
+@pytest.fixture
+def client(make_client: Callable[[str | None], TestClient]) -> Iterator[TestClient]:
+    with make_client("my-gemini-key") as client:
         yield client

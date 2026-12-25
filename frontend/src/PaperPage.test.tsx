@@ -17,6 +17,7 @@ const paper: Paper = {
   cited_by_count: null,
   is_retracted: false,
   file_name: 'sleep.pdf',
+  full_text: 'yours',
   is_saved: true,
   is_listed: false,
   collection_ids: [],

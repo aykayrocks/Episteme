@@ -26,12 +26,16 @@ pages, looks for the paper's ID, and asks OpenAlex about that ID only.
 
 When you ask for a profile:
 
-1. The backend turns the PDF into clean sentences. Each one knows its page and its section.
-2. `finder.py` chooses which sentences the AI reads. For nearly every paper that is all of them. A
+1. If you have not uploaded a PDF, `full_text.py` downloads the free copy, if there is one. It tries
+   PubMed Central and the websites that OpenAlex lists, and then OpenAlex's own copy. It keeps a PDF
+   only if it begins with the title of the paper. If no website helps, the AI reads the abstract, and
+   the page says so.
+2. The backend turns the PDF into clean sentences. Each one knows its page and its section.
+3. `finder.py` chooses which sentences the AI reads. For nearly every paper that is all of them. A
    model of our own will replace this step.
-3. [Gemini](https://ai.google.dev), Google's AI, writes a short answer and copies a quote for each
+4. [Gemini](https://ai.google.dev), Google's AI, writes a short answer and copies a quote for each
    part. If the paper does not say something, the page shows "Not stated".
-4. `answers.py` looks up each quote. If it is not in the paper, the page does not show the answer.
+5. `answers.py` looks up each quote. If it is not in the paper, the page does not show the answer.
 
 When you compare papers:
 
@@ -116,6 +120,9 @@ question or a comparison is one request.
   mistakes. When that one is used up too, you have to wait until the next day.
 - **A comparison can miss things.** It only knows what the profiles say, so a count can be too low.
   Papers without a PDF are read from their abstract, which leaves a lot out.
+- **Some free papers have to be downloaded by hand.** Not every website lets programs download its
+  free papers. A free OpenAlex key helps, because OpenAlex keeps copies of many of them. Each of
+  those downloads takes about 1% of the key's free allowance for the day.
 - **Symbols, tables and scans.** Some Greek letters come out wrong, most tables and formulas are left
   out, and a scan has no text to read.
 
@@ -152,6 +159,7 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/search.py` | Answers `/api/search` and stores the papers |
 | `backend/src/episteme/uploads.py` | Keeps uploaded PDFs and finds which paper each one is |
 | `backend/src/episteme/library.py` | Saves papers and groups them into collections |
+| `backend/src/episteme/full_text.py` | Finds and downloads the free PDF of a paper |
 | `backend/src/episteme/pdf.py` | Reads the raw text of a PDF |
 | `backend/src/episteme/paper_text.py` | Turns raw text into clean paragraphs with page numbers |
 | `backend/src/episteme/sections.py` | Recognises headings such as "Methods" |
@@ -177,6 +185,7 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `frontend/src/PaperPage.tsx`, `AnswerText.tsx` | The profile, questions and note of one paper |
 | `frontend/src/ComparePage.tsx` | The comparison list, and the button that starts a comparison |
 | `frontend/src/CitedPapersPage.tsx` | Pick from the papers that a paper cites |
+| `frontend/src/MorePapers.tsx`, `KeyForm.tsx` | Ask for the user's own free keys |
 | `frontend/src/FieldWarning.tsx`, `fields.ts` | Warn when papers are from different fields |
 | `frontend/src/ComparisonPage.tsx` | The charts of one comparison |
 | `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |

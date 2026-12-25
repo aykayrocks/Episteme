@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import httpx2
 
@@ -147,6 +147,30 @@ class OpenAlex:
             name = f"{identifier.kind}:{name}"
         work = self._get(f"/works/{quote(name, safe=':/')}", {"select": FIELDS})
         return read_work(work) if work else None
+
+    def find_copies(self, openalex_id: str) -> tuple[list[str], bool]:
+        """List the addresses where a free copy of the paper may be, the best one first.
+
+        Also tells whether OpenAlex keeps a copy itself.
+        """
+        fields = {"select": "best_oa_location,locations,has_content"}
+        work = self._get(f"/works/{openalex_id}", fields) or {}
+        places = [work.get("best_oa_location"), *(work.get("locations") or [])]
+        free = [one for one in places if one and one.get("is_oa")]
+        links = [one.get("pdf_url") for one in free]
+        # PubMed Central often has only a web page here, but we can find its PDF.
+        links += [one.get("landing_page_url") for one in free if "PMC" in str(one)]
+        is_kept = bool((work.get("has_content") or {}).get("pdf"))
+        return list(dict.fromkeys(filter(None, map(_web_link, links)))), is_kept
+
+    def own_copy(self, openalex_id: str) -> str | None:
+        """The address of OpenAlex's own copy of a PDF. Never log it, because it has the key in it.
+
+        Without a key there is none. Each download takes about 1% of a free key's day.
+        """
+        key = self._read_key()
+        address = f"https://content.openalex.org/works/{openalex_id}.pdf"
+        return f"{address}?{urlencode({'api_key': key})}" if key else None
 
     def find_references(self, openalex_id: str) -> SearchResult:
         """Find the papers that a paper cites, the best known ones first."""
