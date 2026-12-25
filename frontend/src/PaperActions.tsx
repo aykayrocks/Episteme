@@ -45,7 +45,7 @@ export function PaperActions({ paper, onRemoved }: Props) {
         : (paper.note || paper.has_profile || paper.saved_method) &&
           'Your note, its profile and its saved methodology will be deleted.',
       paper.has_profile && 'Comparisons you made with it stay, with their quotes from it.',
-      paper.file_name &&
+      paper.full_text === 'yours' &&
         !paper.is_listed &&
         'Episteme will delete its copy of the PDF. Your own file is not touched.',
     ].filter(Boolean)

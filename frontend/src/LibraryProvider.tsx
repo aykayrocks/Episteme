@@ -9,6 +9,12 @@ import {
 } from './api.ts'
 import { LibraryContext } from './library.ts'
 
+/** Without its PDF, Episteme can download a free copy again. */
+function withoutPdf({ full_text, pdf_url }: Paper): Paper['full_text'] {
+  if (full_text !== 'yours' && full_text !== 'found') return full_text
+  return pdf_url ? 'online' : 'none'
+}
+
 export function LibraryProvider({ children }: { children: ReactNode }) {
   const [papers, setPapers] = useState<Paper[] | null>(null)
   const [listed, setListed] = useState<Paper[] | null>(null)
@@ -46,7 +52,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       saved_method: null,
     }
     const withLatest = (paper: Paper) =>
-      papers ? (known.get(paper.id) ?? { ...paper, ...notKept }) : paper
+      papers ? (known.get(paper.id) ?? { ...paper, ...notKept, full_text: withoutPdf(paper) }) : paper
     return { papers, listed, collections, problem, reload, withLatest }
   }, [papers, listed, collections, problem, reload])
 
