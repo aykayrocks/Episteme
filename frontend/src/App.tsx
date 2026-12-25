@@ -9,14 +9,18 @@ import { LibraryProvider } from './LibraryProvider.tsx'
 import { PaperPage } from './PaperPage.tsx'
 import { SearchPage } from './SearchPage.tsx'
 import { TextPage } from './TextPage.tsx'
+import { TrendReportPage } from './TrendReportPage.tsx'
+import { TrendsPage } from './TrendsPage.tsx'
 
 const MY_PAPERS = '#my-papers'
 const COMPARE = '#compare'
+const TRENDS = '#trends'
 
 // What the browser tab and a screen reader call each page. The search is "Find papers".
 const NAMES: Record<string, string> = {
   [MY_PAPERS]: 'My papers',
   [COMPARE]: 'Compare papers',
+  [TRENDS]: 'Trends',
   '#paper': 'One paper',
   '#text': 'Text of a PDF',
   '#cited-by': 'Papers it cites',
@@ -40,7 +44,11 @@ export function App() {
   const citedBy = place.match(/^#cited-by\/(\d+)$/)?.[1]
   const comparison = place.match(/^#comparison\/(\d+)$/)?.[1]
   const isComparing = place === COMPARE || Boolean(citedBy ?? comparison)
-  const showsSearch = place !== MY_PAPERS && !textOf && !profileOf && !isComparing
+  const trendReport = place.match(/^#trends\/(\d+)$/)?.[1]
+  const isTrends = place === TRENDS || Boolean(trendReport)
+  const showsSearch =
+    place !== MY_PAPERS && !textOf && !profileOf && !isComparing && !isTrends
+  const page = showsSearch ? 'search' : isComparing ? COMPARE : isTrends ? TRENDS : place
 
   const main = useRef<HTMLElement>(null)
   const name = showsSearch ? 'Find papers' : (NAMES[place.split('/')[0]] ?? '')
@@ -72,7 +80,7 @@ export function App() {
         <p>Find and understand research papers in any field.</p>
       </header>
       <LibraryProvider>
-        <Navigation page={showsSearch ? 'search' : isComparing ? COMPARE : place} />
+        <Navigation page={page} />
         <main ref={main} tabIndex={-1} aria-label={name}>
           {/* Hidden, not removed, so the user's search is still there when they come back. */}
           <div hidden={!showsSearch}>
@@ -83,6 +91,8 @@ export function App() {
           {place === COMPARE && <ComparePage />}
           {citedBy && <CitedPapersPage key={citedBy} paperId={Number(citedBy)} />}
           {comparison && <ComparisonPage key={comparison} id={Number(comparison)} />}
+          {place === TRENDS && <TrendsPage />}
+          {trendReport && <TrendReportPage key={trendReport} id={Number(trendReport)} />}
           {textOf && <TextPage key={textOf} paperId={Number(textOf)} />}
         </main>
       </LibraryProvider>
@@ -104,6 +114,9 @@ function Navigation({ page }: { page: string }) {
     <nav>
       <a href="#" aria-current={page === 'search' ? 'page' : undefined}>
         Find papers
+      </a>
+      <a href={TRENDS} aria-current={page === TRENDS ? 'page' : undefined}>
+        Trends
       </a>
       <a href={MY_PAPERS} aria-current={page === MY_PAPERS ? 'page' : undefined}>
         My papers

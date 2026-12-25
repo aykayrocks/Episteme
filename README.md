@@ -8,7 +8,8 @@ papers and group them into collections. The paper profile works too: short answe
 each with a quote that Episteme has looked up in the paper, plus your questions, notes and saved
 methodologies. You can also compare up to 15 papers, saved or not, and see which methods, datasets, measures,
 regions and assumptions they share. My papers also has tags, a reading list with your progress, and
-citation export for Word, Zotero and LaTeX. Trends and research gaps are next.
+citation export for Word, Zotero and LaTeX. Trends shows how a topic changes over the years, and
+where a research gap may be.
 
 ## How it fits together
 
@@ -55,6 +56,19 @@ A count is only about the papers you picked, never about a whole field.
 
 When you export citations, `citations.py` writes them from what OpenAlex says about each paper. The
 AI has no part in it, because it could make up a page number.
+
+When you explore a topic under **Trends**:
+
+1. OpenAlex counts all papers about the topic for each year and each country.
+2. `trends.py` asks OpenAlex for up to 1,000 abstracts: the 200 best matches from each of five
+   periods. The number is the same for each period, so an early share can be compared with a late one.
+3. `trends_count.py` looks for methods, datasets, themes and countries in them. It takes the names
+   from a list, from the keywords that OpenAlex gives to papers, and from the abstracts themselves. A
+   paper counts only if its own title or abstract has the words, so every count has a sentence behind it.
+4. `trends_ideas.py` suggests where a gap may be: questions that several authors call open, common
+   methods and themes that no paper joins, new methods, and continents that few papers name.
+
+This uses no Gemini requests. It takes 8 to 13 OpenAlex requests, and the report is kept.
 
 **What goes to Google:** the text of the paper, and the profiles when you compare, only after you press the button. On a free key,
 Google may use that text to improve its products and people may read it, so do not send a paper that
@@ -130,6 +144,9 @@ question or a comparison is one request.
   those downloads takes about 1% of the key's free allowance for the day.
 - **Check your citations.** OpenAlex gives an author's name as one piece of text, so Episteme guesses
   which part is the family name. Some papers also have no volume or page numbers there.
+- **Trends read only titles and abstracts, in English.** A paper that mentions a method may not use
+  it, and a dataset that is only in the full text is missed. A suggested gap is a starting point:
+  Episteme never claims that nobody has studied something.
 - **Symbols, tables and scans.** Some Greek letters come out wrong, most tables and formulas are left
   out, and a scan has no text to read.
 
@@ -179,6 +196,10 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/profile.py` | Makes profiles and answers questions |
 | `backend/src/episteme/compare.py` | Compares papers and counts what they share |
 | `backend/src/episteme/compare_list.py` | The comparison list |
+| `backend/src/episteme/trends.py` | Makes a report about the trends in a topic |
+| `backend/src/episteme/trends_count.py` | Counts methods, datasets, themes and countries in many abstracts |
+| `backend/src/episteme/trends_ideas.py` | Suggests where a gap may be |
+| `backend/src/episteme/trends_words.py` | The lists of names to look for |
 | `backend/src/episteme/links.py` | Finds the paper's ID in a link |
 | `backend/src/episteme/openalex.py` | Talks to OpenAlex |
 | `backend/src/episteme/user_keys.py`, `keys.py` | Save the user's own keys safely |
@@ -197,6 +218,8 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `frontend/src/MorePapers.tsx`, `KeyForm.tsx` | Ask for the user's own free keys |
 | `frontend/src/FieldWarning.tsx`, `fields.ts` | Warn when papers are from different fields |
 | `frontend/src/ComparisonPage.tsx` | The charts of one comparison |
+| `frontend/src/TrendsPage.tsx`, `TrendReportPage.tsx` | Choose a topic, and the report about it |
+| `frontend/src/TrendCharts.tsx`, `TrendEvidence.tsx` | The charts of a report, and the papers behind them |
 | `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |
 | `frontend/src/library.ts`, `LibraryProvider.tsx` | Tell every part of the page what is saved |
 | `frontend/src/Choices.tsx` | The boxes to tick for collections and tags |
