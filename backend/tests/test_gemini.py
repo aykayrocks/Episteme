@@ -84,3 +84,30 @@ def test_an_unreadable_answer_is_a_problem() -> None:
     with pytest.raises(SourceError, match="no usable answer"):
         gemini.write("task", "text", {})
     assert google.requests == []
+
+
+def refuse_with(error: type[httpx2.TransportError], asked: list[str]) -> Gemini:
+    def fail(request: httpx2.Request) -> httpx2.Response:
+        asked.append(request.url.path.split("/")[-1].split(":")[0])
+        raise error("no answer")
+
+    gemini = Gemini(lambda: "k", transport=httpx2.MockTransport(fail))
+    gemini.wait = 0
+    return gemini
+
+
+@pytest.mark.parametrize("error", [httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.ReadError])
+def test_gives_up_soon_when_the_computer_is_offline(error: type[httpx2.TransportError]) -> None:
+    asked: list[str] = []
+
+    with pytest.raises(SourceError, match="internet connection"):
+        refuse_with(error, asked).write("task", "text", {})
+    assert asked == [MODELS[0]] * 2
+
+
+def test_waits_only_once_for_each_model() -> None:
+    asked: list[str] = []
+
+    with pytest.raises(SourceError, match="too long"):
+        refuse_with(httpx2.ReadTimeout, asked).write("task", "text", {})
+    assert asked == list(MODELS)

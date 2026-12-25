@@ -167,32 +167,38 @@ def _keep(
 ) -> UploadReply:
     # The same file always has the same fingerprint, so uploading it twice stores it once.
     file_hash = hashlib.sha256(content).hexdigest()
+    has_this_file = select(Paper).where(Paper.file_hash == file_hash)
     with Session(engine) as session:
-        paper = session.scalar(select(Paper).where(Paper.file_hash == file_hash))
+        paper = session.scalar(has_this_file)
         if to == "comparison_list" and not (paper and paper.is_listed):
             check_room(session)
-        if paper and paper.is_file_found:
+        is_known = paper is not None and paper.openalex_id is not None
+
+    # OpenAlex can take many seconds. An open change to the database would lock out everything else
+    # that the user does in the meantime, so nothing may change before it has answered.
+    clues = record = problem = None
+    if not is_known:
+        clues = read_clues(content, name)
+        try:
+            record = _recognise(openalex, clues)
+        except SourceError as error:
+            problem = str(error)
+
+    with Session(engine) as session:
+        # The same file may have been uploaded or removed while we waited.
+        paper = session.scalar(has_this_file)
+        if paper is None:
+            title = (clues or read_clues(content, name)).title
+            paper = Paper(title=title, authors=[], file_hash=file_hash, file_name=name)
+            session.add(paper)
+        elif paper.is_file_found:
             # Episteme had downloaded this very file. Now it is the user's own.
             paper.is_file_found = False
             paper.file_name = name
-        save_file(folder, file_hash, content)
-        if paper and paper.openalex_id:
-            _put(session, paper, to)
-            session.commit()
-            return _reply(paper)
-
-        clues = read_clues(content, name)
-        if paper is None:
-            paper = Paper(title=clues.title, authors=[], file_hash=file_hash, file_name=name)
-            session.add(paper)
         _put(session, paper, to)
-        problem = None
-        try:
-            record = _recognise(openalex, clues)
-            if record:
-                paper = _join(session, folder, paper, record)
-        except SourceError as error:
-            problem = str(error)
+        save_file(folder, file_hash, content)
+        if record and paper.openalex_id is None:
+            paper = _join(session, folder, paper, record)
         session.commit()
         return _reply(paper, problem)
 
