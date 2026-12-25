@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from episteme.answers import Answer, Draft, QuoteFinder
 from episteme.errors import SourceError, explain, refuse
 from episteme.finder import find_sentences
+from episteme.full_text import FullText
 from episteme.gemini import Gemini
 from episteme.models import Paper, now
 from episteme.paper_text import clean
@@ -122,7 +123,7 @@ class ProfileReply(BaseModel):
     paper: PaperReply
     profile: Profile | None
     questions: list[Question]
-    # True if the paper has a different PDF now than when the profile was made.
+    # True if there is more to read now than when the profile was made.
     is_outdated: bool
 
 
@@ -135,6 +136,14 @@ def get_profile(paper_id: int, request: Request) -> ProfileReply:
 @router.post("/profile")
 def make_profile(paper_id: int, request: Request, save: bool = True) -> ProfileReply:
     """Make a profile. A comparison passes save=False, because comparing is not saving."""
+    state = request.app.state
+    full_text: FullText = state.full_text
+    gemini: Gemini = state.gemini
+    try:
+        gemini.get_key()  # Without a key, the user should not have to wait for a download first.
+    except SourceError as error:
+        raise explain(error) from error
+    full_text.fetch(state.engine, state.pdf_folder, paper_id)
     sentences, source = read_paper(request, paper_id)
     reply, model = _ask(request, PROFILE_TASK, sentences)
     finder = QuoteFinder(sentences)
@@ -200,12 +209,12 @@ def _reply(paper: Paper) -> ProfileReply:
         paper=PaperReply.model_validate(paper),
         profile=profile,
         questions=[Question.model_validate(one) for one in paper.questions],
-        is_outdated=profile is not None and profile.source.file_hash != paper.file_hash,
+        is_outdated=profile is not None and not paper.has_profile,
     )
 
 
 def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]:
-    """Read the user's PDF. Without one, or if it is a scan, the abstract has to do."""
+    """Read the PDF of a paper. Without one, or if it is a scan, the abstract has to do."""
     folder: Path = request.app.state.pdf_folder
     with Session(request.app.state.engine) as session:
         paper = _get_paper(session, paper_id)

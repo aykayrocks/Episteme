@@ -108,7 +108,7 @@ function sortPapers(papers: Paper[], order: Order): Paper[] {
 
 function belongs(paper: Paper, view: View): boolean {
   if (view === 'all') return true
-  if (view === 'pdfs') return paper.file_name !== null
+  if (view === 'pdfs') return paper.full_text === 'yours'
   if (view === 'methods') return paper.saved_method !== null
   return paper.collection_ids.includes(view)
 }

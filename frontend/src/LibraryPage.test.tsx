@@ -17,6 +17,7 @@ const air: Paper = {
   cited_by_count: null,
   is_retracted: false,
   file_name: null,
+  full_text: 'none',
   is_saved: true,
   is_listed: false,
   collection_ids: [5],
@@ -30,6 +31,7 @@ const draft: Paper = {
   id: 2,
   title: 'My draft',
   file_name: 'draft.pdf',
+  full_text: 'yours',
   collection_ids: [],
 }
 const thesis: Collection = { id: 5, name: 'Thesis', description: 'Chapter 2' }

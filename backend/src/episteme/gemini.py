@@ -35,11 +35,15 @@ class Gemini:
         """Raise KeyRefused if Google does not accept this key. This uses no allowance."""
         self._ask("GET", f"/models/{MODELS[0]}", key)
 
-    def write(self, task: str, text: str, form: dict[str, Any]) -> tuple[Any, str]:
-        """Let Gemini do a task with a text. Returns the filled-in form and the model's name."""
+    def get_key(self) -> str:
         key = self._read_key()
         if key is None:
             raise KeyMissing("Add your free Gemini key first.")
+        return key
+
+    def write(self, task: str, text: str, form: dict[str, Any]) -> tuple[Any, str]:
+        """Let Gemini do a task with a text. Returns the filled-in form and the model's name."""
+        key = self.get_key()
         body = {
             "systemInstruction": {"parts": [{"text": task}]},
             "contents": [{"role": "user", "parts": [{"text": text}]}],
