@@ -164,6 +164,7 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/database.py` | Opens the database and applies migrations |
 | `backend/src/episteme/models.py` | Describes the tables |
 | `backend/src/episteme/migrations/` | Numbered changes to the table structure |
+| `backend/training/` | Prepares the sentences that our own model will learn from. Not part of the program |
 | `backend/tests/` | Backend tests |
 | `frontend/src/App.tsx` | The page |
 | `frontend/src/SearchPage.tsx` | The search box and the results |

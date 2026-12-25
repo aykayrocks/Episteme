@@ -35,6 +35,8 @@ python-preference = "system"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The scripts that prepare the training data are not part of the program itself.
+pythonpath = ["training"]
 
 [tool.ruff]
 line-length = 100
@@ -44,4 +46,5 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.mypy]
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "training"]
+mypy_path = "training"
