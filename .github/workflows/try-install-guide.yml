@@ -21,14 +21,14 @@ jobs:
         run: |
           $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
           uv --version; node --version; Get-Command uv,node,py | Format-Table Name,Source
-          function Get-It { curl.exe -fL -H "Authorization: token $env:GH" -o episteme.tar.gz https://github.com/aykayrocks/episteme/archive/refs/heads/main.tar.gz }
+          function Get-It($ref) { New-Item -ItemType Directory -Force t\episteme-main | Out-Null; curl.exe -fsSL -H "Authorization: token $env:GH" -o t.tgz https://api.github.com/repos/aykayrocks/episteme/tarball/$ref; tar -xf t.tgz -C t\episteme-main --strip-components 1; tar -czf episteme.tar.gz -C t episteme-main; Remove-Item -Recurse -Force t }
           function Start-It($n) {
             cd $HOME\episteme-main\backend
             $script:b = Start-Process uv 'run --no-dev python -m episteme' -PassThru -RedirectStandardError $HOME\b$n.err -RedirectStandardOutput $HOME\b$n.out
             cd $HOME\episteme-main\frontend
             npm.cmd ci; "npm ci exit $LASTEXITCODE"
             $script:f = Start-Process npm.cmd 'run dev' -PassThru -RedirectStandardOutput $HOME\f$n.out
-            foreach ($i in 1..60) { Start-Sleep 3; try { $h = Invoke-RestMethod http://127.0.0.1:5173/api/health; break } catch {} }
+            foreach ($i in 1..25) { Start-Sleep 3; try { $h = Invoke-RestMethod http://127.0.0.1:5173/api/health; break } catch {} }
             Get-Content $HOME\b$n.err,$HOME\b$n.out,$HOME\f$n.out
             "HEALTH $($h | ConvertTo-Json -Compress)"
             if ($h.status -ne 'healthy') { exit 1 }
@@ -36,13 +36,12 @@ jobs:
           }
           function Stop-It { taskkill /T /F /PID $b.Id; taskkill /T /F /PID $f.Id; Start-Sleep 2 }
           cd $HOME
-          Get-It; tar -xf episteme.tar.gz; "tar exit $LASTEXITCODE"; dir episteme-main
+          Get-It main; tar -xf episteme.tar.gz; "tar exit $LASTEXITCODE"; dir episteme-main
           Start-It 1; Stop-It
           cd $HOME\episteme-main\backend
-          uv run --no-dev python -m keyring set Episteme gemini --help | Select-Object -First 1
-          "'x'" | Out-Null; uv run --no-dev python -c "import keyring; keyring.set_password('Episteme','gemini','test'); print(keyring.get_keyring())"
+          uv run --no-dev python -c "import keyring; keyring.set_password('Episteme','gemini','test'); print(keyring.get_keyring())"; curl.exe -s http://127.0.0.1:5173/ | Out-Null
           cd $HOME
-          Get-It
+          Get-It discovery
           if ($LASTEXITCODE -eq 0) { Remove-Item -Recurse -Force episteme-main; tar -xf episteme.tar.gz }
           "UPDATE ok $? "; dir $env:LOCALAPPDATA\Episteme
           Start-It 2; Stop-It
@@ -62,22 +61,21 @@ jobs:
       - name: Write the steps
         run: |
           cat > /tmp/steps.sh <<'E'
-          set -x
-          uv --version; node --version; which uv node python3.12
-          getit() { curl -fsL -H "Authorization: token $GH" -o episteme.tar.gz https://github.com/aykayrocks/episteme/archive/refs/heads/main.tar.gz; }
+                    uv --version; node --version; which uv node python3.12
+          getit() { mkdir -p t/episteme-main; curl -fsSL -H "Authorization: token $GH" -o t.tgz https://api.github.com/repos/aykayrocks/episteme/tarball/$1 && tar -xf t.tgz -C t/episteme-main --strip-components 1 && tar -czf episteme.tar.gz -C t episteme-main; rm -rf t; }
           start() {
             cd ~/episteme-main/backend; uv run --no-dev python -m episteme >/tmp/b.log 2>&1 &
             cd ~/episteme-main/frontend; npm ci 2>&1 | tail -3; npm run dev >/tmp/f.log 2>&1 &
-            for i in $(seq 60); do sleep 2; curl -sf 127.0.0.1:5173/api/health && break; done
+            for i in $(seq 25); do sleep 2; curl -sf 127.0.0.1:5173/api/health && break; done
             cat /tmp/b.log /tmp/f.log; curl -sf 127.0.0.1:5173/api/health | grep healthy || exit 1
             curl -s "127.0.0.1:5173/api/search?q=coral" | head -c 100
           }
           stop() { pkill -f 'python -m episteme'; pkill -f vite; sleep 2; }
-          cd ~; getit; tar -xf episteme.tar.gz; ls episteme-main
+          cd ~; getit main || exit 1; tar -xf episteme.tar.gz; ls episteme-main
           start; stop
           cd ~/episteme-main/backend
           uv run --no-dev python -c "import keyring; print(keyring.get_keyring()); keyring.set_password('Episteme','gemini','test')" 2>&1 | tail -2
-          cd ~; getit && rm -rf episteme-main && tar -xf episteme.tar.gz
+          cd ~; getit discovery && rm -rf episteme-main && tar -xf episteme.tar.gz
           ls -d ~/Library/Application\ Support/Episteme/* ~/.local/share/Episteme/*
           start; stop
           cd ~/episteme-main/backend
