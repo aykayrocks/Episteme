@@ -117,6 +117,7 @@ def test_sends_the_filters_and_hides_the_key(client: TestClient, website: FakeOp
     [request] = website.requests
     assert request.url.params["filter"] == (
         "type:!dataset,type:!paratext,type:!peer-review,type:!supplementary-materials,"
+        "type:!software,type:!study-registration,type:!erratum,type:!retraction,"
         "publication_year:>2018,publication_year:<2022,"
         "raw_author_name.search:Li Wei type x"
     )
@@ -149,6 +150,44 @@ def test_another_order_looks_for_the_words_in_the_title(
     assert "title.search:sleep memory" in cited["filter"]
     assert newest["sort"] == "publication_date:desc"
     assert "to_publication_date:" in newest["filter"]
+
+
+@pytest.mark.parametrize(
+    ("typed", "best", "title"),
+    [
+        # OpenAlex refuses a search that ends in "?" when it has few words.
+        ("Is AI safe?", "is ai safe", "is ai safe"),
+        # In a title that is all in capitals, NOT is not a command.
+        ("WHY TRUST IS NOT ENOUGH", "why trust is not enough", "why trust is not enough"),
+        ("Cats NOT dogs", "cats NOT dogs", "cats NOT dogs"),
+        ("Women’s rights", "women’s rights", "women’s rights"),
+        ("वायु प्रदूषण", "वायु प्रदूषण", "वायु प्रदूषण"),
+        ("sleep | memory: 5%", "sleep | memory: 5%", "sleep memory 5"),
+    ],
+)
+def test_keeps_the_meaning_of_the_words(
+    client: TestClient, website: FakeOpenAlex, typed: str, best: str, title: str
+) -> None:
+    client.get("/api/search", params={"q": typed})
+    client.get("/api/search", params={"q": typed, "sort": "cited"})
+
+    first, second = (request.url.params for request in website.requests)
+    assert first["search"] == best
+    assert second["filter"].endswith(f",title.search:{title}")
+
+
+def test_a_command_makes_a_different_search(client: TestClient, website: FakeOpenAlex) -> None:
+    client.get("/api/search", params={"q": "cats NOT dogs"})
+    client.get("/api/search", params={"q": "cats not dogs"})
+
+    assert len(website.requests) == 2
+
+
+def test_signs_alone_are_not_a_search(client: TestClient, website: FakeOpenAlex) -> None:
+    response = client.get("/api/search", params={"q": "???"})
+
+    assert "no words" in response.json()["detail"]["message"]
+    assert website.requests == []
 
 
 def test_refuses_an_unknown_order(client: TestClient, website: FakeOpenAlex) -> None:

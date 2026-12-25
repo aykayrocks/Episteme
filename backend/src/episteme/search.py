@@ -25,6 +25,7 @@ from episteme.openalex import (
     SearchRequest,
     SearchResult,
     Sort,
+    standard_words,
 )
 from episteme.pdf import delete_pdf
 
@@ -115,7 +116,9 @@ def search(
                 has_pdf=has_pdf,
                 has_abstract=has_abstract,
             )
-            name = json.dumps(asdict(details) | {"words": wanted.text.lower()}, sort_keys=True)
+            name = json.dumps(
+                asdict(details) | {"words": standard_words(wanted.text)}, sort_keys=True
+            )
             total, papers = _remember(session, folder, name, lambda: openalex.search(details))
             has_more = page < LAST_PAGE and page * PAGE_SIZE < total
         return SearchReply(
