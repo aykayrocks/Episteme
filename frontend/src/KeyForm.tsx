@@ -16,10 +16,35 @@ const ABOUT: Record<Service, { name: string; page: string; why: ReactNode }> = {
     name: 'Gemini',
     page: 'https://aistudio.google.com/apikey',
     why: (
-      <p>
-        Gemini is Google’s AI. It writes the answers in a profile. A free key is enough for about 20
-        to 40 profiles or questions a day, and needs no card. Google asks that you are 18 or older.
-      </p>
+      <>
+        <p>
+          Gemini is Google’s AI. It writes the answers in a profile. A free key is enough for about
+          20 to 40 profiles or questions a day, and needs no card.
+        </p>
+        <h3>Before you add a key</h3>
+        <ul>
+          <li>You must be 18 or older.</li>
+          <li>
+            Do not use a free key with Episteme in the European Economic Area, Switzerland or the
+            United Kingdom. Google asks for its paid service there.
+          </li>
+          <li>
+            Google says Gemini is for professional or business use, not consumer use. It has not
+            said whether studying counts, so read{' '}
+            <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">
+              Google’s terms
+            </a>{' '}
+            and decide for yourself.
+          </li>
+          <li>
+            Google may use what you send to improve its products, and people may read it. Send only
+            papers you have the right to share, such as those marked CC BY. Do not send papers that
+            are secret, not published yet or full of personal details, or PDFs from a library
+            subscription unless the library allows it.
+          </li>
+        </ul>
+        <p>Searching, saving papers and taking notes work without this key.</p>
+      </>
     ),
   },
 }

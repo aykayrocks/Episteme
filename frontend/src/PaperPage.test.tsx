@@ -128,7 +128,12 @@ test('asks for the key at the first profile, then goes on by itself', async () =
   expect(screen.queryByLabelText('Gemini key')).toBeNull()
 
   fireEvent.click(screen.getByRole('button', { name: /make the profile/ }))
-  fireEvent.change(await screen.findByLabelText('Gemini key'), { target: { value: 'abc' } })
+  const keyBox = await screen.findByLabelText('Gemini key')
+  expect(screen.getByText('You must be 18 or older.')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Google’s terms' }).getAttribute('href')).toBe(
+    'https://ai.google.dev/gemini-api/terms',
+  )
+  fireEvent.change(keyBox, { target: { value: 'abc' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   expect(await screen.findByText('Students kept a diary.')).toBeTruthy()
