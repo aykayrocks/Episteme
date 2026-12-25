@@ -74,46 +74,34 @@ This uses no Gemini requests. It takes 8 to 13 OpenAlex requests, and the report
 Google may use that text to improve its products and people may read it, so do not send a paper that
 is secret or not published yet. Google also says that you must be 18 or older, that the service is
 not for consumer use, and that free use is not allowed for apps offered to people in the EEA,
-Switzerland and the United Kingdom.
+Switzerland and the United Kingdom. The [install guide](docs/install.md#gemini-to-understand-and-compare-papers)
+explains what that means for you.
 
-## Run it on Windows
+## Install it
 
-You need [Git](https://git-scm.com/), [Python](https://www.python.org/) 3.12,
-[uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 24.15 or newer. Open PowerShell and check what you have:
+**[Follow the install guide](docs/install.md).** It covers Windows, Mac and Linux, and you don't need
+to know how to code. It also explains the free keys, and how to update or remove Episteme.
 
-```powershell
-git --version
-py -3.12 --version
-uv --version
-node --version
-```
+## Run it as a developer
 
-Install whichever is missing, then close PowerShell and open it again:
-
-```powershell
-winget install --id Git.Git -e
-winget install --id Python.Python.3.12 -e
-winget install --id astral-sh.uv -e
-winget install --id OpenJS.NodeJS.LTS -e
-```
-
-Download the project. Avoid OneDrive folders, because syncing can lock files while tools use them.
+You need [Git](https://git-scm.com/) as well as the tools in the install guide. On Windows,
+`winget install --id Git.Git -e` installs it. Avoid OneDrive folders, because syncing can lock files
+while tools use them.
 
 ```powershell
 mkdir C:\dev
 cd C:\dev
 git clone https://github.com/aykayrocks/episteme.git
-cd episteme
 ```
 
-**Terminal 1: the backend.** The first run downloads the packages.
+Start the backend in one terminal:
 
 ```powershell
 cd C:\dev\episteme\backend
 uv run python -m episteme
 ```
 
-**Terminal 2: the page.** Leave the first terminal running and open a second one.
+Start the page in a second one, and open <http://127.0.0.1:5173>:
 
 ```powershell
 cd C:\dev\episteme\frontend
@@ -121,16 +109,8 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open <http://127.0.0.1:5173>. You should see a search box, and "Episteme is running" below it. Press `Ctrl+C` in
-a terminal to stop that program.
-
-You can search straight away. OpenAlex allows about 100 searches a day without a key and about
-1,000 with a free one, and the page asks for a key when you need it. The key is kept in the Windows
-Credential Manager, never in the project.
-
-The page asks for a free [Gemini key](https://aistudio.google.com/apikey) when you make your first
-profile. In December 2026 a free key allowed 20 requests a day for each AI model. A profile, a
-question or a comparison is one request.
+`npm.cmd` is the same tool as `npm`. Windows often blocks the plain `npm` command in PowerShell
+because it is a script. On a Mac or Linux, type `npm`.
 
 ## Known limitations
 
@@ -149,9 +129,6 @@ question or a comparison is one request.
   Episteme never claims that nobody has studied something.
 - **Symbols, tables and scans.** Some Greek letters come out wrong, most tables and formulas are left
   out, and a scan has no text to read.
-
-`npm.cmd` is the same tool as `npm`. Windows often blocks the plain `npm` command in PowerShell
-because it is a script.
 
 ## Run the checks
 
@@ -247,7 +224,8 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/health.ts` | Asks the backend for its health |
 | `frontend/demo/` | The demo website: the same pages, with recorded answers instead of a backend |
 | `backend/demo/record.py` | Records those answers by running Episteme. Not part of the program |
+| `docs/install.md` | The install guide for users |
 | `docs/decisions/` | Why we chose what we chose |
 
-Your data is kept outside the project, in `%LOCALAPPDATA%\Episteme`: the database is `episteme.db`,
+Your data is kept outside the project. On Windows it is in `%LOCALAPPDATA%\Episteme`: the database is `episteme.db`,
 and your PDFs are in the `pdfs` folder.
