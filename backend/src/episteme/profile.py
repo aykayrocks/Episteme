@@ -13,10 +13,10 @@ from episteme.finder import find_sentences
 from episteme.gemini import Gemini
 from episteme.models import Paper, now
 from episteme.paper_text import clean
-from episteme.pdf import read_pdf
+from episteme.pdf import pdf_path, read_pdf
 from episteme.search import PaperReply
 from episteme.sentences import Sentence, split_paper, split_text
-from episteme.uploads import MOST_PAGES, pdf_path
+from episteme.uploads import MOST_PAGES
 
 # The parts of a profile, and what the AI has to look for. The page has a title for each.
 PARTS = {
@@ -94,7 +94,7 @@ class Source(BaseModel):
     kind: str  # "pdf" or "abstract"
     # The fingerprint of the PDF the paper had at that moment, if any.
     file_hash: str | None
-    # True if the text was too long, so the AI read only a part of it.
+    # True if the AI read only a part, because the text was too long or a page was damaged.
     is_partial: bool
 
 
@@ -133,7 +133,8 @@ def get_profile(paper_id: int, request: Request) -> ProfileReply:
 
 
 @router.post("/profile")
-def make_profile(paper_id: int, request: Request) -> ProfileReply:
+def make_profile(paper_id: int, request: Request, save: bool = True) -> ProfileReply:
+    """Make a profile. A comparison passes save=False, because comparing is not saving."""
     sentences, source = read_paper(request, paper_id)
     reply, model = _ask(request, PROFILE_TASK, sentences)
     finder = QuoteFinder(sentences)
@@ -151,7 +152,8 @@ def make_profile(paper_id: int, request: Request) -> ProfileReply:
     with Session(request.app.state.engine) as session:
         paper = _get_paper(session, paper_id)
         paper.profile = profile.model_dump()
-        paper.keep()
+        if save:
+            paper.keep()
         session.commit()
         return _reply(paper)
 
@@ -209,19 +211,23 @@ def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]
         paper = _get_paper(session, paper_id)
         abstract, file_hash = paper.abstract, paper.file_hash
     kind = "pdf"
+    is_partial = False
     sentences: list[Sentence] = []
     path = pdf_path(folder, file_hash)
     if path and path.is_file():
-        sentences = split_paper(clean(read_pdf(path.read_bytes(), MOST_PAGES).pages))
+        file = read_pdf(path.read_bytes(), MOST_PAGES)
+        sentences = split_paper(clean(file.pages))
+        is_partial = file.is_partial
     if not sentences and abstract:
         kind = "abstract"
+        is_partial = False
         sentences = [Sentence(text, None, "abstract") for text in split_text(abstract)]
     if not sentences:
         raise refuse(
             409, "no_text", "Episteme has no text of this paper to read. Upload its PDF first."
         )
     chosen = find_sentences(sentences)
-    is_partial = len(chosen) < len(sentences)
+    is_partial = is_partial or len(chosen) < len(sentences)
     return chosen, Source(kind=kind, file_hash=file_hash, is_partial=is_partial)
 
 

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { changeCollection, deleteCollection, Problem, type Collection, type Paper } from './api.ts'
 import { AnswerText } from './AnswerText.tsx'
 import { useLibrary } from './library.ts'
@@ -9,11 +9,25 @@ type View = 'all' | 'pdfs' | 'methods' | number // A number is the ID of a colle
 type Order = 'saved' | 'newest' | 'cited' | 'title'
 
 export function LibraryPage() {
-  const { papers, collections, problem } = useLibrary()
+  const { papers, collections, problem, reload } = useLibrary()
   const [order, setOrder] = useState<Order>('saved')
   const [chosen, setChosen] = useState<View>('all')
 
-  if (problem) return <p className="problem">{problem}</p>
+  // The backend may have started after the page did.
+  useEffect(() => {
+    void reload()
+  }, [reload])
+
+  if (problem) {
+    return (
+      <>
+        <p className="problem">{problem}</p>
+        <button type="button" onClick={() => void reload()}>
+          Try again
+        </button>
+      </>
+    )
+  }
   if (!papers) return <p>Loading…</p>
 
   // The chosen collection may have been deleted.

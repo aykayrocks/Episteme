@@ -17,9 +17,8 @@ const ABOUT: Record<Service, { name: string; page: string; why: ReactNode }> = {
     page: 'https://aistudio.google.com/apikey',
     why: (
       <p>
-        Gemini is Google’s AI. It writes the answers in a profile. A free key is enough for about
-        20 to 40 profiles or questions a day, and needs no card. Google asks that you are 18 or
-        older.
+        Gemini is Google’s AI. It writes the answers in a profile. A free key is enough for about 20
+        to 40 profiles or questions a day, and needs no card. Google asks that you are 18 or older.
       </p>
     ),
   },

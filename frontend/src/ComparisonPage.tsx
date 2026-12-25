@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Quotes } from './AnswerText.tsx'
 import { listComparisons, Problem, type Comparison, type SharedItem } from './api.ts'
 import { FieldWarning } from './FieldWarning.tsx'
-import { useLibrary } from './library.ts'
 
 // The names on the left must match TOPICS in the backend's compare.py.
 const TOPICS = {
@@ -115,7 +114,6 @@ type RowProps = { item: SharedItem; papers: ComparedPaper[]; isBar?: boolean }
 
 /** One row of the chart, or only a name if a bar would say nothing. It opens, so nobody has to trust a number without its proof. */
 function Row({ item, papers, isBar }: RowProps) {
-  const { papers: saved } = useLibrary()
   const number = item.mentions.length
   return (
     <details className={isBar ? 'bar' : 'name'}>
@@ -134,8 +132,6 @@ function Row({ item, papers, isBar }: RowProps) {
       <ul>
         {item.mentions.map((mention) => {
           const paper = papers.find((one) => one.id === mention.paper_id)
-          // The user may have removed the PDF since.
-          const file_name = saved?.find((one) => one.id === mention.paper_id)?.file_name ?? null
           return (
             <li key={mention.paper_id}>
               {paper && <PaperTitle paper={paper} />}
@@ -144,7 +140,7 @@ function Row({ item, papers, isBar }: RowProps) {
                   ? `Its words: “${mention.words}”`
                   : `The AI’s summary of it says “${mention.words}”. The paper may use other words:`}
               </p>
-              <Quotes quotes={mention.quotes} paper={{ id: mention.paper_id, file_name }} />
+              <Quotes quotes={mention.quotes} pdfOf={paper?.has_pdf ? paper.id : null} />
             </li>
           )
         })}

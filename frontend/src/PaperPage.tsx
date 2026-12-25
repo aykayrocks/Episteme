@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { AnswerText } from './AnswerText.tsx'
 import {
+  addToComparison,
   askQuestion,
   forgetMethod,
   forgetQuestion,
@@ -32,6 +33,9 @@ const TITLES = {
   assumptions: 'Assumptions',
 }
 
+// Notes that are not saved yet, by paper, so that visiting another page does not lose them.
+const unsavedNotes = new Map<number, string>()
+
 const explain = (error: unknown) =>
   error instanceof Problem ? error.message : 'Something went wrong.'
 
@@ -45,6 +49,8 @@ export function PaperPage({ paperId }: { paperId: number }) {
   // What to do again as soon as the user has saved a key. A function in an object, because React
   // would call a bare function.
   const [needsKey, setNeedsKey] = useState<{ retry: () => void } | null>(null)
+  // Goes up when the user removes the paper, to start again with an empty page.
+  const [removals, setRemovals] = useState(0)
 
   useEffect(() => {
     let isOpen = true
@@ -54,16 +60,24 @@ export function PaperPage({ paperId }: { paperId: number }) {
     return () => {
       isOpen = false
     }
-  }, [paperId])
+  }, [paperId, removals])
 
-  /** Do something that takes a while, and show the new state of the paper. */
-  async function run(what: string, work: () => Promise<ProfileReply>) {
+  function forgetEverything() {
+    unsavedNotes.delete(paperId)
+    setReply(null)
+    setRemovals((before) => before + 1)
+  }
+
+  /** Do something that takes a while, and show the new state. Returns whether it worked. */
+  async function run(what: string, work: () => Promise<ProfileReply>): Promise<boolean> {
+    let worked = false
     setWaitingFor(what)
     setProblem('')
     setNeedsKey(null)
     setWantsNew(false)
     try {
       setReply(await work())
+      worked = true
       await reload()
     } catch (error) {
       const code = error instanceof Problem ? error.code : ''
@@ -74,6 +88,14 @@ export function PaperPage({ paperId }: { paperId: number }) {
       }
     }
     setWaitingFor('')
+    return worked
+  }
+
+  /** Put this paper on the comparison list, and let the user pick from the papers it cites. */
+  async function compareWithCited() {
+    // If the list is full, the next page shows that too.
+    await addToComparison(paperId).then(reload, () => undefined)
+    window.location.assign(`#cited-by/${paperId}`)
   }
 
   if (!reply) return problem ? <p className="problem">{problem}</p> : <p>Loading…</p>
@@ -83,12 +105,14 @@ export function PaperPage({ paperId }: { paperId: number }) {
     run('Gemini is looking for the answer…', () => askQuestion(paperId, text))
   return (
     <>
-      <PaperCard paper={paper} />
+      <PaperCard paper={paper} onRemoved={forgetEverything} />
       {/* Only a paper that OpenAlex knows has a citation count, and only such a paper has a list
           of references. */}
       {paper.cited_by_count !== null && (
         <p>
-          <a href={`#compare/${paperId}`}>Compare it with the papers it cites</a>
+          <button type="button" className="link" onClick={() => void compareWithCited()}>
+            Compare it with the papers it cites
+          </button>
         </p>
       )}
 
@@ -144,9 +168,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
               <button
                 type="button"
                 className="link"
-                onClick={() =>
-                  void run('Removing…', () => forgetQuestion(paperId, question.text))
-                }
+                onClick={() => void run('Removing…', () => forgetQuestion(paperId, question.text))}
               >
                 Remove question
               </button>
@@ -168,15 +190,17 @@ function MakeProfile({ paper, isOutdated, onMake }: MakeProps) {
       <section className="panel" aria-labelledby="make">
         <h2 id="make">Episteme cannot read this paper yet</h2>
         <p>
-          There is no abstract. Download the PDF and add it under <a href="#">Find papers</a>.
-          Then open this page again. <WhereToGetPdf paper={paper} />
+          There is no abstract. Download the PDF and add it under <a href="#">Find papers</a>. Then
+          open this page again. <WhereToGetPdf paper={paper} />
         </p>
       </section>
     )
   }
   return (
     <section className="panel" aria-labelledby="make">
-      <h2 id="make">{isOutdated ? 'Your PDF is new, so make the profile again' : 'Make a profile'}</h2>
+      <h2 id="make">
+        {isOutdated ? 'Your PDF is new, so make the profile again' : 'Make a profile'}
+      </h2>
       <p>
         Gemini, Google’s AI, reads the {paper.file_name ? 'text of your PDF' : 'abstract'} and
         writes short answers. Episteme then checks that each quote is really in the paper.
@@ -237,9 +261,8 @@ function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
       <h2 id="profile">Profile</h2>
       <p className="facts">
         Written by {profile.model} from {isAbstract ? 'the abstract only' : 'your PDF'}
-        {profile.source.is_partial && ', of which it read only the most telling parts'}. An AI can
-        misunderstand a paper, and symbols such as μ can come out wrong. Check the PDF before you
-        use a number.{' '}
+        {profile.source.is_partial && ', of which it read only a part'}. An AI can misunderstand a
+        paper, and symbols such as μ can come out wrong. Check the PDF before you use a number.{' '}
         {profile.model.includes('lite') &&
           'This is Google’s simpler AI, because the better ones were busy or used up for today. '}
         <button type="button" className="link" onClick={onRemake}>
@@ -279,18 +302,19 @@ function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
   )
 }
 
-type QuestionProps = { isBusy: boolean; onAsk: (text: string) => Promise<void> }
+type QuestionProps = { isBusy: boolean; onAsk: (text: string) => Promise<boolean> }
 
 function QuestionForm({ isBusy, onAsk }: QuestionProps) {
   const [text, setText] = useState('')
 
-  function send(event: FormEvent) {
+  async function send(event: FormEvent) {
     event.preventDefault()
-    void onAsk(text.trim())
+    // After a problem the question stays, so the user can try again.
+    if (await onAsk(text.trim())) setText('')
   }
 
   return (
-    <form className="search-row actions" onSubmit={send}>
+    <form className="search-row actions" onSubmit={(event) => void send(event)}>
       <input
         type="text"
         aria-label="Your own question"
@@ -308,7 +332,7 @@ function QuestionForm({ isBusy, onAsk }: QuestionProps) {
 
 function NoteForm({ paper }: { paper: Paper }) {
   const { reload } = useLibrary()
-  const [text, setText] = useState(paper.note ?? '')
+  const [text, setText] = useState(unsavedNotes.get(paper.id) ?? paper.note ?? '')
   const [saved, setSaved] = useState(paper.note ?? '')
   const [problem, setProblem] = useState('')
 
@@ -318,6 +342,7 @@ function NoteForm({ paper }: { paper: Paper }) {
     writeNote(paper.id, text)
       .then(() => {
         setSaved(text)
+        if (unsavedNotes.get(paper.id) === text) unsavedNotes.delete(paper.id)
         return reload()
       })
       .catch((error: unknown) => setProblem(explain(error)))
@@ -334,13 +359,17 @@ function NoteForm({ paper }: { paper: Paper }) {
         maxLength={20_000}
         placeholder="Only you see this. It stays on this computer."
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value)
+          unsavedNotes.set(paper.id, event.target.value)
+        }}
       />
       <div className="row">
         <button type="submit" className="small" disabled={text === saved}>
           Save note
         </button>
         {saved && text === saved && <span className="facts">Saved</span>}
+        {text !== saved && <span className="facts">Not saved yet</span>}
       </div>
       {problem && (
         <p className="problem" role="alert">

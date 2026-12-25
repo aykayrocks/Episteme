@@ -1,16 +1,18 @@
 """Check that a PDF is kept on this computer and matched with the right paper."""
 
+import io
 from pathlib import Path
 
 import httpx2
 import pytest
 from fake_openalex import RECORDED, FakeOpenAlex
 from fastapi.testclient import TestClient
+from pypdf import PdfWriter
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from episteme.models import Collection, Paper
-from episteme.pdf import read_clues
+from episteme.pdf import read_clues, read_pdf
 
 WORK = RECORDED["results"][0]
 DOI = WORK["doi"].removeprefix("https://doi.org/")
@@ -75,6 +77,7 @@ def test_recognises_a_paper_and_keeps_the_pdf(
     opened = client.get(f"/api/uploads/{reply['paper']['id']}/pdf")
     assert opened.content == real_paper
     assert opened.headers["Content-Type"] == "application/pdf"
+    assert opened.headers["Cache-Control"] == "no-store"
 
 
 def test_sends_only_the_doi(client: TestClient, website: FakeOpenAlex, real_paper: bytes) -> None:
@@ -246,3 +249,24 @@ def test_reads_the_arxiv_number_and_a_useful_title() -> None:
     named = read_clues(make_pdf("x", title="Sleep &amp; memory"), "a.pdf")
     from_word = read_clues(make_pdf("x", title="Microsoft Word - final2.docx"), "sleep_study.pdf")
     assert (named.title, from_word.title) == ("Sleep & memory", "sleep study")
+
+
+def test_a_damaged_page_does_not_hide_the_pages_after_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    file = PdfWriter()
+    for _ in range(3):
+        file.add_blank_page(100, 100)
+    content = io.BytesIO()
+    file.write(content)
+    answers = iter(["First", "damaged", "Third"])
+
+    def read_page(_page: object) -> str:
+        answer = next(answers)
+        if answer == "damaged":
+            raise ValueError
+        return answer
+
+    monkeypatch.setattr("episteme.pdf._read_page", read_page)
+    pdf = read_pdf(content.getvalue(), 200)
+
+    assert pdf.pages == ["First", "", "Third"]
+    assert pdf.is_partial is True

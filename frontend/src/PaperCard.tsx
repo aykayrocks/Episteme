@@ -4,7 +4,9 @@ import { PaperActions } from './PaperActions.tsx'
 
 const SHOWN_AUTHORS = 3
 
-export function PaperCard({ paper: given }: { paper: Paper }) {
+type Props = { paper: Paper; onRemoved?: () => void }
+
+export function PaperCard({ paper: given, onRemoved }: Props) {
   const paper = useLibrary().withLatest(given)
   const facts = [listAuthors(paper.authors), paper.year, paper.venue].filter(Boolean)
 
@@ -40,7 +42,7 @@ export function PaperCard({ paper: given }: { paper: Paper }) {
         {paper.pdf_url && <PaperLink href={paper.pdf_url}>Free PDF</PaperLink>}
       </p>
       {paper.note && <p className="note">{paper.note}</p>}
-      <PaperActions paper={paper} />
+      <PaperActions paper={paper} onRemoved={onRemoved} />
     </article>
   )
 }

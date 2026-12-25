@@ -1,7 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { CitedPapersPage } from './CitedPapersPage.tsx'
 import { ComparePage } from './ComparePage.tsx'
 import { ComparisonPage } from './ComparisonPage.tsx'
 import { fetchHealth, type Health } from './health.ts'
+import { useLibrary } from './library.ts'
 import { LibraryPage } from './LibraryPage.tsx'
 import { LibraryProvider } from './LibraryProvider.tsx'
 import { PaperPage } from './PaperPage.tsx'
@@ -9,6 +11,7 @@ import { SearchPage } from './SearchPage.tsx'
 import { TextPage } from './TextPage.tsx'
 
 const MY_PAPERS = '#my-papers'
+const COMPARE = '#compare'
 
 /** Everything the page can be doing. Exactly one of these is true at any moment. */
 type State = { step: 'checking' } | { step: 'answered'; health: Health } | { step: 'unreachable' }
@@ -19,10 +22,10 @@ export function App() {
   const place = usePlace()
   const textOf = place.match(/^#text\/(\d+)$/)?.[1]
   const profileOf = place.match(/^#paper\/(\d+)$/)?.[1]
-  // "#compare" lets the user pick from My papers, "#compare/7" from the references of paper 7.
-  const comparing = place.match(/^#compare(?:\/(\d+))?$/)
+  const citedBy = place.match(/^#cited-by\/(\d+)$/)?.[1]
   const comparison = place.match(/^#comparison\/(\d+)$/)?.[1]
-  const showsSearch = place !== MY_PAPERS && !textOf && !profileOf && !comparing && !comparison
+  const isComparing = place === COMPARE || Boolean(citedBy ?? comparison)
+  const showsSearch = place !== MY_PAPERS && !textOf && !profileOf && !isComparing
 
   // React runs this after drawing the page, and again whenever `attempt` changes.
   useEffect(() => {
@@ -48,28 +51,17 @@ export function App() {
       <header>
         <h1>Episteme</h1>
         <p>Find and understand research papers in any field.</p>
-        <nav>
-          <a href="#" aria-current={showsSearch ? 'page' : undefined}>
-            Find papers
-          </a>
-          <a href={MY_PAPERS} aria-current={place === MY_PAPERS ? 'page' : undefined}>
-            My papers
-          </a>
-          <a href="#compare" aria-current={comparing || comparison ? 'page' : undefined}>
-            Compare papers
-          </a>
-        </nav>
       </header>
       <LibraryProvider>
+        <Navigation page={showsSearch ? 'search' : isComparing ? COMPARE : place} />
         {/* Hidden, not removed, so the user's search is still there when they come back. */}
         <div hidden={!showsSearch}>
           <SearchPage />
         </div>
         {place === MY_PAPERS && <LibraryPage />}
         {profileOf && <PaperPage key={profileOf} paperId={Number(profileOf)} />}
-        {comparing && (
-          <ComparePage key={place} paperId={comparing[1] ? Number(comparing[1]) : null} />
-        )}
+        {place === COMPARE && <ComparePage />}
+        {citedBy && <CitedPapersPage key={citedBy} paperId={Number(citedBy)} />}
         {comparison && <ComparisonPage key={comparison} id={Number(comparison)} />}
         {textOf && <TextPage key={textOf} paperId={Number(textOf)} />}
       </LibraryProvider>
@@ -82,6 +74,23 @@ export function App() {
         </button>
       </footer>
     </main>
+  )
+}
+
+function Navigation({ page }: { page: string }) {
+  const number = useLibrary().listed?.length ?? 0
+  return (
+    <nav>
+      <a href="#" aria-current={page === 'search' ? 'page' : undefined}>
+        Find papers
+      </a>
+      <a href={MY_PAPERS} aria-current={page === MY_PAPERS ? 'page' : undefined}>
+        My papers
+      </a>
+      <a href={COMPARE} aria-current={page === COMPARE ? 'page' : undefined}>
+        Compare{number > 0 && ` (${number})`}
+      </a>
+    </nav>
   )
 }
 

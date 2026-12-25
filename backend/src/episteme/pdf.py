@@ -5,8 +5,9 @@ import io
 import logging
 import re
 import unicodedata
+from contextlib import suppress
 from dataclasses import dataclass
-from pathlib import PurePath
+from pathlib import Path, PurePath
 
 from pypdf import PageObject, PdfReader
 
@@ -39,6 +40,8 @@ class PdfFile:
     # The raw text of each page we read, in order.
     pages: list[str]
     page_count: int
+    # True if one or more pages are missing, because they are damaged or the file is too long.
+    is_partial: bool
 
 
 def read_clues(content: bytes, file_name: str) -> PdfClues:
@@ -69,6 +72,17 @@ def is_title_near_start(title: str, text: str) -> bool:
     return bool(wanted) and wanted in letters(text)[: OPENING_LETTERS + len(wanted)]
 
 
+def pdf_path(folder: Path, file_hash: str | None) -> Path | None:
+    return folder / f"{file_hash}.pdf" if file_hash else None
+
+
+def delete_pdf(folder: Path, file_hash: str | None) -> None:
+    if path := pdf_path(folder, file_hash):
+        # Windows refuses to delete a file that is open. An extra file does no harm.
+        with suppress(OSError):
+            path.unlink()
+
+
 def letters(text: str) -> str:
     """Keep only letters and digits, in lower case and without accents."""
     simple = unicodedata.normalize("NFKD", text).casefold()
@@ -80,6 +94,7 @@ def read_pdf(content: bytes, most_pages: int) -> PdfFile:
     properties: dict[str, str] = {}
     pages: list[str] = []
     page_count = 0
+    damaged_pages = 0
     # Damaged and locked files make pypdf fail in many different ways. The user can still keep
     # such a file, so we carry on with whatever we could read.
     try:
@@ -89,10 +104,17 @@ def read_pdf(content: bytes, most_pages: int) -> PdfFile:
             properties["all"] = "\n".join(str(value) for value in details.values())
         page_count = len(reader.pages)
         for page in reader.pages[:most_pages]:
-            pages.append(_read_page(page))
+            try:
+                pages.append(_read_page(page))
+            except Exception as error:
+                # One damaged page must not cost the user the pages after it.
+                logging.getLogger(__name__).warning("Could not read a page of a PDF: %r", error)
+                pages.append("")
+                damaged_pages += 1
     except Exception as error:
         logging.getLogger(__name__).warning("Could not read all of a PDF: %r", error)
-    return PdfFile(properties, pages, page_count)
+    is_partial = damaged_pages > 0 or len(pages) < page_count
+    return PdfFile(properties, pages, page_count, is_partial)
 
 
 def _read_page(page: PageObject) -> str:

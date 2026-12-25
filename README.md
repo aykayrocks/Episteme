@@ -6,7 +6,7 @@ runs on your own computer.
 **Status:** Paper discovery works: search any topic, paste a link or upload a PDF, then save
 papers and group them into collections. The paper profile works too: short answers about a paper,
 each with a quote that Episteme has looked up in the paper, plus your questions, notes and saved
-methodologies. You can also compare up to 15 papers and see which methods, datasets, measures,
+methodologies. You can also compare up to 15 papers, saved or not, and see which methods, datasets, measures,
 regions and assumptions they share. Trends and research gaps are next.
 
 ## How it fits together
@@ -35,11 +35,14 @@ When you ask for a profile:
 
 When you compare papers:
 
-1. Each paper needs a profile. Finished profiles are used again, so they cost nothing. The page says
+1. Press **Compare** under any paper to put it on the comparison list. It works like a shopping
+   basket: nothing on it goes into My papers unless you save it.
+2. If the papers are from different fields, the page warns you. You can still go on.
+3. Each paper needs a profile. Finished profiles are used again, so they cost nothing. The page says
    how many Gemini requests are left to make before it starts.
-2. In one request, Gemini reads the profiles and says which words mean the same thing, such as
+4. In one request, Gemini reads the profiles and says which words mean the same thing, such as
    "ANOVA" and "analysis of variance".
-3. `compare.py` looks up those words in each paper and does the counting. Click a bar in the chart to
+5. `compare.py` looks up those words in each paper and does the counting. Click a bar in the chart to
    see the papers and quotes behind it.
 
 A count is only about the papers you picked, never about a whole field.
@@ -158,19 +161,23 @@ that Python packages create. [Decision 3](docs/decisions/0003-tools-windows-allo
 | `backend/src/episteme/answers.py` | Looks up every quote in the paper |
 | `backend/src/episteme/profile.py` | Makes profiles and answers questions |
 | `backend/src/episteme/compare.py` | Compares papers and counts what they share |
+| `backend/src/episteme/compare_list.py` | The comparison list |
 | `backend/src/episteme/links.py` | Finds the paper's ID in a link |
 | `backend/src/episteme/openalex.py` | Talks to OpenAlex |
 | `backend/src/episteme/user_keys.py`, `keys.py` | Save the user's own keys safely |
 | `backend/src/episteme/database.py` | Opens the database and applies migrations |
 | `backend/src/episteme/models.py` | Describes the tables |
 | `backend/src/episteme/migrations/` | Numbered changes to the table structure |
+| `backend/training/` | Prepares the sentences that our own model will learn from. Not part of the program |
 | `backend/tests/` | Backend tests |
 | `frontend/src/App.tsx` | The page |
 | `frontend/src/SearchPage.tsx` | The search box and the results |
 | `frontend/src/SearchFilters.tsx` | The order and the filters of a search |
 | `frontend/src/LibraryPage.tsx` | My papers: everything the user saved |
 | `frontend/src/PaperPage.tsx`, `AnswerText.tsx` | The profile, questions and note of one paper |
-| `frontend/src/ComparePage.tsx` | Pick papers to compare |
+| `frontend/src/ComparePage.tsx` | The comparison list, and the button that starts a comparison |
+| `frontend/src/CitedPapersPage.tsx` | Pick from the papers that a paper cites |
+| `frontend/src/FieldWarning.tsx`, `fields.ts` | Warn when papers are from different fields |
 | `frontend/src/ComparisonPage.tsx` | The charts of one comparison |
 | `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |
 | `frontend/src/library.ts`, `LibraryProvider.tsx` | Tell every part of the page what is saved |

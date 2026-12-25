@@ -18,6 +18,7 @@ const paper: Paper = {
   is_retracted: true,
   file_name: null,
   is_saved: false,
+  is_listed: false,
   collection_ids: [],
   has_profile: false,
   note: null,
@@ -29,11 +30,13 @@ const paper: Paper = {
 let hasKey: boolean
 let answers: Response[]
 let searches: string[]
+let listed: Paper[]
 
 beforeEach(() => {
   hasKey = true
   answers = []
   searches = []
+  listed = []
   vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
     if (address === '/api/keys/openalex') {
       if (options?.method === 'PUT') hasKey = true
@@ -42,6 +45,11 @@ beforeEach(() => {
     // Nothing is saved in these tests.
     if (address === '/api/papers' || address === '/api/collections') {
       return Promise.resolve(Response.json([]))
+    }
+    if (address === '/api/comparison-list') return Promise.resolve(Response.json(listed))
+    if (address.startsWith('/api/comparison-list/')) {
+      listed = options?.method === 'PUT' ? [{ ...paper, is_listed: true }] : []
+      return Promise.resolve(Response.json(listed[0] ?? null))
     }
     searches.push(address)
     return Promise.resolve(answers.shift())
@@ -74,10 +82,25 @@ test('shows the papers it finds, with a warning on a withdrawn one', async () =>
 
   search('air & noise')
 
-  expect((await screen.findByRole('link', { name: 'Clean air' })).getAttribute('href')).toBe(paper.url)
+  expect((await screen.findByRole('link', { name: 'Clean air' })).getAttribute('href')).toBe(
+    paper.url,
+  )
   expect(screen.getByText('A. One, B. Two, C. Three and 1 more · 2020 · Air Journal')).toBeTruthy()
   expect(screen.getByText(/Retracted/)).toBeTruthy()
   expect(searches).toEqual(['/api/search?q=air+%26+noise&page=1'])
+})
+
+test('compares a paper without saving it', async () => {
+  answers = [Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] })]
+  show()
+  search('air')
+  fireEvent.click(await screen.findByRole('button', { name: 'Compare' }))
+
+  const compare = await screen.findByRole('button', { name: 'Compare', pressed: true })
+  expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
+  fireEvent.click(compare)
+
+  expect(await screen.findByRole('button', { name: 'Compare', pressed: false })).toBeTruthy()
 })
 
 test('searches again when the user picks an order or a filter', async () => {
@@ -102,7 +125,12 @@ test('searches again when the user picks an order or a filter', async () => {
 test('adds the next page below the first', async () => {
   answers = [
     Response.json({ found_by: 'words', total: 21, has_more: true, papers: [paper] }),
-    Response.json({ found_by: 'words', total: 21, has_more: false, papers: [paper, { ...paper, id: 2, title: 'Noise' }] }),
+    Response.json({
+      found_by: 'words',
+      total: 21,
+      has_more: false,
+      papers: [paper, { ...paper, id: 2, title: 'Noise' }],
+    }),
   ]
   show()
   search('air')
@@ -123,6 +151,7 @@ test('says when nothing was found', async () => {
 })
 
 test('asks for a key when the free searches run out', async () => {
+  hasKey = false
   const detail = { code: 'limit_reached', message: 'Add your free key to continue.' }
   answers = [Response.json({ detail }, { status: 429 })]
   show()
@@ -133,6 +162,18 @@ test('asks for a key when the free searches run out', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await vi.waitFor(() => expect(screen.queryByLabelText('OpenAlex key')).toBeNull())
+})
+
+test('does not ask for a key that the user already has', async () => {
+  const detail = { code: 'limit_reached', message: 'It starts again at midnight.' }
+  answers = [Response.json({ detail }, { status: 429 })]
+  show()
+  await screen.findByRole('button', { name: 'Change OpenAlex key' })
+
+  search('air')
+
+  expect(await screen.findByText(detail.message)).toBeTruthy()
+  expect(screen.queryByLabelText('OpenAlex key')).toBeNull()
 })
 
 test('opens the paper behind a link', async () => {
@@ -172,7 +213,7 @@ test('shows which paper an uploaded PDF is', async () => {
   choosePdf('a&b.pdf')
 
   expect(await screen.findByText(/looks like this paper/)).toBeTruthy()
-  expect(searches).toEqual(['/api/uploads?name=a%26b.pdf'])
+  expect(searches).toEqual(['/api/uploads?name=a%26b.pdf&to=my_papers'])
 })
 
 test('lets the user correct a wrong match', async () => {

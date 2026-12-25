@@ -21,3 +21,7 @@ __pycache__/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Training data: backend/training/build_data.py makes it again
+backend/training/data/
+backend/training/downloads/

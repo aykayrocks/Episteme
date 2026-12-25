@@ -76,9 +76,11 @@ class Paper(Base):
     saved_method: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     note: Mapped[str | None] = mapped_column(Text)
 
-    # Set for every paper the user keeps. Uploading a PDF or adding the paper to a collection
-    # also sets it. Papers without it are cleared out when no recent search needs them.
+    # Set for every paper in My papers. Uploading a PDF under Find papers, or adding the paper to a
+    # collection, also sets it. Papers without it are cleared out when nothing needs them.
     bookmarked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set while the paper is on the comparison list (see compare_list.py), saved or not.
+    listed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
     collections: Mapped[list["Collection"]] = relationship(
@@ -88,6 +90,10 @@ class Paper(Base):
     @property
     def is_saved(self) -> bool:
         return self.bookmarked_at is not None
+
+    @property
+    def is_listed(self) -> bool:
+        return self.listed_at is not None
 
     @property
     def collection_ids(self) -> list[int]:
@@ -103,6 +109,9 @@ class Paper(Base):
 
     def take_over(self, other: "Paper") -> None:
         """Move what the user made with another record of this paper to this one."""
+        self.bookmarked_at = self.bookmarked_at or other.bookmarked_at
+        self.listed_at = self.listed_at or other.listed_at
+        other.listed_at = None
         self.profile = other.profile or self.profile
         self.saved_method = other.saved_method or self.saved_method
         self.questions = [*(self.questions or []), *(other.questions or [])]

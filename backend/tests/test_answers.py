@@ -1,5 +1,7 @@
 """Check that nothing the AI invents gets past us."""
 
+import pytest
+
 from episteme.answers import Answer, Draft, QuoteFinder
 from episteme.finder import MOST_WORDS, find_sentences
 from episteme.sentences import Sentence
@@ -65,3 +67,17 @@ def test_a_very_long_text_is_cut_down_to_the_telling_sentences() -> None:
 
     assert telling in chosen
     assert sum(len(one.text.split()) for one in chosen) <= MOST_WORDS
+
+
+@pytest.mark.parametrize(
+    ("paper", "answer"),
+    [
+        ("We asked 1,234 students about it.", "They asked 1234 students."),
+        ("We asked 1234 students about it.", "They asked 1,234 students."),
+        ("We asked three groups of students.", "They asked 3 groups."),
+    ],
+)
+def test_a_number_can_be_written_in_another_way(paper: str, answer: str) -> None:
+    finder = QuoteFinder([Sentence(paper, 1, "methods")])
+
+    assert finder.check(Draft(answer=answer, quotes=[paper])).state == "found"

@@ -107,7 +107,7 @@ export function SearchPage() {
     const file = event.target.files?.[0]
     if (!file) return
     clearAnswers()
-    void run('upload', () => uploadPdf(file), showUpload)
+    void run('upload', () => uploadPdf(file, 'my_papers'), showUpload)
     // Without this, choosing the same file again would do nothing.
     event.target.value = ''
   }
@@ -130,7 +130,8 @@ export function SearchPage() {
     if (results && wanted.words.trim()) search(wanted, 1)
   }
 
-  const needsKey = problem?.code === 'key_refused' || problem?.code === 'limit_reached'
+  // Someone who has a key already can only wait when the allowance is used up.
+  const needsKey = problem?.code === 'key_refused' || (problem?.code === 'limit_reached' && !hasKey)
   // Searching works without a key, so we ask for one only when the free searches run out.
   const showKeyForm = isKeyFormOpen || needsKey
 
@@ -207,9 +208,7 @@ export function SearchPage() {
         </p>
       )}
 
-      {upload && (
-        <UploadedPaper key={upload.paper.id} upload={upload} onChanged={showUpload} />
-      )}
+      {upload && <UploadedPaper key={upload.paper.id} upload={upload} onChanged={showUpload} />}
 
       {results && results.papers.length > 0 && (
         <>

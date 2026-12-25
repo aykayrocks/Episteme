@@ -1,6 +1,5 @@
 """The papers the user keeps, and the collections they are grouped in."""
 
-from contextlib import suppress
 from pathlib import Path
 from typing import Annotated
 
@@ -12,8 +11,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from episteme.errors import refuse
 from episteme.models import Collection, Paper
+from episteme.pdf import delete_pdf
 from episteme.search import PaperReply
-from episteme.uploads import pdf_path
 
 router = APIRouter()
 
@@ -59,20 +58,22 @@ def save_paper(paper_id: int, request: Request) -> PaperReply:
 
 @router.delete("/api/papers/{paper_id}/saved")
 def remove_paper(paper_id: int, request: Request) -> PaperReply:
-    """Stop keeping a paper. It leaves every collection, and everything made with it goes too."""
+    """Take a paper out of My papers, with its collections and all the user made with it.
+
+    If it is on the comparison list, that list still needs its PDF and its profile.
+    """
     folder: Path = request.app.state.pdf_folder
     with Session(request.app.state.engine) as session:
         paper = _get(session, Paper, paper_id)
-        file = pdf_path(folder, paper.file_hash)
-        paper.bookmarked_at = paper.file_hash = paper.file_name = None
+        file_hash = None if paper.is_listed else paper.file_hash
+        paper.bookmarked_at = None
         paper.collections.clear()
-        paper.note = paper.saved_method = paper.profile = None
+        paper.note = paper.saved_method = None
+        if not paper.is_listed:
+            paper.file_hash = paper.file_name = paper.profile = None
         paper.questions = []
         session.commit()
-        if file:
-            # Windows refuses to delete a file that is open. An extra file does no harm.
-            with suppress(OSError):
-                file.unlink()
+        delete_pdf(folder, file_hash)
         return PaperReply.model_validate(paper)
 
 

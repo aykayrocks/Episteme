@@ -1,70 +1,98 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import {
   comparePapers,
   deleteComparison,
+  emptyComparisonList,
   findMissingFields,
-  getProfile,
+  listComparisonList,
   listComparisons,
-  listReferences,
-  listSavedPapers,
-  makeProfile,
+  makeUnsavedProfile,
   Problem,
+  savePaper,
+  takeOffComparison,
+  uploadPdf,
   type Comparison,
   type Paper,
+  type UploadReply,
 } from './api.ts'
+import { canTakeOff, describe, isReadable, MOST_PAPERS } from './comparisonList.ts'
 import { FieldWarning } from './FieldWarning.tsx'
-import { nameField } from './fields.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
-
-// The backend has the same limit in compare.py.
-const MOST_PAPERS = 15
+import { UploadedPaper } from './UploadedPaper.tsx'
 
 const explain = (error: unknown) =>
   error instanceof Problem ? error.message : 'Something went wrong.'
 
-const isReadable = (paper: Paper) =>
-  paper.has_profile || paper.file_name !== null || paper.abstract !== null
-
 const count = (number: number, word: string) => `${number} ${word}${number === 1 ? '' : 's'}`
 
-/** Pick papers to compare: from My papers, or a paper together with the papers it cites. */
-export function ComparePage({ paperId }: { paperId: number | null }) {
-  const { papers: saved, reload, withLatest } = useLibrary()
-  const [cited, setCited] = useState<Paper[] | null>(null)
-  const [chosen, setChosen] = useState<number[]>(paperId === null ? [] : [paperId])
+/** The comparison list, like a shopping basket: papers to compare, saved or not. */
+export function ComparePage() {
+  const { listed, problem: libraryProblem, reload } = useLibrary()
+  const [upload, setUpload] = useState<UploadReply | null>(null)
+  const [isBusy, setIsBusy] = useState(false)
   const [progress, setProgress] = useState('')
   const [problem, setProblem] = useState('')
   const [needsKey, setNeedsKey] = useState(false)
+  const filePicker = useRef<HTMLInputElement>(null)
   // Comparing takes minutes. If the user leaves in the meantime, we stop after the current paper.
   const isOpen = useRef(true)
 
   useEffect(() => {
     isOpen.current = true
-    if (paperId !== null) {
-      Promise.all([getProfile(paperId), listReferences(paperId)])
-        .then(([{ paper }, references]) => {
-          if (isOpen.current) setCited([paper, ...references.filter((one) => one.id !== paperId)])
-        })
-        .catch((error: unknown) => isOpen.current && setProblem(explain(error)))
-    }
     return () => {
       isOpen.current = false
     }
-  }, [paperId])
+  }, [])
 
-  // Papers saved with an older version of Episteme have no field yet. Without an answer the page
+  // Papers stored by an older version of Episteme have no field yet. Without an answer the page
   // still works. It then says "Field unknown".
   const lacksFields =
-    saved?.some((paper) => paper.field_ids === null && paper.cited_by_count !== null) ?? false
+    listed?.some((paper) => paper.field_ids === null && paper.cited_by_count !== null) ?? false
   useEffect(() => {
     if (lacksFields) findMissingFields().then(reload, () => undefined)
   }, [lacksFields, reload])
 
-  const papers = (paperId === null ? saved : cited)?.map(withLatest)
-  if (!papers) return problem ? <p className="problem">{problem}</p> : <p>Loading…</p>
+  if (!listed) {
+    if (!libraryProblem) return <p>Loading…</p>
+    return (
+      <>
+        <p className="problem">{libraryProblem}</p>
+        <button type="button" onClick={() => void reload()}>
+          Try again
+        </button>
+      </>
+    )
+  }
 
-  const picked = papers.filter((paper) => chosen.includes(paper.id) && isReadable(paper))
+  const readable = listed.filter(isReadable)
+
+  async function change(work: () => Promise<unknown>) {
+    setIsBusy(true)
+    setProblem('')
+    try {
+      await work()
+    } catch (error) {
+      setProblem(explain(error))
+    }
+    await reload()
+    setIsBusy(false)
+  }
+
+  function chooseFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setUpload(null)
+    void change(async () => setUpload(await uploadPdf(file, 'comparison_list')))
+    // Without this, choosing the same file again would do nothing.
+    event.target.value = ''
+  }
+
+  function empty() {
+    if (!canTakeOff(listed ?? [])) return
+    setUpload(null)
+    void change(emptyComparisonList)
+  }
 
   async function run() {
     setProblem('')
@@ -73,19 +101,18 @@ export function ComparePage({ paperId }: { paperId: number | null }) {
     let current = ''
     try {
       // Ask again, so that we never pay twice for a profile that was made in another window.
-      const latest = await listSavedPapers()
-      const ready = new Set(latest.filter((one) => one.has_profile).map((one) => one.id))
-      const missing = picked.filter((paper) => !ready.has(paper.id))
+      const papers = (await listComparisonList()).filter(isReadable)
+      const missing = papers.filter((paper) => !paper.has_profile)
       for (const [index, paper] of missing.entries()) {
         current = paper.title
         setProgress(`Reading paper ${index + 1} of ${missing.length}: ${paper.title}`)
-        await makeProfile(paper.id)
+        await makeUnsavedProfile(paper.id)
         await reload()
         if (!isOpen.current) return
       }
       current = ''
       setProgress('Comparing the profiles. This can take three minutes…')
-      const comparison = await comparePapers(picked.map((paper) => paper.id))
+      const comparison = await comparePapers(papers.map((paper) => paper.id))
       if (isOpen.current) window.location.assign(`#comparison/${comparison.id}`)
     } catch (error) {
       const code = error instanceof Problem ? error.code : ''
@@ -98,68 +125,91 @@ export function ComparePage({ paperId }: { paperId: number | null }) {
     setProgress('')
   }
 
-  function toggle(id: number) {
-    setChosen(chosen.includes(id) ? chosen.filter((one) => one !== id) : [...chosen, id])
-  }
-
   return (
     <>
-      <h2>{paperId === null ? 'Compare papers' : 'Compare a paper with the papers it cites'}</h2>
+      <h2>Compare papers</h2>
       <p>
-        See which methods, datasets, measures, regions and assumptions the papers share. Pick 2 to{' '}
-        {MOST_PAPERS} papers.
+        See which methods, datasets, measures, regions and assumptions papers share. Press{' '}
+        <strong>Compare</strong> under any paper in <a href="#">Find papers</a> or{' '}
+        <a href="#my-papers">My papers</a> to put it on this list, or add a PDF here. Nothing on
+        this list goes into My papers unless you save it.
       </p>
-      {paperId === null ? (
-        <p className="facts">
-          These are your saved papers. To compare a paper with the papers it cites, open its profile
-          first.
-        </p>
-      ) : (
-        <p className="facts">
-          The papers it cites come from OpenAlex, the most cited ones first, and the list can miss
-          some. The first ones are often about general methods, so look further down for papers on
-          the same topic. <a href="#compare">Pick from My papers instead</a>
-        </p>
-      )}
 
-      {papers.length < 2 ? (
-        <p>
-          {paperId === null
-            ? 'Save at least two papers first. You can do that under Find papers.'
-            : 'OpenAlex does not know which papers this one cites.'}
-        </p>
-      ) : (
-        <fieldset disabled={progress !== ''}>
-          <legend>
-            {picked.length} of at most {MOST_PAPERS} papers picked
-          </legend>
+      <section aria-labelledby="list">
+        <h2 id="list">
+          Your comparison list ({listed.length} of at most {MOST_PAPERS})
+        </h2>
+        {listed.length === 0 ? (
+          <p className="facts">The list is empty.</p>
+        ) : (
           <ul className="picks">
-            {papers.map((paper) => (
+            {listed.map((paper) => (
               <li key={paper.id}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={picked.includes(paper)}
-                    disabled={
-                      !isReadable(paper) ||
-                      (picked.length >= MOST_PAPERS && !picked.includes(paper))
+                <a href={`#paper/${paper.id}`}>{paper.title}</a>
+                <span className="facts">{describe(paper)}</span>
+                <div className="row">
+                  <button
+                    type="button"
+                    className="link"
+                    aria-label={`Take off: ${paper.title}`}
+                    disabled={isBusy || progress !== ''}
+                    onClick={() =>
+                      canTakeOff([paper]) && void change(() => takeOffComparison(paper.id))
                     }
-                    onChange={() => toggle(paper.id)}
-                  />
-                  <span>
-                    {paper.title}
-                    <span className="facts">{describe(paper, paper.id === paperId)}</span>
-                  </span>
-                </label>
+                  >
+                    Take off
+                  </button>
+                  {paper.is_saved ? (
+                    <span className="facts">Saved in My papers</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="link"
+                      aria-label={`Save: ${paper.title}`}
+                      disabled={isBusy}
+                      onClick={() => void change(() => savePaper(paper.id))}
+                    >
+                      Save
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
-        </fieldset>
+        )}
+        <div className="row actions">
+          <input
+            ref={filePicker}
+            type="file"
+            accept="application/pdf,.pdf"
+            aria-label="PDF file to compare"
+            hidden
+            onChange={chooseFile}
+          />
+          <button
+            type="button"
+            disabled={isBusy || progress !== '' || listed.length >= MOST_PAPERS}
+            onClick={() => filePicker.current?.click()}
+          >
+            Add a PDF
+          </button>
+          {listed.length > 0 && (
+            <button type="button" disabled={isBusy || progress !== ''} onClick={empty}>
+              Empty the list
+            </button>
+          )}
+        </div>
+      </section>
+      {upload && listed.some((paper) => paper.id === upload.paper.id) && (
+        <UploadedPaper
+          upload={upload}
+          onChanged={(reply) => void change(async () => setUpload(reply))}
+        />
       )}
 
-      <FieldWarning papers={picked} />
-      {picked.length > 0 && !progress && !needsKey && (
-        <Costs papers={picked} onStart={() => void run()} />
+      <FieldWarning papers={readable} />
+      {listed.length > 0 && !progress && !needsKey && (
+        <Costs papers={readable} onStart={() => void run()} />
       )}
       {progress && (
         <div role="status" className="panel">
@@ -173,7 +223,7 @@ export function ComparePage({ paperId }: { paperId: number | null }) {
       {problem && (
         <p className="problem" role="alert">
           {problem}
-          {picked.some((paper) => paper.has_profile) &&
+          {problem.includes('It stopped at') &&
             ' Finished profiles are kept, so you can go on later without using requests on them again.'}
         </p>
       )}
@@ -183,26 +233,12 @@ export function ComparePage({ paperId }: { paperId: number | null }) {
   )
 }
 
-function describe(paper: Paper, isMain: boolean): string {
-  const field = paper.field_ids?.[0]
-  const facts = [
-    isMain ? 'The paper you came from' : '',
-    paper.year,
-    field === undefined ? 'Field unknown' : nameField(field),
-  ]
-  if (!isReadable(paper)) facts.push('Cannot be read: no abstract, and you have not added its PDF')
-  else if (paper.has_profile) facts.push('Has a profile')
-  else facts.push(paper.file_name ? 'Your PDF' : 'Abstract only')
-  if (paper.is_retracted) facts.push('Retracted: do not rely on it')
-  return facts.filter(Boolean).join(' · ')
-}
-
 /** Says what a comparison takes from the free allowance, and what goes to Google. */
 function Costs({ papers, onStart }: { papers: Paper[]; onStart: () => void }) {
   const missing = papers.filter((paper) => !paper.has_profile)
   const hasPdf = missing.some((paper) => paper.file_name)
   const hasAbstract = missing.some((paper) => !paper.file_name)
-  if (papers.length < 2) return <p>Pick at least one more paper.</p>
+  if (papers.length < 2) return <p>Add at least one more paper that can be read.</p>
   return (
     <section className="panel" aria-labelledby="costs">
       <h2 id="costs">This needs {count(missing.length + 1, 'Gemini request')}</h2>
@@ -228,10 +264,9 @@ function Costs({ papers, onStart }: { papers: Paper[]; onStart: () => void }) {
       {hasAbstract && (
         <p>
           An abstract leaves a lot out, so “Abstract only” papers will show less. Add their PDFs
-          under <a href="#">Find papers</a> for a fuller comparison.
+          with the button above for a fuller comparison.
         </p>
       )}
-      {missing.length > 0 && <p>Papers that get a profile are also saved in My papers.</p>}
       <button type="button" className="primary" onClick={onStart}>
         Compare {count(papers.length, 'paper')}
       </button>

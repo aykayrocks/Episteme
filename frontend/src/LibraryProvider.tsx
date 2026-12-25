@@ -1,18 +1,27 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { listCollections, listSavedPapers, Problem, type Collection, type Paper } from './api.ts'
+import {
+  listCollections,
+  listComparisonList,
+  listSavedPapers,
+  Problem,
+  type Collection,
+  type Paper,
+} from './api.ts'
 import { LibraryContext } from './library.ts'
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
   const [papers, setPapers] = useState<Paper[] | null>(null)
+  const [listed, setListed] = useState<Paper[] | null>(null)
   const [collections, setCollections] = useState<Collection[]>([])
   const [problem, setProblem] = useState<string | null>(null)
 
   const reload = useCallback(
     () =>
-      Promise.all([listSavedPapers(), listCollections()])
-        .then(([newPapers, newCollections]) => {
+      Promise.all([listSavedPapers(), listCollections(), listComparisonList()])
+        .then(([newPapers, newCollections, newListed]) => {
           setPapers(newPapers)
           setCollections(newCollections)
+          setListed(newListed)
           setProblem(null)
         })
         .catch((error: unknown) =>
@@ -26,9 +35,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   }, [reload])
 
   const library = useMemo(() => {
-    const saved = new Map(papers?.map((paper) => [paper.id, paper]))
-    const notSaved = {
+    const known = new Map([...(papers ?? []), ...(listed ?? [])].map((one) => [one.id, one]))
+    const notKept = {
       is_saved: false,
+      is_listed: false,
       collection_ids: [],
       file_name: null,
       has_profile: false,
@@ -36,9 +46,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       saved_method: null,
     }
     const withLatest = (paper: Paper) =>
-      papers ? (saved.get(paper.id) ?? { ...paper, ...notSaved }) : paper
-    return { papers, collections, problem, reload, withLatest }
-  }, [papers, collections, problem, reload])
+      papers ? (known.get(paper.id) ?? { ...paper, ...notKept }) : paper
+    return { papers, listed, collections, problem, reload, withLatest }
+  }, [papers, listed, collections, problem, reload])
 
   return <LibraryContext value={library}>{children}</LibraryContext>
 }

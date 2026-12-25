@@ -22,35 +22,36 @@ export function AnswerText({ answer, paper }: Props) {
         <summary>
           {answer.quotes.length === 1 ? 'Quote' : 'Quotes'} from the paper ({answer.quotes.length})
         </summary>
-        <Quotes quotes={answer.quotes} paper={paper} />
+        <Quotes quotes={answer.quotes} pdfOf={paper.file_name ? paper.id : null} />
       </details>
     </>
   )
 }
 
-type QuotesProps = { quotes: Quote[]; paper: Pick<Paper, 'id' | 'file_name'> }
+/** pdfOf is the ID of the paper, or null if Episteme does not have its PDF. */
+type QuotesProps = { quotes: Quote[]; pdfOf: number | null }
 
 /** The paper's own sentences, each with a link to its page. */
-export function Quotes({ quotes, paper }: QuotesProps) {
+export function Quotes({ quotes, pdfOf }: QuotesProps) {
   return quotes.map((quote) => (
     <blockquote key={quote.text}>
       {quote.text}
       <footer>
-        <QuotePlace page={quote.page} section={quote.section} paper={paper} />
+        <QuotePlace page={quote.page} section={quote.section} pdfOf={pdfOf} />
       </footer>
     </blockquote>
   ))
 }
 
-type PlaceProps = { page: number | null; section: string; paper: QuotesProps['paper'] }
+type PlaceProps = { page: number | null; section: string; pdfOf: number | null }
 
-function QuotePlace({ page, section, paper }: PlaceProps) {
+function QuotePlace({ page, section, pdfOf }: PlaceProps) {
   if (page === null) return 'From the abstract'
   const name = `Page ${page} of the PDF`
   return (
     <>
-      {paper.file_name ? (
-        <a href={`/api/uploads/${paper.id}/pdf#page=${page}`} target="_blank" rel="noreferrer">
+      {pdfOf ? (
+        <a href={`/api/uploads/${pdfOf}/pdf#page=${page}`} target="_blank" rel="noreferrer">
           {name}
         </a>
       ) : (

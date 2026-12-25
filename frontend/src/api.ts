@@ -18,6 +18,8 @@ export type Paper = {
   field_ids: number[] | null
   file_name: string | null
   is_saved: boolean
+  // On the comparison list. That has nothing to do with being saved.
+  is_listed: boolean
   collection_ids: number[]
   has_profile: boolean
   note: string | null
@@ -70,6 +72,7 @@ export type Comparison = {
       title: string
       source: 'pdf' | 'abstract'
       field_ids: number[] | null
+      has_pdf: boolean
     }[]
     topics: Record<string, SharedItem[]>
     model: string
@@ -137,12 +140,13 @@ export function searchPapers(form: SearchForm, page: number): Promise<SearchRepl
   return ask(`/api/search?${params}`)
 }
 
-export function uploadPdf(file: File): Promise<UploadReply> {
+/** Keep a PDF, either in My papers or only on the comparison list. */
+export function uploadPdf(file: File, to: 'my_papers' | 'comparison_list'): Promise<UploadReply> {
   if (file.size > LARGEST_PDF) {
     const message = 'This PDF is larger than 50 MB, which is the limit.'
     return Promise.reject(new Problem('too_large', message))
   }
-  return ask(`/api/uploads?${new URLSearchParams({ name: file.name })}`, {
+  return ask(`/api/uploads?${new URLSearchParams({ name: file.name, to })}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/pdf' },
     body: file,
@@ -155,6 +159,16 @@ export const savePaper = (id: number) => ask<Paper>(`/api/papers/${id}/saved`, {
 
 export const removePaper = (id: number) =>
   ask<Paper>(`/api/papers/${id}/saved`, { method: 'DELETE' })
+
+export const listComparisonList = () => ask<Paper[]>('/api/comparison-list')
+
+export const addToComparison = (id: number) =>
+  ask<Paper>(`/api/comparison-list/${id}`, { method: 'PUT' })
+
+export const takeOffComparison = (id: number) =>
+  ask<null>(`/api/comparison-list/${id}`, { method: 'DELETE' })
+
+export const emptyComparisonList = () => ask<null>('/api/comparison-list', { method: 'DELETE' })
 
 export const listCollections = () => ask<Collection[]>('/api/collections')
 
@@ -185,6 +199,10 @@ export const getProfile = (paperId: number) => ask<ProfileReply>(`/api/papers/${
 export const makeProfile = (paperId: number) =>
   ask<ProfileReply>(`/api/papers/${paperId}/profile`, { method: 'POST' })
 
+/** Make a profile for a comparison. It does not put the paper in My papers. */
+export const makeUnsavedProfile = (paperId: number) =>
+  ask<ProfileReply>(`/api/papers/${paperId}/profile?save=false`, { method: 'POST' })
+
 export const askQuestion = (paperId: number, text: string) =>
   ask<ProfileReply>(`/api/papers/${paperId}/questions`, withJson('POST', { text }))
 
@@ -202,7 +220,7 @@ export const saveMethod = (paperId: number) =>
 export const forgetMethod = (paperId: number) =>
   ask<Paper>(`/api/papers/${paperId}/saved-method`, { method: 'DELETE' })
 
-/** Look up the field of saved papers that do not have one yet. */
+/** Look up the field of stored papers that do not have one yet. */
 export const findMissingFields = () => ask<null>('/api/papers/fields', { method: 'POST' })
 
 export const listReferences = (paperId: number) => ask<Paper[]>(`/api/papers/${paperId}/references`)

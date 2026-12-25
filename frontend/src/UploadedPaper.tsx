@@ -25,7 +25,7 @@ export function UploadedPaper({ upload, onChanged }: Props) {
   }
   return (
     <>
-      <p>Your PDF is saved on this computer. It looks like this paper:</p>
+      <p>Episteme keeps a copy of your PDF on this computer. It looks like this paper:</p>
       <PaperCard paper={upload.paper} />
       <button type="button" className="link" onClick={() => setIsCorrecting(true)}>
         Not the right paper?
@@ -59,7 +59,7 @@ function CorrectionForm({ upload, onChanged }: Props) {
       <h2>Which paper is this?</h2>
       <p>
         {!upload.recognised &&
-          'Your PDF is saved on this computer, but Episteme does not know which paper it is. '}
+          'Episteme keeps a copy of your PDF on this computer, but does not know which paper it is. '}
         Type its exact title, or paste a link to it. Only what you type here is sent to OpenAlex,
         never the PDF.
       </p>

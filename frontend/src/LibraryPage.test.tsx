@@ -18,13 +18,20 @@ const air: Paper = {
   is_retracted: false,
   file_name: null,
   is_saved: true,
+  is_listed: false,
   collection_ids: [5],
   has_profile: false,
   note: null,
   saved_method: null,
   field_ids: [17],
 }
-const draft: Paper = { ...air, id: 2, title: 'My draft', file_name: 'draft.pdf', collection_ids: [] }
+const draft: Paper = {
+  ...air,
+  id: 2,
+  title: 'My draft',
+  file_name: 'draft.pdf',
+  collection_ids: [],
+}
 const thesis: Collection = { id: 5, name: 'Thesis', description: 'Chapter 2' }
 
 // A tiny backend. It remembers changes, so the tests see what the user would see.
@@ -39,6 +46,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
     const method = options?.method ?? 'GET'
     if (method !== 'GET') changes.push(`${method} ${address}`)
+    if (address === '/api/comparison-list') return Promise.resolve(Response.json([]))
     if (method === 'GET') {
       return Promise.resolve(Response.json(address === '/api/papers' ? papers : collections))
     }
@@ -67,7 +75,9 @@ function show() {
 }
 
 const shownTitles = () =>
-  screen.queryAllByRole('article').map((article) => within(article).getByRole('heading').textContent)
+  screen
+    .queryAllByRole('article')
+    .map((article) => within(article).getByRole('heading').textContent)
 
 test('lists saved papers, PDFs and one collection', async () => {
   show()
@@ -127,4 +137,16 @@ test('goes back to all papers when a collection is deleted', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
   await waitFor(() => expect(shownTitles()).toEqual(['My draft', 'Clean air']))
+})
+
+test('can try again when the backend starts late', async () => {
+  const working = fetch
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('no connection')))
+  show()
+  const again = await screen.findByRole('button', { name: 'Try again' })
+
+  vi.stubGlobal('fetch', working)
+  fireEvent.click(again)
+
+  expect(await screen.findByText('My draft')).toBeTruthy()
 })
