@@ -715,7 +715,8 @@ legend {
   text-align: center;
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
-  background: color-mix(in oklab, var(--accent) var(--strength), var(--surface));
+  /* Not the full strength, or the number would be hard to read in dark mode. */
+  background: color-mix(in oklab, var(--accent) calc(var(--strength) * 0.8), var(--surface));
   border-radius: 2px;
 }
 
