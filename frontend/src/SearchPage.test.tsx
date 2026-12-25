@@ -122,6 +122,7 @@ test('says when nothing was found', async () => {
 })
 
 test('asks for a key when the free searches run out', async () => {
+  hasKey = false
   const detail = { code: 'limit_reached', message: 'Add your free key to continue.' }
   answers = [Response.json({ detail }, { status: 429 })]
   show()
@@ -132,6 +133,18 @@ test('asks for a key when the free searches run out', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await vi.waitFor(() => expect(screen.queryByLabelText('OpenAlex key')).toBeNull())
+})
+
+test('does not ask for a key that the user already has', async () => {
+  const detail = { code: 'limit_reached', message: 'It starts again at midnight.' }
+  answers = [Response.json({ detail }, { status: 429 })]
+  show()
+  await screen.findByRole('button', { name: 'Change OpenAlex key' })
+
+  search('air')
+
+  expect(await screen.findByText(detail.message)).toBeTruthy()
+  expect(screen.queryByLabelText('OpenAlex key')).toBeNull()
 })
 
 test('opens the paper behind a link', async () => {

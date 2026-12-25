@@ -27,7 +27,7 @@ const count = (number: number, word: string) => `${number} ${word}${number === 1
 
 /** Pick papers to compare: from My papers, or a paper together with the papers it cites. */
 export function ComparePage({ paperId }: { paperId: number | null }) {
-  const { papers: saved, reload, withLatest } = useLibrary()
+  const { papers: saved, problem: libraryProblem, reload, withLatest } = useLibrary()
   const [cited, setCited] = useState<Paper[] | null>(null)
   const [chosen, setChosen] = useState<number[]>(paperId === null ? [] : [paperId])
   const [progress, setProgress] = useState('')
@@ -51,6 +51,16 @@ export function ComparePage({ paperId }: { paperId: number | null }) {
   }, [paperId])
 
   const papers = (paperId === null ? saved : cited)?.map(withLatest)
+  if (!papers && paperId === null && libraryProblem) {
+    return (
+      <>
+        <p className="problem">{libraryProblem}</p>
+        <button type="button" onClick={() => void reload()}>
+          Try again
+        </button>
+      </>
+    )
+  }
   if (!papers) return problem ? <p className="problem">{problem}</p> : <p>Loading…</p>
 
   const picked = papers.filter((paper) => chosen.includes(paper.id) && isReadable(paper))

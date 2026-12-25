@@ -6,11 +6,12 @@ same thing. We check that each paper really has those words, and we do the count
 
 import re
 import unicodedata
-from datetime import datetime
+from datetime import UTC, datetime
+from itertools import accumulate
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -134,7 +135,8 @@ class ComparisonReply(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    made_at: datetime
+    # SQLite forgets that our times are in UTC. Without it, a browser shows the wrong day.
+    made_at: Annotated[datetime, AfterValidator(lambda time: time.replace(tzinfo=UTC))]
     result: Result
 
 
@@ -248,7 +250,12 @@ def _look_in_papers(mentions: list[Mention], request: Request) -> None:
 def _says(text: str, words: str) -> bool:
     wanted = letters(words)
     if len(wanted) >= SHORT:
-        return wanted in letters(text)
+        # PDFs put spaces and hyphens in odd places, so we compare only letters. But the match must
+        # begin where a word begins: "unsupervised learning" is not "supervised learning".
+        words_in_text = [letters(word) for word in re.findall(r"\w+", text)]
+        row = "".join(words_in_text)
+        starts = accumulate((len(word) for word in words_in_text), initial=0)
+        return any(row.startswith(wanted, start) for start in starts)
     # Short words must stand by themselves. We still accept "t-tests" for "t-test".
     text, words = (unicodedata.normalize("NFKD", one).casefold() for one in (text, words))
     pattern = r"\W*".join(re.findall(r"\w+", words))

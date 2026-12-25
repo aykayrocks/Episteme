@@ -164,3 +164,15 @@ test('shows the papers and quotes behind each bar', async () => {
   expect(within(bar).getByText(/summary of it says “variance test”/)).toBeTruthy()
   expect(screen.getByText('Less explored here: 1 found in only one paper')).toBeTruthy()
 })
+
+test('can try again when the backend starts late', async () => {
+  const working = fetch
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('no connection')))
+  show(null)
+  const again = await screen.findByRole('button', { name: 'Try again' })
+
+  vi.stubGlobal('fetch', working)
+  fireEvent.click(again)
+
+  expect(await screen.findByLabelText(/^Sleep/)).toBeTruthy()
+})

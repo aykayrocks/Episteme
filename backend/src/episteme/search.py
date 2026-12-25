@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from episteme.answers import Answer
 from episteme.errors import SourceError, explain, refuse
 from episteme.links import Identifier, UnknownLink, read_input
-from episteme.models import Paper, SavedSearch, now
+from episteme.models import Comparison, Paper, SavedSearch, now
 from episteme.openalex import (
     PAGE_SIZE,
     Kind,
@@ -146,9 +146,10 @@ def _remember(
     session: Session, name: str, ask: Callable[[], SearchResult]
 ) -> tuple[int, list[Paper]]:
     """Return the saved answer from the last day, or ask OpenAlex and save what it says."""
-    session.execute(delete(SavedSearch).where(SavedSearch.fetched_at < now() - KEEP_SEARCHES_FOR))
-
-    saved = session.get(SavedSearch, name)
+    oldest = now() - KEEP_SEARCHES_FOR
+    saved = session.scalar(
+        select(SavedSearch).where(SavedSearch.request == name, SavedSearch.fetched_at >= oldest)
+    )
     if saved:
         found = session.scalars(select(Paper).where(Paper.id.in_(saved.paper_ids)))
         by_id = {paper.id: paper for paper in found}
@@ -158,6 +159,12 @@ def _remember(
         result = ask()
     except SourceError as error:
         raise explain(error) from error
+    # The first change locks the database for everyone else until the commit. So nothing may change
+    # before OpenAlex has answered, which can take many seconds. The same search may have been
+    # saved while we waited.
+    session.execute(
+        delete(SavedSearch).where((SavedSearch.fetched_at < oldest) | (SavedSearch.request == name))
+    )
     papers = save_papers(session, result.records)
     session.add(
         SavedSearch(request=name, total=result.total, paper_ids=[paper.id for paper in papers])
@@ -170,15 +177,17 @@ def _remember(
 def remove_unused_papers(session: Session) -> None:
     """Delete papers that only appeared in old searches, so the database does not fill up.
 
-    A paper stays if a recent search found it or the user kept it. Everything the user can do with
-    a paper, such as adding it to a collection, must also call Paper.keep().
+    A paper stays if a recent search found it, a comparison is about it or the user kept it. Without
+    its row, a new paper could get the same ID, and the comparison would show the wrong paper.
+    Everything the user can do with a paper, such as adding it to a collection, must also call
+    Paper.keep().
     """
     session.flush()
-    in_recent_searches = {
-        id_ for ids in session.scalars(select(SavedSearch.paper_ids)) for id_ in ids
-    }
+    in_use = {id_ for ids in session.scalars(select(SavedSearch.paper_ids)) for id_ in ids}
+    for comparison in session.scalars(select(Comparison)):
+        in_use |= {paper["id"] for paper in comparison.result["papers"]}
     not_kept = session.scalars(select(Paper.id).where(Paper.bookmarked_at.is_(None)))
-    unused = [id_ for id_ in not_kept if id_ not in in_recent_searches]
+    unused = [id_ for id_ in not_kept if id_ not in in_use]
     for start in range(0, len(unused), 500):
         session.execute(delete(Paper).where(Paper.id.in_(unused[start : start + 500])))
 

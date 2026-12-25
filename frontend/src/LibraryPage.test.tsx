@@ -127,3 +127,15 @@ test('goes back to all papers when a collection is deleted', async () => {
 
   await waitFor(() => expect(shownTitles()).toEqual(['My draft', 'Clean air']))
 })
+
+test('can try again when the backend starts late', async () => {
+  const working = fetch
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('no connection')))
+  show()
+  const again = await screen.findByRole('button', { name: 'Try again' })
+
+  vi.stubGlobal('fetch', working)
+  fireEvent.click(again)
+
+  expect(await screen.findByText('My draft')).toBeTruthy()
+})

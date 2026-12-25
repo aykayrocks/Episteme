@@ -94,7 +94,7 @@ class Source(BaseModel):
     kind: str  # "pdf" or "abstract"
     # The fingerprint of the PDF the paper had at that moment, if any.
     file_hash: str | None
-    # True if the text was too long, so the AI read only a part of it.
+    # True if the AI read only a part, because the text was too long or a page was damaged.
     is_partial: bool
 
 
@@ -209,19 +209,23 @@ def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]
         paper = _get_paper(session, paper_id)
         abstract, file_hash = paper.abstract, paper.file_hash
     kind = "pdf"
+    is_partial = False
     sentences: list[Sentence] = []
     path = pdf_path(folder, file_hash)
     if path and path.is_file():
-        sentences = split_paper(clean(read_pdf(path.read_bytes(), MOST_PAGES).pages))
+        file = read_pdf(path.read_bytes(), MOST_PAGES)
+        sentences = split_paper(clean(file.pages))
+        is_partial = file.is_partial
     if not sentences and abstract:
         kind = "abstract"
+        is_partial = False
         sentences = [Sentence(text, None, "abstract") for text in split_text(abstract)]
     if not sentences:
         raise refuse(
             409, "no_text", "Episteme has no text of this paper to read. Upload its PDF first."
         )
     chosen = find_sentences(sentences)
-    is_partial = len(chosen) < len(sentences)
+    is_partial = is_partial or len(chosen) < len(sentences)
     return chosen, Source(kind=kind, file_hash=file_hash, is_partial=is_partial)
 
 
