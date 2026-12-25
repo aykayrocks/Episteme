@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -122,6 +123,47 @@ def test_finds_the_pdf_in_pubmed_central(
 
     assert make_profile(client, paper_id)["paper"]["full_text"] == "found"
     assert JOURNAL not in internet.asked
+
+
+def test_reads_the_text_when_pubmed_central_has_no_pdf(
+    client: TestClient,
+    website: FakeOpenAlex,
+    internet: FakeInternet,
+    google: FakeGemini,
+    tmp_path: Path,
+    paper_id: int,
+) -> None:
+    page = "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC123"
+    work = WORK | {"best_oa_location": place(None, page), "locations": []}
+    website.answer = lambda: httpx2.Response(200, json=work)
+    store = "https://pmc-oa-opendata.s3.amazonaws.com"
+    about = {
+        "title": WORK["title"] + ": a subtitle",
+        "xml_url": "s3://pmc-oa-opendata/PMC123.1/PMC123.1.xml",
+    }
+    internet.files[f"{store}/metadata/PMC123.1.json"] = json.dumps(about).encode()
+    internet.files[f"{store}/PMC123.1/PMC123.1.xml"] = (
+        "<article><front><abstract><p>This is what we did in short here.</p></abstract></front>"
+        "<body><sec><title>1. Methods</title><sec><title>People</title>"
+        f"<p>{METHOD[:-1]}<sup><xref ref-type='bibr'>4</xref></sup>.</p></sec></sec>"
+        "<sec><title>Funding</title><p>Somebody rich paid for all of this.</p></sec></body>"
+        "</article>"
+    ).encode()
+
+    reply = make_profile(client, paper_id)
+
+    assert reply["profile"]["source"]["kind"] == "text"
+    assert reply["paper"]["full_text"] == "found"
+    assert reply["paper"]["file_name"] is None
+    [quote] = reply["profile"]["answers"]["methodology"]["quotes"]
+    assert quote == {"text": METHOD, "page": None, "section": "methods"}
+    assert "in short" in google.last_text()
+    assert "Somebody rich" not in google.last_text()
+    # There is no PDF to open, and removing the paper removes its text.
+    assert client.get(f"/api/uploads/{paper_id}/pdf").status_code == 404
+    client.put(f"/api/papers/{paper_id}/saved")
+    client.delete(f"/api/papers/{paper_id}/saved")
+    assert list((tmp_path / "pdfs").iterdir()) == []
 
 
 @pytest.mark.parametrize(

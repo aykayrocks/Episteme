@@ -76,8 +76,13 @@ def pdf_path(folder: Path, file_hash: str | None) -> Path | None:
     return folder / f"{file_hash}.pdf" if file_hash else None
 
 
+def text_path(folder: Path, file_hash: str | None) -> Path | None:
+    """Some papers have no PDF, but a text file from PubMed Central. See manuscript.py."""
+    return folder / f"{file_hash}.xml" if file_hash else None
+
+
 def delete_pdf(folder: Path, file_hash: str | None) -> None:
-    if path := pdf_path(folder, file_hash):
+    for path in filter(None, (pdf_path(folder, file_hash), text_path(folder, file_hash))):
         # Windows refuses to delete a file that is open. An extra file does no harm.
         with suppress(OSError):
             path.unlink()

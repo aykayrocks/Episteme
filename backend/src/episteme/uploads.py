@@ -29,6 +29,7 @@ from episteme.pdf import (
     pdf_path,
     read_clues,
     read_pdf,
+    text_path,
 )
 from episteme.search import PaperReply, save_papers
 
@@ -283,11 +284,12 @@ def _move_comparisons(session: Session, old_id: int, new_id: int) -> None:
 
 
 def save_file(folder: Path, file_hash: str, content: bytes) -> None:
-    path = pdf_path(folder, file_hash)
+    find_path = pdf_path if b"%PDF-" in content[:1024] else text_path
+    path = find_path(folder, file_hash)
     if path is None or path.is_file():
         return
     folder.mkdir(parents=True, exist_ok=True)
-    # Write under another name first, so a crash halfway never leaves a broken PDF behind.
+    # Write under another name first, so a crash halfway never leaves a broken file behind.
     unfinished = path.with_suffix(".part")
     unfinished.write_bytes(content)
     unfinished.replace(path)
