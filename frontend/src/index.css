@@ -97,19 +97,65 @@ button:disabled {
 }
 
 .search-by {
-  display: grid;
-  gap: 0.5rem;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
   margin: 0.75rem 0 0;
+}
+
+.search-by legend {
+  float: left;
+  font-weight: inherit;
+  color: var(--quiet);
+}
+
+.search-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .search-by label {
   display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.4rem;
 }
 
-.search-by small {
+.about {
+  display: grid;
+  place-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  color: var(--quiet);
+  font-size: 0.85rem;
+  line-height: 1;
+  border-radius: 50%;
+}
+
+/* Starts right below the choices, so that a mouse can move into it without closing it. */
+.explanation {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  left: 0;
+  max-width: 27rem;
+  padding-top: 0.4rem;
+}
+
+.explanation p {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+}
+
+.explanation .example {
   display: block;
+  margin-top: 0.4rem;
   color: var(--quiet);
 }
 

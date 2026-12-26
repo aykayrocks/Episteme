@@ -11,6 +11,7 @@ import {
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { PaperCard } from './PaperCard.tsx'
+import { SearchBy } from './SearchBy.tsx'
 import { SearchFilters } from './SearchFilters.tsx'
 import { UploadedPaper } from './UploadedPaper.tsx'
 import { useKeepFocus } from './useKeepFocus.ts'
@@ -50,7 +51,6 @@ export function SearchPage() {
   const [isKeyFormOpen, setIsKeyFormOpen] = useState(false)
   const library = useLibrary()
   const latest = useRef(0)
-  const searchBox = useRef<HTMLInputElement>(null)
   const filePicker = useRef<HTMLInputElement>(null)
   const isBusy = busyWith !== null
   useKeepFocus(isBusy)
@@ -140,11 +140,6 @@ export function SearchPage() {
     const wanted = { ...(results?.form ?? form), by }
     setForm(wanted)
     if (wanted.words.trim()) search(wanted, 1)
-    // We search with the same words at once. The next thing to type is a better description.
-    if (by === 'meaning') {
-      searchBox.current?.focus()
-      searchBox.current?.select()
-    }
   }
 
   // Someone who has a key already can only wait when the allowance is used up.
@@ -164,7 +159,6 @@ export function SearchPage() {
           <label htmlFor="words">What do you want to explore?</label>
           <div className="search-row">
             <input
-              ref={searchBox}
               id="words"
               type="search"
               value={form.words}
@@ -172,7 +166,7 @@ export function SearchPage() {
               maxLength={2000}
               placeholder={
                 form.by === 'meaning'
-                  ? 'A question, an idea or a whole paragraph'
+                  ? 'Describe it in your own words, or paste a paragraph'
                   : 'A topic, or a link to a paper'
               }
             />
@@ -180,31 +174,7 @@ export function SearchPage() {
               Search
             </button>
           </div>
-          <fieldset className="search-by" aria-label="How to search">
-            <label>
-              <input
-                type="radio"
-                name="by"
-                checked={form.by === 'words'}
-                onChange={() => choose({ by: 'words' })}
-              />
-              <span>
-                Find these words <small>Example: sleep memory students</small>
-              </span>
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="by"
-                checked={form.by === 'meaning'}
-                onChange={() => choose({ by: 'meaning' })}
-              />
-              <span>
-                Describe it in your own words{' '}
-                <small>Example: does lack of sleep make students forget things?</small>
-              </span>
-            </label>
-          </fieldset>
+          <SearchBy value={form.by} onChoose={(by) => choose({ by })} />
         </div>
         <SearchFilters
           form={form}
@@ -239,8 +209,8 @@ export function SearchPage() {
           <p>
             <button type="button" className="link" onClick={() => switchTo(other)}>
               {other === 'meaning'
-                ? 'Didn’t find it? Describe it in your own words'
-                : 'Find these words instead'}
+                ? 'Not what you meant? Search by meaning instead'
+                : 'Search by words instead'}
             </button>
           </p>
         )}
@@ -312,8 +282,9 @@ function Summary({ results }: { results: Results }) {
   if (results.form.by === 'meaning') {
     return (
       <p>
-        These papers are the closest to what you described, even if they use other words. Showing{' '}
-        {results.papers.length} of {results.total}. This kind of search finds at most 50 papers.
+        These are the papers closest in meaning to your search, whatever words they use. Showing{' '}
+        {results.papers.length} of {results.total}. This search finds at most 50. For a longer list,
+        search by words.
       </p>
     )
   }

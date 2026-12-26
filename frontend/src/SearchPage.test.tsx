@@ -146,19 +146,45 @@ test('switches to a search by meaning and back', async () => {
   show()
   search('why is city air bad')
 
-  fireEvent.click(await screen.findByRole('button', { name: /Didn’t find it/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /Search by meaning instead/ }))
 
-  expect(await screen.findByText(/closest to what you described/)).toBeTruthy()
-  // Ready to type a better description.
-  expect(document.activeElement).toBe(screen.getByLabelText('What do you want to explore?'))
-  expect(screen.getByRole('radio', { name: /Describe it/, checked: true })).toBeTruthy()
-  fireEvent.click(screen.getByRole('radio', { name: /Find these words/ }))
-  await screen.findByRole('button', { name: /Didn’t find it/ })
+  expect(await screen.findByText(/closest in meaning/)).toBeTruthy()
+  expect(screen.getByRole('radio', { name: 'Meaning', checked: true })).toBeTruthy()
+  fireEvent.click(screen.getByRole('radio', { name: 'Words' }))
+  await screen.findByRole('button', { name: /Search by meaning instead/ })
   expect(searches).toEqual([
     '/api/search?q=why+is+city+air+bad&page=1',
     '/api/search?q=why+is+city+air+bad&page=1&by=meaning',
     '/api/search?q=why+is+city+air+bad&page=1',
   ])
+})
+
+test('explains each way to search to a mouse, a keyboard and a finger', () => {
+  show()
+  const about = () => screen.queryByRole('tooltip')?.textContent ?? ''
+  const words = screen.getByRole('radio', { name: 'Words' })
+  const meaning = screen.getByRole('radio', { name: 'Meaning' })
+  expect(about()).toBe('')
+
+  const mouse = { pointerType: 'mouse' }
+  fireEvent.pointerEnter(meaning.closest('.search-choice')!, mouse)
+  expect(about()).toMatch(/same idea, even if they use other words/)
+  fireEvent.pointerLeave(meaning.closest('.search-choice')!, mouse)
+  expect(about()).toBe('')
+
+  fireEvent.focus(words)
+  expect(about()).toMatch(/use the words you type/)
+  fireEvent.keyDown(words, { key: 'Escape' })
+  expect(about()).toBe('')
+
+  const more = screen.getByRole('button', { name: 'What does Meaning mean?' })
+  fireEvent.click(more)
+  fireEvent.pointerLeave(more.parentElement!, { pointerType: 'touch' })
+  expect(about()).toMatch(/same idea/)
+  fireEvent.pointerDown(document.body)
+  expect(about()).toBe('')
+  // Reading about a choice does not choose it.
+  expect((words as HTMLInputElement).checked).toBe(true)
 })
 
 test('offers a search by words when the search by meaning fails', async () => {
@@ -168,10 +194,10 @@ test('offers a search by words when the search by meaning fails', async () => {
     Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] }),
   ]
   show()
-  fireEvent.click(screen.getByRole('radio', { name: /Describe it/ }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Meaning' }))
   search('air')
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Find these words instead' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Search by words instead' }))
 
   expect(await screen.findByText('Clean air')).toBeTruthy()
 })
