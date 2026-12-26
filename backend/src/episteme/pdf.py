@@ -73,6 +73,15 @@ def is_title_near_start(title: str, text: str) -> bool:
     return bool(wanted) and wanted in letters(text)[: OPENING_LETTERS + len(wanted)]
 
 
+def is_about(title: str, clues: PdfClues) -> bool:
+    """Check that a PDF is the paper with this title.
+
+    In some PDFs the title is drawn last, so that it comes late in the text. The file's properties
+    can have it too.
+    """
+    return is_title_near_start(title, clues.text) or letters(title) == letters(clues.title)
+
+
 def pdf_path(folder: Path, file_hash: str | None) -> Path | None:
     return folder / f"{file_hash}.pdf" if file_hash else None
 

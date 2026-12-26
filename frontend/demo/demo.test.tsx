@@ -67,6 +67,7 @@ test('the demo says so when it has no recorded answer', async () => {
   await expect(
     ask(`/api/papers/${withProfile}/questions`, 'POST', { text: 'Who paid for this?' }),
   ).rejects.toThrow('not_in_demo')
+  await expect(ask(`/api/papers/${without}/pdf`, 'PUT')).rejects.toThrow('not_in_demo')
   await expect(ask('/api/something-new')).rejects.toThrow('not_in_demo')
 })
 

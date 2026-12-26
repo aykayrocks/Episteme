@@ -55,11 +55,14 @@ const profile: Profile = {
 let current: ProfileReply
 let hasKey: boolean
 let sent: string[]
+// Whether the backend finds the title of the paper in a PDF.
+let isRightPdf: boolean
 
 beforeEach(() => {
   current = { paper, profile: null, questions: [], is_outdated: false }
   hasKey = true
   sent = []
+  isRightPdf = true
   vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
     const method_ = options?.method ?? 'GET'
     if (method_ !== 'GET') sent.push(`${method_} ${address}`)
@@ -79,6 +82,14 @@ beforeEach(() => {
       const { text } = JSON.parse(String(options?.body)) as { text: string }
       const question = { text, answer: nothing, source: profile.source }
       current = { ...current, questions: [question] }
+    }
+    if (address.startsWith('/api/papers/7/pdf')) {
+      if (!isRightPdf && !address.endsWith('is_sure=true')) {
+        const detail = { code: 'unsure', message: 'This PDF may be another paper.' }
+        return Promise.resolve(Response.json({ detail }, { status: 409 }))
+      }
+      current = { ...current, paper, is_outdated: current.profile !== null }
+      return Promise.resolve(Response.json(paper))
     }
     if (address.endsWith('/saved-method')) {
       current = { ...current, paper: { ...paper, saved_method: method } }
@@ -222,4 +233,43 @@ test('does not say that a paper leaves something out when it read only the abstr
 
   expect(await screen.findByText('Students kept a diary.')).toBeTruthy()
   expect(part('Dataset').getByText('Not stated in the abstract.')).toBeTruthy()
+})
+
+const withoutPdf: Paper = { ...paper, file_name: null, full_text: 'none' }
+
+function choosePdf() {
+  const file = new File(['%PDF-'], 'my sleep.pdf', { type: 'application/pdf' })
+  fireEvent.change(screen.getByLabelText('PDF of this paper'), { target: { files: [file] } })
+}
+
+test('adds a PDF on the page of the paper itself', async () => {
+  const source = { kind: 'abstract' as const, is_partial: false }
+  current = { ...current, paper: withoutPdf, profile: { ...profile, source } }
+  show()
+  await screen.findByText('Why only the abstract, and how to get a fuller profile')
+
+  choosePdf()
+
+  expect(await screen.findByText(/^Your PDF is added/)).toBeTruthy()
+  expect(screen.getByRole('heading', { name: /There is more to read now/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Replace your PDF' })).toBeTruthy()
+  // Nothing goes to Google by itself.
+  expect(sent).toEqual(['PUT /api/papers/7/pdf?name=my+sleep.pdf&is_sure=false'])
+})
+
+test('asks before it adds a PDF that looks like another paper', async () => {
+  isRightPdf = false
+  current = { ...current, paper: withoutPdf }
+  show()
+  await screen.findByRole('button', { name: 'Add the PDF' })
+
+  choosePdf()
+  fireEvent.click(await screen.findByRole('button', { name: 'Don’t add it' }))
+  expect(screen.queryByText('This PDF may be another paper.')).toBeNull()
+
+  choosePdf()
+  fireEvent.click(await screen.findByRole('button', { name: 'Add “my sleep.pdf” anyway' }))
+
+  expect(await screen.findByText(/^Your PDF is added/)).toBeTruthy()
+  expect(screen.queryByText('This PDF may be another paper.')).toBeNull()
 })

@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { AddPdfButton } from './AddPdfButton.tsx'
 import { AnswerText } from './AnswerText.tsx'
 import {
+  addPdf,
   addToComparison,
   askQuestion,
   forgetMethod,
@@ -53,6 +55,8 @@ export function PaperPage({ paperId }: { paperId: number }) {
   // What to do again as soon as the user has saved a key. A function in an object, because React
   // would call a bare function.
   const [needsKey, setNeedsKey] = useState<{ retry: () => void } | null>(null)
+  // A PDF that looks like another paper. The user decides whether it goes to this one.
+  const [doubtful, setDoubtful] = useState<File | null>(null)
   // Goes up when the user removes the paper, to start again with an empty page.
   const [removals, setRemovals] = useState(0)
 
@@ -69,6 +73,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
   function forgetEverything() {
     unsavedNotes.delete(paperId)
     setReply(null)
+    setDoubtful(null)
     setRemovals((before) => before + 1)
   }
 
@@ -83,6 +88,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
     setDone('')
     setProblem('')
     setNeedsKey(null)
+    setDoubtful(null)
     setWantsNew(false)
     try {
       setReply(await work())
@@ -99,6 +105,19 @@ export function PaperPage({ paperId }: { paperId: number }) {
     }
     setWaitingFor('')
     return worked
+  }
+
+  function givePdf(file: File, isSure = false) {
+    const work = async () => {
+      try {
+        await addPdf(paperId, file, isSure)
+      } catch (error) {
+        if (error instanceof Problem && error.code === 'unsure') setDoubtful(file)
+        throw error
+      }
+      return getProfile(paperId)
+    }
+    void run('Reading your PDF…', work, 'Your PDF is added. This paper is in My papers now.')
   }
 
   /** Put this paper on the comparison list, and let the user pick from the papers it cites. */
@@ -130,10 +149,22 @@ export function PaperPage({ paperId }: { paperId: number }) {
         </p>
       )}
 
+      {/* Without the full text, the steps below have this button. */}
+      {hasFullText(paper) && !waitingFor && (
+        <p className="row">
+          <AddPdfButton
+            name={paper.full_text === 'yours' ? 'Replace your PDF' : 'Add your own PDF'}
+            className="link"
+            onChoose={givePdf}
+          />
+        </p>
+      )}
+
       {(!profile || reply.is_outdated || wantsNew) && !waitingFor && !needsKey && (
         <MakeProfile
           paper={paper}
           isOutdated={reply.is_outdated}
+          onChoosePdf={givePdf}
           onMake={() =>
             void run(
               'Gemini is reading the paper. This can take two minutes…',
@@ -156,10 +187,31 @@ export function PaperPage({ paperId }: { paperId: number }) {
           {problem}
         </p>
       )}
+      {doubtful && (
+        <p className="row">
+          <button type="button" onClick={() => givePdf(doubtful, true)}>
+            Add “{doubtful.name}” anyway
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDoubtful(null)
+              setProblem('')
+            }}
+          >
+            Don’t add it
+          </button>
+        </p>
+      )}
       {needsKey && <KeyForm service="gemini" takesFocus onSaved={needsKey.retry} />}
 
       {profile && (
-        <ProfileParts paper={paper} profile={profile} onRemake={() => setWantsNew(true)} />
+        <ProfileParts
+          paper={paper}
+          profile={profile}
+          onRemake={() => setWantsNew(true)}
+          onChoosePdf={givePdf}
+        />
       )}
       {profile && (
         <section aria-labelledby="questions">
@@ -207,10 +259,15 @@ export function PaperPage({ paperId }: { paperId: number }) {
   )
 }
 
-type MakeProps = { paper: Paper; isOutdated: boolean; onMake: () => void }
+type MakeProps = {
+  paper: Paper
+  isOutdated: boolean
+  onMake: () => void
+  onChoosePdf: (file: File) => void
+}
 
 /** Says what goes to Google before anything is sent. */
-function MakeProfile({ paper, isOutdated, onMake }: MakeProps) {
+function MakeProfile({ paper, isOutdated, onMake, onChoosePdf }: MakeProps) {
   if (!hasFullText(paper) && !paper.abstract) {
     return (
       <section className="panel" aria-labelledby="make">
@@ -218,7 +275,7 @@ function MakeProfile({ paper, isOutdated, onMake }: MakeProps) {
         <p>
           <WhyNoPdf paper={paper} /> There is no abstract to read either.
         </p>
-        <HowToAddPdf paper={paper} />
+        <HowToAddPdf paper={paper} onChoose={onChoosePdf} />
       </section>
     )
   }
@@ -257,7 +314,7 @@ function MakeProfile({ paper, isOutdated, onMake }: MakeProps) {
       <button type="button" className="primary" onClick={onMake}>
         {paper.full_text === 'yours' ? 'Send it and make the profile' : 'Make the profile'}
       </button>
-      {!hasFullText(paper) && <HowToAddPdf paper={paper} />}
+      {!hasFullText(paper) && <HowToAddPdf paper={paper} onChoose={onChoosePdf} />}
     </section>
   )
 }
@@ -268,7 +325,9 @@ function WhyNoPdf({ paper }: { paper: Paper }) {
     : 'Episteme knows no free copy of this paper online.'
 }
 
-function HowToAddPdf({ paper }: { paper: Paper }) {
+type HowToProps = { paper: Paper; onChoose: (file: File) => void }
+
+function HowToAddPdf({ paper, onChoose }: HowToProps) {
   return (
     <>
       <p>To let Episteme read the whole paper:</p>
@@ -277,9 +336,11 @@ function HowToAddPdf({ paper }: { paper: Paper }) {
           <WhereToGetPdf paper={paper} />.
         </li>
         <li>
-          Go to <a href="#">Find papers</a> and press <strong>Upload a PDF</strong>.
+          Add the file here. It stays on this computer until you ask Google’s AI about the paper.
+          <div className="row actions">
+            <AddPdfButton name="Add the PDF" onChoose={onChoose} />
+          </div>
         </li>
-        <li>Come back to this page.</li>
       </ol>
     </>
   )
@@ -304,9 +365,14 @@ const READ_FROM = {
   abstract: 'the abstract only',
 }
 
-type PartsProps = { paper: Paper; profile: Profile; onRemake: () => void }
+type PartsProps = {
+  paper: Paper
+  profile: Profile
+  onRemake: () => void
+  onChoosePdf: (file: File) => void
+}
 
-function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
+function ProfileParts({ paper: given, profile, onRemake, onChoosePdf }: PartsProps) {
   const { reload, withLatest } = useLibrary()
   const paper = withLatest(given)
   const [problem, setProblem] = useState('')
@@ -339,7 +405,7 @@ function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
           <p>
             <WhyNoPdf paper={paper} />
           </p>
-          <HowToAddPdf paper={paper} />
+          <HowToAddPdf paper={paper} onChoose={onChoosePdf} />
         </details>
       )}
       {Object.entries(TITLES).map(([name, title]) => (

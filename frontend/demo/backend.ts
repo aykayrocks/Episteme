@@ -215,6 +215,10 @@ export function createBackend() {
       if (params.get('save') !== 'false') keep(id)
       return showProfile(id)
     },
+    'PUT /api/papers/:id/pdf': () => {
+      const message = 'The demo cannot read PDFs. Yours was not saved or sent. Episteme itself can.'
+      throw new Refusal(409, 'not_in_demo', message)
+    },
     'POST /api/papers/:id/questions': ({ ids: [id], body }) => {
       const text = String(body.text)
       if (!samples.profiles[id]?.questions.some((one) => one.text === text)) {

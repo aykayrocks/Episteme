@@ -229,16 +229,24 @@ export function searchPapers(form: SearchForm, page: number): Promise<SearchRepl
 }
 
 /** Keep a PDF, either in My papers or only on the comparison list. */
-export function uploadPdf(file: File, to: 'my_papers' | 'comparison_list'): Promise<UploadReply> {
+export const uploadPdf = (file: File, to: 'my_papers' | 'comparison_list') =>
+  sendPdf<UploadReply>('POST', `/api/uploads?${new URLSearchParams({ name: file.name, to })}`, file)
+
+/**
+ * Add the user's own PDF to a paper. The backend refuses with the code "unsure" if the PDF looks
+ * like another paper, unless the user is sure.
+ */
+export function addPdf(paperId: number, file: File, isSure: boolean): Promise<Paper> {
+  const params = new URLSearchParams({ name: file.name, is_sure: String(isSure) })
+  return sendPdf('PUT', `/api/papers/${paperId}/pdf?${params}`, file)
+}
+
+function sendPdf<Reply>(method: string, address: string, file: File): Promise<Reply> {
   if (file.size > LARGEST_PDF) {
     const message = 'This PDF is larger than 50 MB, which is the limit.'
     return Promise.reject(new Problem('too_large', message))
   }
-  return ask(`/api/uploads?${new URLSearchParams({ name: file.name, to })}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/pdf' },
-    body: file,
-  })
+  return ask(address, { method, headers: { 'Content-Type': 'application/pdf' }, body: file })
 }
 
 export const listSavedPapers = () => ask<Paper[]>('/api/papers')
