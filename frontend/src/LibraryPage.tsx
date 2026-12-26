@@ -3,28 +3,26 @@ import { changeCollection, deleteCollection, Problem, type Collection, type Pape
 import { AnswerText } from './AnswerText.tsx'
 import { Citations } from './Citations.tsx'
 import { listTags, useLibrary } from './library.ts'
+import {
+  AT_ONCE,
+  findPapers,
+  remembered,
+  type Choices,
+  type Order,
+  type View,
+} from './libraryChoices.ts'
 import { PaperCard } from './PaperCard.tsx'
-
-type View = 'all' | 'reading' | 'finished' | 'pdfs' | 'methods' | number // A number is the ID of a collection.
-
-// A library of 1,000 papers takes seconds to draw on a slow laptop, and again after every change.
-const AT_ONCE = 50
-// Kept while the user looks at another page, so that Back finds the list as long as it was.
-let lastMost = AT_ONCE
-
-type Order = 'saved' | 'newest' | 'cited' | 'title'
 
 export function LibraryPage() {
   const { papers, collections, problem, reload } = useLibrary()
-  const [order, setOrder] = useState<Order>('saved')
-  const [chosen, setChosen] = useState<View>('all')
-  const [chosenTag, setChosenTag] = useState('')
+  const [choices, setChoices] = useState(remembered.choices)
   const [isCiting, setIsCiting] = useState(false)
-  const [most, setMost] = useState(lastMost)
+  const { order, words, most } = choices
 
-  function showUpTo(number: number) {
-    lastMost = number
-    setMost(number)
+  /** Another choice gives another list, which starts short again. */
+  function choose(change: Partial<Choices>) {
+    remembered.choices = { ...choices, most: AT_ONCE, ...change }
+    setChoices(remembered.choices)
   }
 
   // The backend may have started after the page did.
@@ -45,16 +43,16 @@ export function LibraryPage() {
   if (!papers) return <p role="status">Loading…</p>
 
   // The chosen collection may have been deleted.
-  const collection = collections.find((one) => one.id === chosen)
-  const view = typeof chosen === 'number' && !collection ? 'all' : chosen
+  const collection = collections.find((one) => one.id === choices.view)
+  const view = typeof choices.view === 'number' && !collection ? 'all' : choices.view
   // The last paper with the chosen tag may have lost it.
   const tags = listTags(papers)
-  const tag = tags.includes(chosenTag) ? chosenTag : ''
-  const shown = sortPapers(
-    papers.filter((paper) => belongs(paper, view) && (!tag || paper.tags.includes(tag))),
-    order,
-    view,
+  const tag = tags.includes(choices.tag) ? choices.tag : ''
+  const inView = papers.filter(
+    (paper) => belongs(paper, view) && (!tag || paper.tags.includes(tag)),
   )
+  const isSearching = words.trim() !== ''
+  const shown = sortPapers(findPapers(inView, words), order, view)
   const views: { view: View; name: string }[] = [
     { view: 'all', name: 'All papers' },
     { view: 'reading', name: 'Reading list' },
@@ -67,6 +65,23 @@ export function LibraryPage() {
   return (
     <>
       <h2 className="for-screen-readers">My papers</h2>
+      {papers.length > 0 && (
+        <div className="find" role="search">
+          <label htmlFor="find">Find in My papers</label>
+          <input
+            id="find"
+            type="search"
+            value={words}
+            maxLength={200}
+            placeholder="A title, author, tag or word from your note"
+            onChange={(event) => {
+              choose({ words: event.target.value })
+              // The citations would be made again after every letter.
+              setIsCiting(false)
+            }}
+          />
+        </div>
+      )}
       <div className="row" role="group" aria-label="Which papers to show">
         {views.map((one) => (
           <button
@@ -74,10 +89,7 @@ export function LibraryPage() {
             type="button"
             className="chip"
             aria-pressed={one.view === view}
-            onClick={() => {
-              setChosen(one.view)
-              showUpTo(AT_ONCE)
-            }}
+            onClick={() => choose({ view: one.view })}
           >
             {one.name} ({papers.filter((paper) => belongs(paper, one.view)).length})
           </button>
@@ -90,7 +102,7 @@ export function LibraryPage() {
         {shown.length > 1 && (
           <label>
             Sort by
-            <select value={order} onChange={(event) => setOrder(event.target.value as Order)}>
+            <select value={order} onChange={(event) => choose({ order: event.target.value as Order })}>
               <option value="saved">{nameUsualOrder(view)}</option>
               <option value="newest">Newest</option>
               <option value="cited">Most cited</option>
@@ -101,7 +113,7 @@ export function LibraryPage() {
         {tags.length > 0 && (
           <label>
             Tag
-            <select value={tag} onChange={(event) => setChosenTag(event.target.value)}>
+            <select value={tag} onChange={(event) => choose({ tag: event.target.value })}>
               <option value="">All</option>
               {tags.map((one) => (
                 <option key={one}>{one}</option>
@@ -122,7 +134,17 @@ export function LibraryPage() {
       </div>
       {isCiting && shown.length > 0 && <Citations paperIds={shown.map((paper) => paper.id)} />}
 
-      {shown.length === 0 ? (
+      <p role="status" className="facts">
+        {isSearching && inView.length > 0 && `Found ${shown.length} of ${inView.length} papers here.`}
+      </p>
+      {shown.length === 0 && isSearching && inView.length > 0 ? (
+        <p>
+          No paper here has all of these words in its title, authors, tags or your note.{' '}
+          <button type="button" className="link" onClick={() => choose({ words: '' })}>
+            Clear the search
+          </button>
+        </p>
+      ) : shown.length === 0 ? (
         <p>{tag ? `No paper here has the tag “${tag}”.` : explainEmpty(view)}</p>
       ) : (
         <ol className="papers">
@@ -140,10 +162,10 @@ export function LibraryPage() {
       )}
       {shown.length > most && (
         <div className="row actions">
-          <button type="button" onClick={() => showUpTo(most + AT_ONCE)}>
+          <button type="button" onClick={() => choose({ most: most + AT_ONCE })}>
             Show {Math.min(AT_ONCE, shown.length - most)} more
           </button>
-          <button type="button" className="link" onClick={() => showUpTo(shown.length)}>
+          <button type="button" className="link" onClick={() => choose({ most: shown.length })}>
             Show all {shown.length}
           </button>
         </div>

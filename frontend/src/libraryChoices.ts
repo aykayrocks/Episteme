@@ -1,0 +1,44 @@
+import type { Paper } from './api.ts'
+
+export type View = 'all' | 'reading' | 'finished' | 'pdfs' | 'methods' | number // A number is the ID of a collection.
+
+export type Order = 'saved' | 'newest' | 'cited' | 'title'
+
+/** What the user chose to see in My papers. */
+export type Choices = {
+  view: View
+  tag: string
+  order: Order
+  words: string
+  /** How many papers to draw. */
+  most: number
+}
+
+// A library of 1,000 papers takes seconds to draw on a slow laptop, and again after every change.
+export const AT_ONCE = 50
+
+export const FIRST_CHOICES: Choices = {
+  view: 'all',
+  tag: '',
+  order: 'saved',
+  words: '',
+  most: AT_ONCE,
+}
+
+/** Kept while the user looks at another page, so that Back finds the list as it was. */
+export const remembered = { choices: FIRST_CHOICES }
+
+/** Every word must be somewhere in the paper's title, authors, tags or note, in any order. */
+export function findPapers(papers: Paper[], words: string): Paper[] {
+  const wanted = simplify(words).split(/\s+/).filter(Boolean)
+  if (wanted.length === 0) return papers
+  return papers.filter(({ title, authors, tags, note }) => {
+    const text = simplify([title, ...authors, ...tags, note ?? ''].join('\n'))
+    return wanted.every((word) => text.includes(word))
+  })
+}
+
+/** Ignore capitals and accents, so that "rohner" finds "Röhner". */
+function simplify(text: string): string {
+  return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+}
