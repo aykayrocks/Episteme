@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { AddPdfButton } from './AddPdfButton.tsx'
 import { AnswerText } from './AnswerText.tsx'
+import { BackupAI } from './BackupAI.tsx'
 import {
   addPdf,
   addToComparison,
@@ -9,6 +10,7 @@ import {
   forgetQuestion,
   getProfile,
   makeProfile,
+  makerOf,
   Problem,
   saveMethod,
   writeNote,
@@ -219,7 +221,8 @@ export function PaperPage({ paperId }: { paperId: number }) {
           </div>
           <QuestionForm isBusy={waitingFor !== ''} onAsk={ask} />
           <p className="facts">
-            Each question sends the text that Episteme has of this paper to Google again.
+            Each question sends the text that Episteme has of this paper to Google again. If you added a
+            Groq key and the text is short, it may go to Groq too.
           </p>
           {questions.map((question) => (
             <article key={question.text} className="answer">
@@ -297,6 +300,7 @@ function MakeProfile({ paper, isOutdated, onMake, onChoosePdf }: MakeProps) {
           summary at the start of a paper, so many parts will say “Not stated in the abstract”.
         </p>
       )}
+      <BackupAI />
       <button type="button" className="primary" onClick={onMake}>
         {paper.full_text === 'yours' ? 'Send it and make the profile' : 'Make the profile'}
       </button>
@@ -376,7 +380,7 @@ function ProfileParts({ paper: given, profile, onRemake, onChoosePdf }: PartsPro
     <section aria-labelledby="profile">
       <h2 id="profile">Profile</h2>
       <p className="facts">
-        Written by Google’s AI ({profile.model}) from {READ_FROM[profile.source.kind]}
+        Written by {makerOf(profile.model)} AI ({profile.model}) from {READ_FROM[profile.source.kind]}
         {profile.source.is_partial && ', of which it read only a part'}. An AI can misunderstand a
         paper, and in some PDFs a symbol such as μ still comes out wrong. Check the paper before you use a number.{' '}
         {profile.model.includes('lite') &&

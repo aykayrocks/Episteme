@@ -15,6 +15,7 @@ import {
   type Paper,
   type UploadReply,
 } from './api.ts'
+import { BackupAI } from './BackupAI.tsx'
 import { canTakeOff, describe, hasFullText, isReadable, MOST_PAPERS } from './comparisonList.ts'
 import { FieldWarning } from './FieldWarning.tsx'
 import { KeyForm } from './KeyForm.tsx'
@@ -335,6 +336,7 @@ function Costs({ papers, leftOut, onStart }: CostsProps) {
         </p>
       )}
       {leftOutNote}
+      <BackupAI />
       <button type="button" className="primary" onClick={onStart}>
         Compare {count(papers.length, 'paper')}
       </button>

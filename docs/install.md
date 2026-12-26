@@ -198,7 +198,23 @@ This is our reading of the terms in December 2026. It is not legal advice, and t
 
 You don't need a payment card. If Google offers to set up billing, you can skip it. In December 2026 a
 free key allowed 20 requests a day for each AI model. A profile, a question or a comparison is one
-request.
+request, or a few when Gemini is slow, because Episteme then asks the next model too.
+
+### Groq, to help when Gemini is slow (optional)
+
+Groq runs an open AI model very fast. Its free plan takes only short texts, so it can help with
+abstracts, papers of up to about four pages and comparisons of a few papers. Longer papers always go to
+Gemini, and you still need a Gemini key. Before you make a Groq key:
+
+- **You must be 18 or older**, and Groq says its service is not for consumer use. Read
+  [Groq's terms](https://console.groq.com/docs/legal/services-agreement) and decide for yourself.
+- Groq says it doesn't train AI on what you send. It may keep it for up to 30 days to look into problems
+  or abuse.
+
+1. Open [your Groq key page](https://console.groq.com/keys) and sign in, or create a free account.
+2. Create a key and copy it.
+3. In Episteme, open a paper without a profile, or your comparison list. Click **Optional: let Groq help
+   when Gemini is slow**, paste the key and press **Save**.
 
 ## Update Episteme
 
@@ -239,6 +255,7 @@ Delete your saved keys, then the program:
 cd $HOME\episteme-main\backend
 uv run --no-dev python -m keyring del Episteme openalex
 uv run --no-dev python -m keyring del Episteme gemini
+uv run --no-dev python -m keyring del Episteme groq
 cd $HOME
 Remove-Item -Recurse -Force episteme-main, episteme.tar.gz
 ```
@@ -257,6 +274,7 @@ Delete your saved keys, then the program:
 cd ~/episteme-main/backend
 uv run --no-dev python -m keyring del Episteme openalex
 uv run --no-dev python -m keyring del Episteme gemini
+uv run --no-dev python -m keyring del Episteme groq
 cd ~
 rm -rf episteme-main episteme.tar.gz
 ```

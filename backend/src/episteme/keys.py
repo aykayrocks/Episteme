@@ -11,6 +11,7 @@ from keyring.errors import KeyringError, PasswordDeleteError
 SERVICE = "Episteme"
 OPENALEX = "openalex"
 GEMINI = "gemini"
+GROQ = "groq"
 
 
 class KeyStoreError(RuntimeError):

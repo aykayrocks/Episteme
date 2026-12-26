@@ -47,6 +47,37 @@ const ABOUT: Record<Service, { name: string; page: string; why: ReactNode }> = {
       </>
     ),
   },
+  groq: {
+    name: 'Groq',
+    page: 'https://console.groq.com/keys',
+    why: (
+      <>
+        <p>
+          Groq runs an open AI model very fast. When Gemini is slow, Episteme can ask Groq too. The
+          free plan needs no card, but takes only short texts: abstracts, papers of up to about four
+          pages, and comparisons of a few papers.
+        </p>
+        <ul>
+          <li>You must be 18 or older.</li>
+          <li>
+            Groq says its service is not for consumer use. Read{' '}
+            <a
+              href="https://console.groq.com/docs/legal/services-agreement"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Groq’s terms
+            </a>{' '}
+            and decide for yourself whether studying counts.
+          </li>
+          <li>
+            Groq says it does not train AI on what you send. It may keep it for up to 30 days to
+            look into problems or abuse.
+          </li>
+        </ul>
+      </>
+    ),
+  },
 }
 
 type Props = {

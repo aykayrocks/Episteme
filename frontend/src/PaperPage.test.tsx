@@ -55,6 +55,7 @@ const profile: Profile = {
 let current: ProfileReply
 let hasKey: boolean
 let sent: string[]
+let hasGroqKey: boolean
 // Whether the backend finds the title of the paper in a PDF.
 let isRightPdf: boolean
 
@@ -62,6 +63,7 @@ beforeEach(() => {
   current = { paper, profile: null, questions: [], is_outdated: false }
   hasKey = true
   sent = []
+  hasGroqKey = false
   isRightPdf = true
   vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
     const method_ = options?.method ?? 'GET'
@@ -69,6 +71,10 @@ beforeEach(() => {
     if (address === '/api/comparison-list') return Promise.resolve(Response.json([]))
     if (address === '/api/papers') return Promise.resolve(Response.json([current.paper]))
     if (address === '/api/collections') return Promise.resolve(Response.json([]))
+    if (address === '/api/keys/groq') {
+      if (method_ !== 'GET') hasGroqKey = method_ === 'PUT'
+      return Promise.resolve(Response.json({ saved: hasGroqKey }))
+    }
     if (address === '/api/keys/gemini') {
       hasKey = true
       return Promise.resolve(Response.json({ saved: true }))
@@ -272,4 +278,18 @@ test('asks before it adds a PDF that looks like another paper', async () => {
 
   expect(await screen.findByText(/^Your PDF is added/)).toBeTruthy()
   expect(screen.queryByText('This PDF may be another paper.')).toBeNull()
+})
+
+test('lets the user add Groq as a helper, and remove it again', async () => {
+  show()
+
+  fireEvent.click(await screen.findByText('Optional: let Groq help when Gemini is slow'))
+  fireEvent.change(screen.getByLabelText('Groq key'), { target: { value: 'gsk_1' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByText(/Short texts, such as an abstract, then go to Groq/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove the Groq key' }))
+
+  expect(await screen.findByText('Optional: let Groq help when Gemini is slow')).toBeTruthy()
+  expect(sent).toEqual(['PUT /api/keys/groq', 'DELETE /api/keys/groq'])
 })

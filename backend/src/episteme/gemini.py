@@ -1,5 +1,7 @@
 """Everything Episteme knows about Gemini, Google's AI. It writes the short answers.
 
+If it is slow and the job is small, Groq helps out. See groq.py.
+
 The rest of the app only calls `write`. Using another AI means writing another class with the
 same two functions, write and check_key.
 """
@@ -24,6 +26,8 @@ from episteme.errors import (
     TooSlow,
     Unreachable,
 )
+from episteme.groq import MODEL as GROQ_MODEL
+from episteme.groq import Groq
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 # All of these are free, and Google gives each one an allowance of its own: about 20 requests a day.
@@ -44,9 +48,13 @@ log = logging.getLogger(__name__)
 
 class Gemini:
     def __init__(
-        self, read_key: Callable[[], str | None], transport: httpx2.BaseTransport | None = None
+        self,
+        read_key: Callable[[], str | None],
+        transport: httpx2.BaseTransport | None = None,
+        groq: Groq | None = None,
     ) -> None:
         self._read_key = read_key
+        self._groq = groq
         self.wait = 3.0  # Seconds before trying again. Tests set it to 0.
         self.patience: float = PATIENCE
         self._pause: Callable[[float], None] = time.sleep
@@ -65,7 +73,7 @@ class Gemini:
         return key
 
     def write(self, task: str, text: str, form: dict[str, Any]) -> tuple[Any, str]:
-        """Let Gemini do a task with a text. Returns the filled-in form and the model's name."""
+        """Let the AI do a task with a text. Returns the filled-in form and the model's name."""
         key = self.get_key()
         body = {
             "systemInstruction": {"parts": [{"text": task}]},
@@ -74,15 +82,22 @@ class Gemini:
         }
         problem: SourceError | None = None
         waiting = list(MODELS)
+        groq = self._groq
+        if groq and groq.can_take(task, text, form):
+            # Second in the row: Gemini's best model goes first, but Groq is by far the quickest.
+            waiting.insert(1, GROQ_MODEL)
         running: dict[Future[Any], str] = {}
         is_over = Event()
         # A model that lost the race may still be busy. We do not wait for it.
-        helpers = ThreadPoolExecutor(len(MODELS))
+        helpers = ThreadPoolExecutor(len(waiting))
         try:
             while waiting or running:
                 if waiting:
                     model = waiting.pop(0)
-                    running[helpers.submit(self._try, model, key, body, is_over)] = model
+                    if groq and model == GROQ_MODEL:
+                        running[helpers.submit(groq.write, task, text, form)] = model
+                    else:
+                        running[helpers.submit(self._try, model, key, body, is_over)] = model
                 patience = self.patience if waiting else None
                 done, _ = wait(running, patience, return_when=FIRST_COMPLETED)
                 if not done:
@@ -91,6 +106,8 @@ class Gemini:
                     )
                 for one in done:
                     model = running.pop(one)
+                    if model == GROQ_MODEL and one.exception():
+                        continue  # Groq is only a helper. What it cannot do, Gemini still can.
                     try:
                         return one.result(), model
                     except KeyRefused:
