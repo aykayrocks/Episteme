@@ -23,7 +23,8 @@ type Props = {
  */
 export function SearchFilters({ form, onType, onChoose }: Props) {
   return (
-    <div className="filters">
+    <div className="filters search-filters" role="group" aria-labelledby="filters-title">
+      <h2 id="filters-title">Filters</h2>
       <label>
         Sort by
         <select value={form.sort} onChange={(event) => onChoose({ sort: event.target.value })}>
