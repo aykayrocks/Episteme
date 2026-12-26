@@ -9710,7 +9710,10 @@
       2,
       0
      ],
-     "in_openalex": null,
+     "in_openalex": 45,
+     "similar": [],
+     "expected": null,
+     "earlier": null,
      "evidence": [
       {
        "paper": 955,
@@ -9725,48 +9728,6 @@
      ]
     },
     {
-     "kind": "combination",
-     "names": [
-      "LSTM",
-      "children"
-     ],
-     "counts": [
-      192,
-      23
-     ],
-     "in_openalex": 7,
-     "evidence": [
-      {
-       "paper": 269,
-       "quotes": []
-      },
-      {
-       "paper": 397,
-       "quotes": [
-        "In this paper, we implemented a deep learning solution to predict the hourly forecast of P M 2.5 concentration in Beijing, China, based on CNN-LSTM, with a spatial-temporal feature by combining historical data of pollutants, meteorological data, and P M 2.5 concentration in the adjacent stations."
-       ]
-      },
-      {
-       "paper": 142,
-       "quotes": []
-      },
-      {
-       "paper": 551,
-       "quotes": []
-      },
-      {
-       "paper": 283,
-       "quotes": [
-        "A key feature of MoreAir is its innovative sensor deployment strategy which is based on mobile and nomadic sensors as well as on medical data collected at a children's hospital, used to identify urban areas of high prevalence of respiratory diseases."
-       ]
-      },
-      {
-       "paper": 334,
-       "quotes": []
-      }
-     ]
-    },
-    {
      "kind": "new_method",
      "names": [
       "transformer models"
@@ -9775,7 +9736,10 @@
       5,
       0
      ],
-     "in_openalex": null,
+     "in_openalex": 118,
+     "similar": [],
+     "expected": null,
+     "earlier": 2,
      "evidence": [
       {
        "paper": 775,
@@ -9810,7 +9774,10 @@
       16,
       481
      ],
-     "in_openalex": null,
+     "in_openalex": 226,
+     "similar": [],
+     "expected": null,
+     "earlier": null,
      "evidence": [
       {
        "paper": 283,
@@ -9849,7 +9816,10 @@
       10,
       481
      ],
-     "in_openalex": null,
+     "in_openalex": 144,
+     "similar": [],
+     "expected": null,
+     "earlier": null,
      "evidence": [
       {
        "paper": 148,
@@ -9899,7 +9869,9 @@
       "Further work is needed to reduce deviations between model results and measurements for short periods with relatively high concentrations (peaks) at the street canyon sites."
      ]
     }
-   ]
+   ],
+   "ideas_dropped": 4,
+   "ideas_unchecked": 0
   }
  },
  "sources": [

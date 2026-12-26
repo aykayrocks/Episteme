@@ -289,10 +289,19 @@ class OpenAlex:
         )
         return [read_work(one) for one in reply["results"]] if reply else []
 
-    def count_topic(self, topic: Topic, by: Literal["year", "country"]) -> dict[str, int]:
-        """Count all papers about a topic for each year, or for each country of their authors."""
+    def count_topic(
+        self,
+        topic: Topic,
+        by: Literal["year", "country"],
+        things: Iterable[tuple[str, ...]] = (),
+    ) -> dict[str, int]:
+        """Count all papers about a topic for each year, or for each country of their authors.
+
+        With things, a paper must also mention all of them, by any of their names.
+        """
+        also = [f"title_and_abstract.search:({_any_of(names)})" for names in things]
         groups = {"year": "publication_year", "country": "authorships.countries"}
-        reply = self._ask_about(topic, {"group_by": groups[by], "per-page": MOST_AT_ONCE})
+        reply = self._ask_about(topic, {"group_by": groups[by], "per-page": MOST_AT_ONCE}, also)
         return {
             str(one["key"] if by == "year" else one["key_display_name"]): one["count"]
             for one in reply["group_by"]
@@ -322,13 +331,6 @@ class OpenAlex:
             )
             for work in reply["results"]
         ]
-
-    def count_together(self, topic: Topic, things: list[tuple[str, ...]]) -> int:
-        """Count the papers about a topic that mention all these things, by any of their names."""
-        also = [f"title_and_abstract.search:({_any_of(names)})" for names in things]
-        reply = self._ask_about(topic, {"per-page": 1, "select": "id"}, also)
-        count: int = reply["meta"]["count"]
-        return count
 
     def _ask_about(self, topic: Topic, params: dict[str, Any], also: Iterable[str] = ()) -> Any:
         filters = [f"type:!{one}" for one in NOT_PAPERS]

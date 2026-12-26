@@ -122,7 +122,11 @@ export type TrendIdea = {
   names: string[]
   // Explained in the backend's trends_ideas.py.
   counts: [number, number]
+  similar: string[]
+  // Explained in the backend's trends_check.py.
   in_openalex: number | null
+  expected: number | null
+  earlier: number | null
   evidence: TrendEvidence[]
 }
 
@@ -158,6 +162,9 @@ export type TrendReport = TrendReportLine & {
     papers_with_place: number
     grid: TrendCell[]
     ideas: TrendIdea[]
+    // null means that the report is from before Episteme checked its ideas in all of OpenAlex.
+    ideas_dropped: number | null
+    ideas_unchecked: number
     questions: TrendEvidence[]
   }
 }
