@@ -200,6 +200,9 @@ export type PaperText = {
   pages: { number: number; before: string; paragraphs: string[] }[]
 }
 
+/** It must match the FreePdfReply class in the backend's full_text.py. */
+export type FreePdf = { title: string; known: string; address: string | null }
+
 export type SearchForm = {
   words: string
   by: 'words' | 'meaning'
@@ -291,6 +294,9 @@ export const addToCollection = (collectionId: number, paperId: number) =>
 
 export const takeFromCollection = (collectionId: number, paperId: number) =>
   ask<Paper>(`/api/collections/${collectionId}/papers/${paperId}`, { method: 'DELETE' })
+
+/** Find an address of the free PDF that works now. */
+export const findFreePdf = (paperId: number) => ask<FreePdf>(`/api/papers/${paperId}/free-pdf`)
 
 export const readPdfText = (paperId: number) => ask<PaperText>(`/api/uploads/${paperId}/text`)
 

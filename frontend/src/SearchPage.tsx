@@ -11,6 +11,7 @@ import {
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { PaperCard } from './PaperCard.tsx'
+import { SearchBy } from './SearchBy.tsx'
 import { SearchFilters } from './SearchFilters.tsx'
 import { UploadedPaper } from './UploadedPaper.tsx'
 import { useKeepFocus } from './useKeepFocus.ts'
@@ -173,27 +174,7 @@ export function SearchPage() {
               Search
             </button>
           </div>
-          <fieldset className="search-by">
-            <legend>Search by</legend>
-            <label>
-              <input
-                type="radio"
-                name="by"
-                checked={form.by === 'words'}
-                onChange={() => choose({ by: 'words' })}
-              />
-              Words
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="by"
-                checked={form.by === 'meaning'}
-                onChange={() => choose({ by: 'meaning' })}
-              />
-              Meaning
-            </label>
-          </fieldset>
+          <SearchBy value={form.by} onChoose={(by) => choose({ by })} />
         </div>
         <SearchFilters
           form={form}

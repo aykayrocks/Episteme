@@ -12,6 +12,7 @@ from episteme import (
     citations,
     compare,
     compare_list,
+    full_text,
     health,
     keys,
     library,
@@ -47,7 +48,7 @@ def create_app(
     pdf_folder: Path,
     openalex: OpenAlex | None = None,
     gemini: Gemini | None = None,
-    full_text: FullText | None = None,
+    paper_finder: FullText | None = None,
     groq: Groq | None = None,
 ) -> FastAPI:
     """Build the app around the parts it is given, so tests can pass in stand-ins."""
@@ -57,7 +58,7 @@ def create_app(
     app.state.openalex = openalex or OpenAlex(lambda: keys.read_key(keys.OPENALEX))
     app.state.groq = groq or Groq(lambda: keys.read_key(keys.GROQ))
     app.state.gemini = gemini or Gemini(lambda: keys.read_key(keys.GEMINI), groq=app.state.groq)
-    app.state.full_text = full_text or FullText(app.state.openalex)
+    app.state.full_text = paper_finder or FullText(app.state.openalex)
 
     # Refuse requests that arrive under any other name. Without this, a hostile website
     # could point its own address at this computer and read the replies.
@@ -67,6 +68,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(search.router)
     app.include_router(uploads.router)
+    app.include_router(full_text.router)
     app.include_router(library.router)
     app.include_router(citations.router)
     app.include_router(profile.router)
