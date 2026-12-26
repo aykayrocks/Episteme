@@ -11,12 +11,16 @@ export type Paper = {
   year: number | null
   venue: string | null
   abstract: string | null
+  // The website that gave the abstract, if it was not OpenAlex.
+  abstract_from: string | null
   url: string | null
   pdf_url: string | null
   cited_by_count: number | null
   is_retracted: boolean
   // The main field first. fields.ts has the names. null means that nobody looked it up yet.
   field_ids: number[] | null
+  // Where OpenAlex found the paper. sources.ts has the names. null means that nobody asked yet.
+  indexed_in: string[] | null
   // null for a paper that Episteme has only as text, without a PDF.
   file_name: string | null
   // Where the whole text comes from. "yours": the user's PDF. "found": a PDF that Episteme
@@ -212,6 +216,8 @@ export type SearchForm = {
   sort: string
   kind: string
   field: string
+  // Empty means papers from everywhere.
+  sources: string[]
   hasPdf: boolean
   hasAbstract: boolean
 }
@@ -235,6 +241,7 @@ export function searchPapers(form: SearchForm, page: number): Promise<SearchRepl
   if (form.sort !== 'best') params.set('sort', form.sort)
   if (form.kind) params.set('kind', form.kind)
   if (form.field) params.set('field', form.field)
+  for (const source of form.sources) params.append('source', source)
   if (form.hasPdf) params.set('has_pdf', 'true')
   if (form.hasAbstract) params.set('has_abstract', 'true')
   return ask(`/api/search?${params}`)

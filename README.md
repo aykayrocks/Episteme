@@ -28,6 +28,12 @@ the same thing, even if they use other words: "people who are bad at something t
 it" finds "Unskilled and unaware of it". OpenAlex does both, so Episteme needs no model of its own for
 this. [Decision 4](docs/decisions/0004-search-by-meaning.md) has the test behind that choice.
 
+**Show papers from** limits a search to papers that are listed in arXiv, PubMed or Crossref. OpenAlex
+collects from all of them and remembers where it found each paper, so this is still one search and no
+paper shows up twice. [Decision 5](docs/decisions/0005-one-search-many-sources.md) has the test behind
+that choice. When OpenAlex has no abstract, `europepmc.py` asks [Europe PMC](https://europepmc.org) for
+it. If Europe PMC is slow or down, the search goes on without it.
+
 An uploaded PDF stays on your computer until you ask for a profile. The backend reads its first two
 pages, looks for the paper's ID, and asks OpenAlex about that ID only.
 
@@ -150,9 +156,11 @@ because it is a script. On a Mac or Linux, type `npm`.
   those downloads takes about 1% of the key's free allowance for the day.
 - **Check your citations.** OpenAlex gives an author's name as one piece of text, so Episteme guesses
   which part is the family name. Some papers also have no volume or page numbers there.
-- **A search by meaning finds at most 50 papers.** The field, the author and the order apply only to
-  those 50. "Free PDF" leaves some out too. OpenAlex is sometimes too busy for this search. Searching
-  by words usually still works then.
+- **A search by meaning finds at most 50 papers.** The field, the author, the source and the order
+  apply only to those 50. "Free PDF" leaves some out too. OpenAlex is sometimes too busy for this
+  search. Searching by words usually still works then.
+- **Some papers have no abstract.** Europe PMC fills in some of them, mostly in medicine and biology.
+  The filter "Has an abstract" knows only the abstracts in OpenAlex, so it leaves those papers out.
 - **Trends read only titles and abstracts, in English.** A paper that mentions a method may not use
   it, and a dataset that is only in the full text is missed. A suggested gap is a starting point:
   Episteme never claims that nobody has studied something.
@@ -228,6 +236,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/src/episteme/trends_words.py` | The lists of names to look for |
 | `backend/src/episteme/links.py` | Finds the paper's ID in a link |
 | `backend/src/episteme/openalex.py` | Talks to OpenAlex |
+| `backend/src/episteme/europepmc.py` | Finds abstracts that OpenAlex does not have |
 | `backend/src/episteme/user_keys.py`, `keys.py` | Save the user's own keys safely |
 | `backend/src/episteme/database.py` | Opens the database and applies migrations |
 | `backend/src/episteme/models.py` | Describes the tables |

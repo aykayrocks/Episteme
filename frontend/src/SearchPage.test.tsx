@@ -29,6 +29,8 @@ const paper: Paper = {
   reading_page: null,
   reading_since: null,
   field_ids: [17],
+  indexed_in: null,
+  abstract_from: null,
 }
 
 // Each test decides how the backend answers a search and whether a key is saved.
@@ -124,6 +126,34 @@ test('searches again when the user picks an order or a filter', async () => {
   expect(searches).toEqual([
     '/api/search?q=air&page=1&has_pdf=true',
     '/api/search?q=air&page=1&sort=cited&has_pdf=true',
+  ])
+})
+
+test('shows papers from the chosen sources', async () => {
+  const found = { ...paper, indexed_in: ['crossref', 'doaj', 'arxiv'], abstract_from: 'Europe PMC' }
+  const reply = { found_by: 'words', total: 1, has_more: false, papers: [found] }
+  answers = [1, 2, 3, 4].map(() => Response.json(reply))
+  show()
+  const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name })
+  expect(box('All sources').checked).toBe(true)
+  search('air')
+
+  expect(await screen.findByText('Listed in arXiv · Crossref')).toBeTruthy()
+  expect(screen.getByText('Abstract, from Europe PMC')).toBeTruthy()
+  fireEvent.click(box('arXiv'))
+  await screen.findByText('Clean air')
+  expect(box('All sources').checked).toBe(false)
+  fireEvent.click(box('PubMed'))
+  await screen.findByText('Clean air')
+  fireEvent.click(box('All sources'))
+  await screen.findByText('Clean air')
+
+  expect(box('arXiv').checked).toBe(false)
+  expect(searches).toEqual([
+    '/api/search?q=air&page=1',
+    '/api/search?q=air&page=1&source=arxiv',
+    '/api/search?q=air&page=1&source=arxiv&source=pubmed',
+    '/api/search?q=air&page=1',
   ])
 })
 

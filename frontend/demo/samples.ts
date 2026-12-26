@@ -18,6 +18,8 @@ export type SamplePaper = Pick<
   | 'cited_by_count'
   | 'is_retracted'
   | 'field_ids'
+  | 'indexed_in'
+  | 'abstract_from'
 > & {
   openalex_id: string
   licence: Licence

@@ -22,6 +22,7 @@ from episteme import (
     uploads,
     user_keys,
 )
+from episteme.europepmc import EuropePMC
 from episteme.full_text import FullText
 from episteme.gemini import Gemini
 from episteme.groq import Groq
@@ -50,6 +51,7 @@ def create_app(
     gemini: Gemini | None = None,
     paper_finder: FullText | None = None,
     groq: Groq | None = None,
+    europepmc: EuropePMC | None = None,
 ) -> FastAPI:
     """Build the app around the parts it is given, so tests can pass in stand-ins."""
     app = FastAPI(title="Episteme")
@@ -57,6 +59,7 @@ def create_app(
     app.state.pdf_folder = pdf_folder
     app.state.openalex = openalex or OpenAlex(lambda: keys.read_key(keys.OPENALEX))
     app.state.groq = groq or Groq(lambda: keys.read_key(keys.GROQ))
+    app.state.europepmc = europepmc or EuropePMC()
     app.state.gemini = gemini or Gemini(lambda: keys.read_key(keys.GEMINI), groq=app.state.groq)
     app.state.full_text = paper_finder or FullText(app.state.openalex)
 

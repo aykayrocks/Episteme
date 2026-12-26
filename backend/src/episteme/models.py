@@ -59,12 +59,17 @@ class Paper(Base):
     year: Mapped[int | None]
     venue: Mapped[str | None] = mapped_column(Text)
     abstract: Mapped[str | None] = mapped_column(Text)
+    # The name of the website that gave the abstract, if it was not OpenAlex.
+    abstract_from: Mapped[str | None] = mapped_column(String(50))
     url: Mapped[str | None] = mapped_column(Text)
     pdf_url: Mapped[str | None] = mapped_column(Text)
     cited_by_count: Mapped[int | None]
     is_retracted: Mapped[bool] = mapped_column(default=False)
     # OpenAlex's numbers for the fields, such as medicine. None means that we have not asked yet.
     field_ids: Mapped[list[int] | None] = mapped_column(JSON(none_as_null=True))
+
+    # Where OpenAlex found the paper, such as "arxiv". None means that we have not asked yet.
+    indexed_in: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
 
     # What only a citation needs: type, volume, issue, first_page and last_page. An unknown one is
     # left out. None means that we have not asked yet.
