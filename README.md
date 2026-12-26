@@ -225,6 +225,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/SearchPage.tsx` | The search box and the results |
 | `frontend/src/SearchFilters.tsx` | The order and the filters of a search |
 | `frontend/src/LibraryPage.tsx` | My papers: everything the user saved |
+| `frontend/src/libraryChoices.ts` | The search inside My papers, and what the user chose to see there |
 | `frontend/src/PaperPage.tsx`, `AnswerText.tsx` | The profile, questions and note of one paper |
 | `frontend/src/ComparePage.tsx` | The comparison list, and the button that starts a comparison |
 | `frontend/src/CitedPapersPage.tsx` | Pick from the papers that a paper cites |

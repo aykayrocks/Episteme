@@ -115,6 +115,23 @@ button:disabled {
   gap: 0.4rem;
 }
 
+.find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.find label {
+  font-weight: 600;
+}
+
+.find input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
