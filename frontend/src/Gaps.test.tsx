@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Comparison, SavedGap, SharedItem } from './api.ts'
-import { findGaps, meet } from './findGaps.ts'
+import { collectProof, findGaps, meet } from './findGaps.ts'
 import { GapMap } from './GapMap.tsx'
 import { GapsPage } from './GapsPage.tsx'
 
@@ -102,6 +102,17 @@ test('words a gap as being about the papers analysed, with a quote from each pap
     'Among the 4 papers analysed, 2 use ANOVA, and 1 studies Students. In none of them did Episteme find both.',
   )
   expect(gaps[0].proof.map((one) => one.paper_id)).toEqual([1, 2, 3])
+})
+
+test('puts the quotes that name the thing first, and leaves out its other quotes', () => {
+  const quote = (text: string) => ({ text, page: 1, section: 'methods' })
+  const mention = { paper_id: 1, is_exact: true }
+  const named = [quote('We fed them.'), quote('We used Mice.')]
+  const [paper] = collectProof(comparison.result, [
+    { name: 'ANOVA', mentions: [{ ...mention, words: 'ANOVA', quotes: [quote('We compared them.')] }] },
+    { name: 'Mice', mentions: [{ ...mention, words: 'mice', quotes: named }] },
+  ])
+  expect(paper.quotes.map((one) => one.text)).toEqual(['We used Mice.', 'We compared them.'])
 })
 
 test('shows the proof behind a box of the map', () => {

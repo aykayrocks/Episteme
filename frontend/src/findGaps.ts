@@ -35,14 +35,17 @@ export function collectProof(result: Compared, items: SharedItem[], paperIds?: n
   const proof: Gap['proof'] = []
   for (const { id, title } of result.papers) {
     if (paperIds && !paperIds.includes(id)) continue
-    const quotes = new Map<string, Quote>()
-    for (const mention of items.flatMap((item) => item.mentions)) {
-      if (mention.paper_id !== id) continue
+    const exact = new Map<string, Quote>()
+    const others = new Map<string, Quote>()
+    for (const { paper_id, words, quotes } of items.flatMap((item) => item.mentions)) {
+      if (paper_id !== id) continue
       // The quotes prove a whole answer, so some of them can be about something else.
-      const words = mention.words.toLowerCase()
-      const exact = mention.quotes.filter(({ text }) => text.toLowerCase().includes(words))
-      for (const quote of exact.length > 0 ? exact : mention.quotes) quotes.set(quote.text, quote)
+      const naming = quotes.filter(({ text }) => text.toLowerCase().includes(words.toLowerCase()))
+      for (const quote of naming) exact.set(quote.text, quote)
+      if (naming.length === 0) for (const quote of quotes) others.set(quote.text, quote)
     }
+    // The quotes that name the thing come first.
+    const quotes = new Map([...exact, ...others])
     if (quotes.size > 0) proof.push({ paper_id: id, title, quotes: [...quotes.values()] })
   }
   return proof
