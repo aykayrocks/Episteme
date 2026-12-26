@@ -1,6 +1,7 @@
 import type { SearchForm } from './api.ts'
+import { Explained } from './Explained.tsx'
 import { FIELDS } from './fields.ts'
-import { SOURCES } from './sources.ts'
+import { ALL_SOURCES, SOURCES } from './sources.ts'
 
 // The names on the left must match KINDS in the backend's openalex.py.
 const KINDS = {
@@ -26,7 +27,7 @@ export function SearchFilters({ form, onType, onChoose }: Props) {
   return (
     <div className="filters search-filters" role="group" aria-labelledby="filters-title">
       <h2 id="filters-title">Filters</h2>
-      <SourceChoice chosen={form.sources} onChoose={(sources) => onChoose({ sources })} />
+      <SourceChoice ticked={form.sources} onChoose={(sources) => onChoose({ sources })} />
       <label>
         Sort by
         <select value={form.sort} onChange={(event) => onChoose({ sort: event.target.value })}>
@@ -106,33 +107,57 @@ export function SearchFilters({ form, onType, onChoose }: Props) {
   )
 }
 
-type SourceChoiceProps = { chosen: string[]; onChoose: (sources: string[]) => void }
+type SourceChoiceProps = { ticked: string[]; onChoose: (sources: string[]) => void }
 
-/** "All sources" is ticked as long as nothing else is, so there is always an answer to "from". */
-function SourceChoice({ chosen, onChoose }: SourceChoiceProps) {
+/** "All sources" ticks or unticks every box. It is ticked as long as all the others are. */
+function SourceChoice({ ticked, onChoose }: SourceChoiceProps) {
+  function box(source: string, name: string, describedBy?: string) {
+    return (
+      <label key={source}>
+        <input
+          type="checkbox"
+          checked={ticked.includes(source)}
+          onChange={(event) =>
+            onChoose(
+              event.target.checked
+                ? [...ticked, source]
+                : ticked.filter((other) => other !== source),
+            )
+          }
+          aria-describedby={describedBy}
+        />
+        {name}
+      </label>
+    )
+  }
+
   return (
     <fieldset className="sources">
       <legend>Show papers from</legend>
       <label>
-        <input type="checkbox" checked={chosen.length === 0} onChange={() => onChoose([])} />
+        <input
+          type="checkbox"
+          checked={ALL_SOURCES.every((source) => ticked.includes(source))}
+          onChange={(event) => onChoose(event.target.checked ? ALL_SOURCES : [])}
+        />
         All sources
       </label>
-      {Object.entries(SOURCES).map(([source, name]) => (
-        <label key={source}>
-          <input
-            type="checkbox"
-            checked={chosen.includes(source)}
-            onChange={(event) =>
-              onChoose(
-                event.target.checked
-                  ? [...chosen, source]
-                  : chosen.filter((other) => other !== source),
-              )
-            }
-          />
-          {name}
-        </label>
-      ))}
+      <Explained
+        id="about-openalex"
+        question="What does OpenAlex mean?"
+        explanation={
+          <>
+            OpenAlex is one big collection. It already includes almost every paper from arXiv, PubMed
+            and Crossref. While it is ticked, you see everything, and the other boxes change nothing.
+            <span className="example">
+              To see only arXiv papers, untick All sources and then tick arXiv.
+            </span>
+          </>
+        }
+      >
+        {box('openalex', 'OpenAlex', 'about-openalex')}
+      </Explained>
+      {Object.entries(SOURCES).map(([source, name]) => box(source, name))}
     </fieldset>
   )
 }

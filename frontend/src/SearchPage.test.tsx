@@ -129,32 +129,74 @@ test('searches again when the user picks an order or a filter', async () => {
   ])
 })
 
-test('shows papers from the chosen sources', async () => {
+const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name })
+const ticked = () =>
+  ['All sources', 'OpenAlex', 'arXiv', 'PubMed', 'Crossref'].filter((name) => box(name).checked)
+
+test('shows papers from the ticked sources', async () => {
   const found = { ...paper, indexed_in: ['crossref', 'doaj', 'arxiv'], abstract_from: 'Europe PMC' }
   const reply = { found_by: 'words', total: 1, has_more: false, papers: [found] }
-  answers = [1, 2, 3, 4].map(() => Response.json(reply))
+  answers = [1, 2, 3].map(() => Response.json(reply))
   show()
-  const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name })
-  expect(box('All sources').checked).toBe(true)
+  expect(ticked()).toEqual(['All sources', 'OpenAlex', 'arXiv', 'PubMed', 'Crossref'])
   search('air')
-
   expect(await screen.findByText('Listed in arXiv · Crossref')).toBeTruthy()
   expect(screen.getByText('Abstract, from Europe PMC')).toBeTruthy()
-  fireEvent.click(box('arXiv'))
-  await screen.findByText('Clean air')
-  expect(box('All sources').checked).toBe(false)
+
+  // OpenAlex has the papers of PubMed too, so this finds the same papers and asks nobody.
   fireEvent.click(box('PubMed'))
-  await screen.findByText('Clean air')
-  fireEvent.click(box('All sources'))
+  expect(ticked()).toEqual(['OpenAlex', 'arXiv', 'Crossref'])
+  expect(screen.getByText('Clean air')).toBeTruthy()
+  // Two quick clicks: the second search counts, although the first one is still running.
+  fireEvent.click(box('OpenAlex'))
+  fireEvent.click(box('Crossref'))
   await screen.findByText('Clean air')
 
-  expect(box('arXiv').checked).toBe(false)
+  expect(ticked()).toEqual(['arXiv'])
   expect(searches).toEqual([
     '/api/search?q=air&page=1',
+    '/api/search?q=air&page=1&source=arxiv&source=crossref',
     '/api/search?q=air&page=1&source=arxiv',
-    '/api/search?q=air&page=1&source=arxiv&source=pubmed',
-    '/api/search?q=air&page=1',
   ])
+})
+
+test('"All sources" ticks and unticks every box', async () => {
+  const reply = { found_by: 'words', total: 1, has_more: false, papers: [paper] }
+  answers = [Response.json(reply), Response.json(reply)]
+  show()
+  search('air')
+  await screen.findByText('Clean air')
+
+  fireEvent.click(box('All sources'))
+  expect(ticked()).toEqual([])
+  expect(screen.getByText(/No source is ticked/)).toBeTruthy()
+  expect(screen.queryByText('Clean air')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  expect(searches).toHaveLength(1)
+
+  // The same papers as before come back without a new search.
+  fireEvent.click(box('All sources'))
+  expect(ticked()).toHaveLength(5)
+  expect(screen.getByText('Clean air')).toBeTruthy()
+  expect(searches).toHaveLength(1)
+
+  fireEvent.click(box('All sources'))
+  fireEvent.click(box('PubMed'))
+  await screen.findByText('Clean air')
+  expect(ticked()).toEqual(['PubMed'])
+  expect(searches[1]).toBe('/api/search?q=air&page=1&source=pubmed')
+  for (const name of ['arXiv', 'Crossref', 'OpenAlex']) fireEvent.click(box(name))
+  expect(box('All sources').checked).toBe(true)
+})
+
+test('explains the OpenAlex box', () => {
+  show()
+  const help = screen.getByRole('button', { name: 'What does OpenAlex mean?' })
+
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  fireEvent.click(help)
+
+  expect(screen.getByRole('tooltip').textContent).toContain('the other boxes change nothing')
 })
 
 test('says when it looked in abstracts too', async () => {
@@ -197,9 +239,9 @@ test('explains each way to search to a mouse, a keyboard and a finger', () => {
   expect(about()).toBe('')
 
   const mouse = { pointerType: 'mouse' }
-  fireEvent.pointerEnter(meaning.closest('.search-choice')!, mouse)
+  fireEvent.pointerEnter(meaning.closest('.explained')!, mouse)
   expect(about()).toMatch(/same idea, even if they use other words/)
-  fireEvent.pointerLeave(meaning.closest('.search-choice')!, mouse)
+  fireEvent.pointerLeave(meaning.closest('.explained')!, mouse)
   expect(about()).toBe('')
 
   fireEvent.focus(words)

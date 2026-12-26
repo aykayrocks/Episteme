@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import {
   isKeySaved,
   Problem,
+  searchAddress,
   searchPapers,
   uploadPdf,
   type Paper,
@@ -13,6 +14,7 @@ import { useLibrary } from './library.ts'
 import { PaperCard } from './PaperCard.tsx'
 import { SearchBy } from './SearchBy.tsx'
 import { SearchFilters } from './SearchFilters.tsx'
+import { ALL_SOURCES } from './sources.ts'
 import { UploadedPaper } from './UploadedPaper.tsx'
 import { useKeepFocus } from './useKeepFocus.ts'
 
@@ -35,7 +37,7 @@ const EMPTY_FORM: SearchForm = {
   sort: 'best',
   kind: '',
   field: '',
-  sources: [],
+  sources: ALL_SOURCES,
   hasPdf: false,
   hasAbstract: false,
 }
@@ -52,8 +54,11 @@ export function SearchPage() {
   const [isKeyFormOpen, setIsKeyFormOpen] = useState(false)
   const library = useLibrary()
   const latest = useRef(0)
+  // The last search, also while it is still running. null when the page shows something else.
+  const asked = useRef<SearchForm | null>(null)
   const filePicker = useRef<HTMLInputElement>(null)
   const isBusy = busyWith !== null
+  const hasSource = form.sources.length > 0
   useKeepFocus(isBusy)
 
   useEffect(() => {
@@ -85,10 +90,12 @@ export function SearchPage() {
   function clearAnswers() {
     setResults(null)
     setUpload(null)
+    asked.current = null
   }
 
   function search(wanted: SearchForm, page: number) {
     if (page === 1) clearAnswers()
+    asked.current = wanted
     void run(
       'search',
       () => searchPapers(wanted, page),
@@ -121,7 +128,7 @@ export function SearchPage() {
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (form.words.trim()) search(form, 1)
+    if (form.words.trim() && hasSource) search(form, 1)
   }
 
   function tryExample(words: string) {
@@ -130,24 +137,30 @@ export function SearchPage() {
     search(example, 1)
   }
 
-  /** Choosing from a list or ticking a box searches again. Typing waits for the Search button. */
+  /**
+   * Choosing from a list or ticking a box searches again, unless that would find the same papers.
+   * Typing waits for the Search button.
+   */
   function choose(changed: Partial<SearchForm>) {
     const wanted = { ...form, ...changed }
     setForm(wanted)
-    if (results && wanted.words.trim()) search(wanted, 1)
+    if (!asked.current || !wanted.words.trim() || wanted.sources.length === 0) return
+    if (searchAddress(wanted, 1) !== searchAddress(asked.current, 1)) search(wanted, 1)
   }
 
   function switchTo(by: SearchForm['by']) {
-    const wanted = { ...(results?.form ?? form), by }
+    const wanted = { ...(results?.form ?? form), sources: form.sources, by }
     setForm(wanted)
     if (wanted.words.trim()) search(wanted, 1)
   }
 
+  // With no box ticked there is nothing to show. The papers come back when a box is ticked again.
+  const shown = hasSource ? results : null
   // Someone who has a key already can only wait when the allowance is used up.
   const needsKey = problem?.code === 'key_refused' || (problem?.code === 'limit_reached' && !hasKey)
   // The other way to search may do better, or still work when this one does not.
   const canSwitch =
-    results?.foundBy === 'words' ||
+    shown?.foundBy === 'words' ||
     (form.by === 'meaning' && ['source_problem', 'not_in_demo'].includes(problem?.code ?? ''))
   const other = !isBusy && canSwitch ? (form.by === 'words' ? 'meaning' : 'words') : null
   // Searching works without a key, so we ask for one only when the free searches run out.
@@ -203,7 +216,8 @@ export function SearchPage() {
           {busyWith === 'search' && <p>Searching…</p>}
           {busyWith === 'upload' && <p>Reading your PDF…</p>}
           {problem && <p className="problem">{problem.message}</p>}
-          {results && !isBusy && !problem && <Summary results={results} />}
+          {!hasSource && <p>No source is ticked. Tick at least one box under “Show papers from”.</p>}
+          {shown && !isBusy && !problem && <Summary results={shown} />}
         </div>
 
         {other && (
@@ -247,28 +261,29 @@ export function SearchPage() {
 
         {upload && <UploadedPaper key={upload.paper.id} upload={upload} onChanged={showUpload} />}
 
-        {results && results.papers.length > 0 && (
+        {shown && shown.papers.length > 0 && (
           <>
             <ol className="papers">
-              {results.papers.map((paper) => (
+              {shown.papers.map((paper) => (
                 <li key={paper.id}>
                   <PaperCard paper={paper} />
                 </li>
               ))}
             </ol>
-            {results.hasMore && (
+            {shown.hasMore && (
               <button
                 type="button"
                 disabled={isBusy}
-                onClick={() => search(results.form, results.page + 1)}
+                onClick={() => search(shown.form, shown.page + 1)}
               >
                 Show more
               </button>
             )}
             <p className="source">
               Paper details come from <a href="https://openalex.org">OpenAlex</a>. Some abstracts come
-              from <a href="https://europepmc.org">Europe PMC</a>, and some full papers from <a href="https://pmc.ncbi.nlm.nih.gov">PubMed Central</a> at the U.S. National Library
-              of Medicine.
+              from <a href="https://europepmc.org">Europe PMC</a>, and some full papers from{' '}
+              <a href="https://pmc.ncbi.nlm.nih.gov">PubMed Central</a> at the U.S. National Library of
+              Medicine.
             </p>
           </>
         )}

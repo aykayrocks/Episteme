@@ -110,7 +110,7 @@ button:disabled {
   color: var(--quiet);
 }
 
-.search-choice {
+.explained {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -216,6 +216,7 @@ button:disabled {
   gap: 0.4rem 0.75rem;
   width: 100%;
   margin: 0;
+  position: relative;
 }
 
 .sources legend {
@@ -274,6 +275,18 @@ button:disabled {
   .sources {
     grid-column: 1 / -1;
     flex-direction: column;
+  }
+
+  /* Next to the box, so that it does not cover the other boxes. */
+  .sources .explained {
+    position: relative;
+  }
+
+  .sources .explanation {
+    top: 0;
+    left: 100%;
+    width: 22rem;
+    padding: 0 0 0 0.4rem;
   }
 
   /* The two years are next to each other. */
