@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { CitedPapersPage } from './CitedPapersPage.tsx'
 import { ComparePage } from './ComparePage.tsx'
 import { ComparisonPage } from './ComparisonPage.tsx'
+import { FreePdfPage } from './FreePdfPage.tsx'
 import { fetchHealth, type Health } from './health.ts'
 import { useLibrary } from './library.ts'
 import { LibraryPage } from './LibraryPage.tsx'
@@ -23,6 +24,7 @@ const NAMES: Record<string, string> = {
   [TRENDS]: 'Trends',
   '#paper': 'One paper',
   '#text': 'Text of a PDF',
+  '#free-pdf': 'Free PDF',
   '#cited-by': 'Papers it cites',
   '#comparison': 'One comparison',
 }
@@ -40,6 +42,7 @@ export function App() {
   const [attempt, setAttempt] = useState(1)
   const place = usePlace()
   const textOf = place.match(/^#text\/(\d+)$/)?.[1]
+  const freePdfOf = place.match(/^#free-pdf\/(\d+)$/)?.[1]
   const profileOf = place.match(/^#paper\/(\d+)$/)?.[1]
   const citedBy = place.match(/^#cited-by\/(\d+)$/)?.[1]
   const comparison = place.match(/^#comparison\/(\d+)$/)?.[1]
@@ -47,7 +50,7 @@ export function App() {
   const trendReport = place.match(/^#trends\/(\d+)$/)?.[1]
   const isTrends = place === TRENDS || Boolean(trendReport)
   const showsSearch =
-    place !== MY_PAPERS && !textOf && !profileOf && !isComparing && !isTrends
+    place !== MY_PAPERS && !textOf && !freePdfOf && !profileOf && !isComparing && !isTrends
   const page = showsSearch ? 'search' : isComparing ? COMPARE : isTrends ? TRENDS : place
 
   const main = useRef<HTMLElement>(null)
@@ -93,6 +96,7 @@ export function App() {
           {comparison && <ComparisonPage key={comparison} id={Number(comparison)} />}
           {place === TRENDS && <TrendsPage />}
           {trendReport && <TrendReportPage key={trendReport} id={Number(trendReport)} />}
+          {freePdfOf && <FreePdfPage key={freePdfOf} paperId={Number(freePdfOf)} />}
           {textOf && <TextPage key={textOf} paperId={Number(textOf)} />}
         </main>
       </LibraryProvider>

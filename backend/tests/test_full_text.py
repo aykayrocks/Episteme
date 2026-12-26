@@ -232,3 +232,56 @@ def test_asks_for_the_key_before_downloading(
 
     assert reply.json()["detail"]["code"] == "key_missing"
     assert internet.asked == []
+
+
+def find_address(client: TestClient, paper_id: int) -> Any:
+    return client.get(f"/api/papers/{paper_id}/free-pdf").json()["address"]
+
+
+def test_opens_the_known_address_when_its_website_works(
+    client: TestClient, internet: FakeInternet, paper_id: int
+) -> None:
+    internet.files[JOURNAL] = PDF
+
+    assert find_address(client, paper_id) == JOURNAL
+    assert internet.asked == [JOURNAL]
+
+
+def test_a_website_that_refuses_programs_may_still_let_the_user_in(
+    client: TestClient, paper_id: int
+) -> None:
+    assert find_address(client, paper_id) == JOURNAL
+
+
+def test_opens_another_copy_when_a_website_is_down(
+    client: TestClient, internet: FakeInternet, paper_id: int
+) -> None:
+    internet.broken = {"journal.org"}
+    internet.files[ARCHIVE] = PDF
+
+    assert find_address(client, paper_id) == ARCHIVE
+
+
+def test_opens_the_page_in_pubmed_central_when_a_website_is_down(
+    client: TestClient, website: FakeOpenAlex, internet: FakeInternet, paper_id: int
+) -> None:
+    page = "https://pmc.ncbi.nlm.nih.gov/articles/PMC123/"
+    work = WORK | {"best_oa_location": place(JOURNAL), "locations": [place(None, page)]}
+    website.answer = lambda: httpx2.Response(200, json=work)
+    internet.broken = {"journal.org"}
+
+    assert find_address(client, paper_id) == page
+
+
+def test_says_so_when_every_website_is_down(
+    client: TestClient, internet: FakeInternet, paper_id: int
+) -> None:
+    internet.broken = {"journal.org", "archive.org"}
+
+    reply = client.get(f"/api/papers/{paper_id}/free-pdf").json()
+
+    assert reply == {"title": WORK["title"], "known": JOURNAL, "address": None}
+
+
+def test_a_paper_without_a_free_copy_has_no_address(client: TestClient) -> None:
+    assert client.get("/api/papers/99/free-pdf").status_code == 404

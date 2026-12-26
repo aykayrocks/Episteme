@@ -4,6 +4,9 @@ OpenAlex knows where free copies are. We try them one by one and keep the first 
 this paper. Many publishers turn programs away, even from free papers. OpenAlex keeps copies of many
 of those, for users with a free key. If all of that fails, the abstract has to do, or the user
 downloads the PDF in the browser and uploads it.
+
+The user can also open a free copy in the browser. Websites are down at times, so we first check
+that the address we know answers, and otherwise look for another copy.
 """
 
 import hashlib
@@ -15,10 +18,12 @@ from time import monotonic
 from urllib.parse import urlsplit
 
 import httpx2
+from fastapi import APIRouter, Request
+from pydantic import BaseModel
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from episteme.errors import SourceError
+from episteme.errors import SourceError, refuse
 from episteme.manuscript import read_manuscript
 from episteme.models import Paper
 from episteme.openalex import OpenAlex
@@ -29,11 +34,37 @@ MOST_COPIES = 4
 # In letters, without the subtitle. Many papers are just called "Introduction".
 SHORTEST_TITLE = 20
 MOST_SECONDS = 60  # For one paper, however many copies there are.
+# The user is looking at an empty tab while we check the addresses.
+SECONDS_TO_ANSWER = 8
+MOST_SECONDS_TO_CHECK = 25
 # PubMed Central turns programs away from its website, and offers them this place instead.
 PMC = "https://pmc-oa-opendata.s3.amazonaws.com"
 PMC_ID = re.compile(r"(?:ncbi\.nlm\.nih\.gov|europepmc\.org)/.*?(?:PMC|articles/)(\d+)", re.I)
 
 log = logging.getLogger(__name__)
+router = APIRouter()
+
+
+class FreePdfReply(BaseModel):
+    title: str
+    # The address in OpenAlex.
+    known: str
+    # An address that works, which may be another one. None means that we found none.
+    address: str | None
+
+
+@router.get("/api/papers/{paper_id}/free-pdf")
+def find_free_pdf(paper_id: int, request: Request) -> FreePdfReply:
+    full_text: FullText = request.app.state.full_text
+    with Session(request.app.state.engine) as session:
+        paper = session.get(Paper, paper_id)
+        if paper is None:
+            raise refuse(404, "not_found", "This paper no longer exists. Search for it again.")
+        openalex_id, title, known = paper.openalex_id, paper.title, paper.pdf_url
+    if not openalex_id or not known:
+        raise refuse(404, "no_free_pdf", "Episteme knows no free copy of this paper online.")
+    address = full_text.find_address(openalex_id, known)
+    return FreePdfReply(title=title, known=known, address=address)
 
 
 class FullText:
@@ -79,6 +110,41 @@ class FullText:
                 paper.file_name = f"{openalex_id}.pdf" if is_pdf else None
                 paper.is_file_found = True
             session.commit()
+
+    def find_address(self, openalex_id: str, known: str) -> str | None:
+        """Find an address of a free copy that the user can open in the browser now."""
+        end = monotonic() + MOST_SECONDS_TO_CHECK
+        if self._answers(known):
+            return known
+        try:
+            links, _ = self._openalex.find_copies(openalex_id)
+        except SourceError:
+            return None
+        # The page of a paper in PubMed Central is one of these. It shows the whole paper.
+        others = [link for link in links if link != known]
+        for link in others[:MOST_COPIES]:
+            if monotonic() > end:
+                break
+            if self._answers(link):
+                return link
+        return None
+
+    def _answers(self, address: str) -> bool:
+        """Tell whether a website works, without reading the file.
+
+        Many websites refuse programs but let people in, so a refusal counts as an answer.
+        """
+        host = urlsplit(address).hostname
+        try:
+            with self._client.stream("GET", address, timeout=SECONDS_TO_ANSWER) as reply:
+                status = reply.status_code
+        except (httpx2.HTTPError, httpx2.InvalidURL, ValueError) as error:
+            log.info("%s does not answer: %s", host, type(error).__name__)
+            return False
+        if status in {404, 410} or status >= 500:
+            log.info("%s has a problem: it answered %s", host, status)
+            return False
+        return True
 
     def _find(self, openalex_id: str, title: str, known: str) -> bytes | None:
         try:

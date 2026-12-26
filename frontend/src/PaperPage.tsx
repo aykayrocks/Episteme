@@ -22,6 +22,7 @@ import { useLibrary } from './library.ts'
 import { MorePapers } from './MorePapers.tsx'
 import { PaperCard } from './PaperCard.tsx'
 import { PART_TITLES } from './profileParts.ts'
+import { scholarLink } from './scholar.ts'
 
 // Notes that are not saved yet, by paper, so that visiting another page does not lose them.
 const unsavedNotes = new Map<number, string>()
@@ -333,13 +334,12 @@ function HowToAddPdf({ paper, onChoose }: HowToProps) {
 }
 
 function WhereToGetPdf({ paper }: { paper: Paper }) {
-  const scholar = `https://scholar.google.com/scholar?${new URLSearchParams({ q: paper.title })}`
   return paper.pdf_url ? (
-    <a href={paper.pdf_url} target="_blank" rel="noreferrer">
+    <a href={`#free-pdf/${paper.id}`} target="_blank" rel="noreferrer">
       Download the free PDF
     </a>
   ) : (
-    <a href={scholar} target="_blank" rel="noreferrer">
+    <a href={scholarLink(paper.title)} target="_blank" rel="noreferrer">
       Look for the PDF on Google Scholar
     </a>
   )
