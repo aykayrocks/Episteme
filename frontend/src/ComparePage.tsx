@@ -133,10 +133,10 @@ export function ComparePage() {
     <>
       <h2>Compare papers</h2>
       <p>
-        See which methods, datasets, measures, regions and assumptions papers share. Press{' '}
-        <strong>Compare</strong> under any paper in <a href="#">Find papers</a> or{' '}
-        <a href="#my-papers">My papers</a> to put it on this list, or add a PDF here. Nothing on
-        this list goes into My papers unless you save it.
+        Put papers side by side in a table, and see which methods, datasets, measures, regions and
+        assumptions they share. Press <strong>Compare</strong> under any paper in{' '}
+        <a href="#">Find papers</a> or <a href="#my-papers">My papers</a> to put it on this list, or
+        add a PDF here. Nothing on this list goes into My papers unless you save it.
       </p>
 
       <section aria-labelledby="list">

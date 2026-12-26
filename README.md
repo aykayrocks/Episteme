@@ -6,10 +6,10 @@ runs on your own computer.
 **Status:** Paper discovery works: search any topic, paste a link or upload a PDF, then save
 papers and group them into collections. The paper profile works too: short answers about a paper,
 each with a quote that Episteme has looked up in the paper, plus your questions, notes and saved
-methodologies. You can also compare up to 15 papers, saved or not, and see which methods, datasets, measures,
-regions and assumptions they share. My papers also has tags, a reading list with your progress, and
-citation export for Word, Zotero and LaTeX. Trends shows how a topic changes over the years, and
-where a research gap may be.
+methodologies. You can also compare up to 15 papers, saved or not: side by side in a
+table, and with charts of the methods, datasets, measures, regions and assumptions they share. My
+papers also has tags, a reading list with your progress, and citation export for Word, Zotero and
+LaTeX. Trends shows how a topic changes over the years, and where a research gap may be.
 
 ## How it fits together
 
@@ -51,6 +51,9 @@ When you compare papers:
    "ANOVA" and "analysis of variance".
 5. `compare.py` looks up those words in each paper and does the counting. Click a bar in the chart to
    see the papers and quotes behind it.
+6. Above the charts, `SideBySide.tsx` puts the profiles in a table: a column for each paper and a row
+   for each part, with its quotes. It uses the profiles as they are now, so it costs no request. If
+   you remove a paper from My papers, its profile goes too, and its column says so.
 
 A count is only about the papers you picked, never about a whole field.
 
