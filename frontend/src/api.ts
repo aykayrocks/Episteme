@@ -1,3 +1,5 @@
+import { neededSources } from './sources.ts'
+
 // The backend has the same limit in uploads.py.
 const LARGEST_PDF = 50 * 1024 * 1024
 const STOPPED = 'Episteme has stopped. Start it again, then try once more.'
@@ -216,7 +218,7 @@ export type SearchForm = {
   sort: string
   kind: string
   field: string
-  // Empty means papers from everywhere.
+  // The ticked boxes under "Show papers from". sources.ts explains them.
   sources: string[]
   hasPdf: boolean
   hasAbstract: boolean
@@ -232,7 +234,8 @@ export class Problem extends Error {
   }
 }
 
-export function searchPapers(form: SearchForm, page: number): Promise<SearchReply> {
+/** Two forms with the same address find the same papers. */
+export function searchAddress(form: SearchForm, page: number): string {
   const params = new URLSearchParams({ q: form.words, page: String(page) })
   if (form.by === 'meaning') params.set('by', 'meaning')
   if (form.author.trim()) params.set('author', form.author)
@@ -241,11 +244,14 @@ export function searchPapers(form: SearchForm, page: number): Promise<SearchRepl
   if (form.sort !== 'best') params.set('sort', form.sort)
   if (form.kind) params.set('kind', form.kind)
   if (form.field) params.set('field', form.field)
-  for (const source of form.sources) params.append('source', source)
+  for (const source of neededSources(form.sources)) params.append('source', source)
   if (form.hasPdf) params.set('has_pdf', 'true')
   if (form.hasAbstract) params.set('has_abstract', 'true')
-  return ask(`/api/search?${params}`)
+  return `/api/search?${params}`
 }
+
+export const searchPapers = (form: SearchForm, page: number) =>
+  ask<SearchReply>(searchAddress(form, page))
 
 /** Keep a PDF, either in My papers or only on the comparison list. */
 export const uploadPdf = (file: File, to: 'my_papers' | 'comparison_list') =>

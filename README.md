@@ -30,7 +30,8 @@ this. [Decision 4](docs/decisions/0004-search-by-meaning.md) has the test behind
 
 **Show papers from** limits a search to papers that are listed in arXiv, PubMed or Crossref. OpenAlex
 collects from all of them and remembers where it found each paper, so this is still one search and no
-paper shows up twice. [Decision 5](docs/decisions/0005-one-search-many-sources.md) has the test behind
+paper shows up twice. While the OpenAlex box is ticked, every paper counts, so the other boxes change
+nothing. `sources.ts` has this rule. [Decision 5](docs/decisions/0005-one-search-many-sources.md) has the test behind
 that choice. When OpenAlex has no abstract, `europepmc.py` asks [Europe PMC](https://europepmc.org) for
 it. If Europe PMC is slow or down, the search goes on without it.
 
