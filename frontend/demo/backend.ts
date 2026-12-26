@@ -410,7 +410,7 @@ function search(params: URLSearchParams, show: (id: number) => Paper): SearchRep
   const isLink = /^https?:|^(doi:\s*)?10\.\d/.test(wanted)
   if (params.get('by') === 'meaning' && !isLink) {
     const message =
-      'The demo can search by words only. Episteme itself also finds papers by their meaning.'
+      'The demo can only find words. Episteme itself also understands a description in your own words.'
     throw new Refusal(409, 'not_in_demo', message)
   }
   const found = isLink ? findByLink(wanted) : findByWords(wanted)

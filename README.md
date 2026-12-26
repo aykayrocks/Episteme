@@ -23,10 +23,12 @@ React, port 5173  --->  FastAPI, port 8000 ---> SQLite, one file
 3. Otherwise it asks [OpenAlex](https://openalex.org), a free index of papers, and stores the papers.
 4. The backend replies in JSON, and the page shows the papers.
 
-You can search in two ways. **Words** finds papers that use your words. **Meaning** finds papers about
-the same thing, even if they use other words: "people who are bad at something think they are good at
-it" finds "Unskilled and unaware of it". OpenAlex does both, so Episteme needs no model of its own for
-this. [Decision 4](docs/decisions/0004-search-by-meaning.md) has the test behind that choice.
+You can search in two ways. **Find these words** finds papers that use your words, also in other forms
+such as "sleep" and "sleeping". **Describe it in your own words** is a search by meaning. It finds
+papers about the same thing, even if they use other words: "people who are bad at something think they
+are good at it" finds "Unskilled and unaware of it". OpenAlex does both, so Episteme needs no model of
+its own for this. [Decision 4](docs/decisions/0004-search-by-meaning.md) has the test behind that
+choice.
 
 An uploaded PDF stays on your computer until you ask for a profile. The backend reads its first two
 pages, looks for the paper's ID, and asks OpenAlex about that ID only.

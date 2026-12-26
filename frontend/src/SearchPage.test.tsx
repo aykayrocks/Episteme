@@ -146,12 +146,14 @@ test('switches to a search by meaning and back', async () => {
   show()
   search('why is city air bad')
 
-  fireEvent.click(await screen.findByRole('button', { name: /Search by meaning instead/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /Didn’t find it/ }))
 
-  expect(await screen.findByText(/closest in meaning/)).toBeTruthy()
-  expect(screen.getByRole('radio', { name: 'Meaning', checked: true })).toBeTruthy()
-  fireEvent.click(screen.getByRole('radio', { name: 'Words' }))
-  await screen.findByRole('button', { name: /Search by meaning instead/ })
+  expect(await screen.findByText(/closest to what you described/)).toBeTruthy()
+  // Ready to type a better description.
+  expect(document.activeElement).toBe(screen.getByLabelText('What do you want to explore?'))
+  expect(screen.getByRole('radio', { name: /Describe it/, checked: true })).toBeTruthy()
+  fireEvent.click(screen.getByRole('radio', { name: /Find these words/ }))
+  await screen.findByRole('button', { name: /Didn’t find it/ })
   expect(searches).toEqual([
     '/api/search?q=why+is+city+air+bad&page=1',
     '/api/search?q=why+is+city+air+bad&page=1&by=meaning',
@@ -166,10 +168,10 @@ test('offers a search by words when the search by meaning fails', async () => {
     Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] }),
   ]
   show()
-  fireEvent.click(screen.getByRole('radio', { name: 'Meaning' }))
+  fireEvent.click(screen.getByRole('radio', { name: /Describe it/ }))
   search('air')
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Search by words instead' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Find these words instead' }))
 
   expect(await screen.findByText('Clean air')).toBeTruthy()
 })
