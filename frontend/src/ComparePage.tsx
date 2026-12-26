@@ -312,7 +312,8 @@ function Costs({ papers, leftOut, onStart }: CostsProps) {
         {missing.length > 0
           ? `${missing.length === 1 ? '1 paper has no profile yet, which takes one request' : `${missing.length} papers have no profile yet, which takes one request each`}. Comparing takes one more.`
           : 'All these papers have a profile already, so it is only one request to compare them.'}{' '}
-        A free key allows about 20 a day for each of Google’s AI models.
+        A free key allows about 20 a day for each of Google’s AI models. If a model is slow, Episteme
+        asks the next one too, which takes an extra request.
       </p>
       {hasOnline && (
         <p>

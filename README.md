@@ -56,7 +56,8 @@ When you compare papers:
 3. Each paper needs a profile. Finished profiles are used again, so they cost nothing. The page says
    how many Gemini requests are left to make before it starts. It reads up to three papers at the
    same time, because most of the time goes into waiting for Gemini. The backend's log says how long
-   each step took.
+   each step took. If a Gemini model gives no answer in 75 seconds (`PATIENCE` in `gemini.py`),
+   Episteme asks the next one too, and uses the first good answer.
 4. In one request, Gemini reads the profiles and says which words mean the same thing, such as
    "ANOVA" and "analysis of variance".
 5. `compare.py` looks up those words in each paper and does the counting. Click a bar in the chart to
@@ -131,8 +132,9 @@ because it is a script. On a Mac or Linux, type `npm`.
 ## Known limitations
 
 - **A daily limit on profiles and questions.** Episteme uses Gemini's free plan, so nobody has to
-  pay. When the better models are used up for the day, a simpler one takes over and makes more
-  mistakes. When that one is used up too, you have to wait until the next day.
+  pay. When the better models are used up for the day or slow, a simpler one takes over and makes more
+  mistakes. When that one is used up too, you have to wait until the next day. Slow models use up
+  more requests, because Episteme then asks the next one too.
 - **A comparison can miss things.** It only knows what the profiles say, so a count can be too low.
   Papers without a PDF are read from their abstract, which leaves a lot out.
 - **Some free papers have to be downloaded by hand.** Not every website lets programs download its

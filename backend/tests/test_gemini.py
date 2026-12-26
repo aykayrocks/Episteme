@@ -1,5 +1,8 @@
 """Check how we talk to Gemini, above all when it refuses."""
 
+import json
+from threading import Event
+
 import httpx2
 import pytest
 from fake_gemini import FakeGemini
@@ -142,3 +145,49 @@ def test_waits_only_once_for_each_model() -> None:
     with pytest.raises(SourceError, match="too long"):
         refuse_with(httpx2.ReadTimeout, asked).write("task", "text", {})
     assert asked == list(MODELS)
+
+
+def race(slow: dict[str, Event]) -> tuple[Gemini, list[str]]:
+    """Gemini, but these models give no answer before their event is set."""
+    asked: list[str] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        model = request.url.path.split("/")[-1].split(":")[0]
+        asked.append(model)
+        if model in slow:
+            assert slow[model].wait(10)
+        parts = [{"text": json.dumps({"by": model})}]
+        return httpx2.Response(200, json={"candidates": [{"content": {"parts": parts}}]})
+
+    gemini = Gemini(lambda: "k", transport=httpx2.MockTransport(answer))
+    gemini.wait = 0
+    gemini.patience = 0.05
+    return gemini, asked
+
+
+def test_asks_the_next_model_too_when_one_is_slow() -> None:
+    late = Event()
+    gemini, asked = race({MODELS[0]: late})
+
+    try:
+        assert gemini.write("task", "text", {}) == ({"by": MODELS[1]}, MODELS[1])
+    finally:
+        late.set()
+    assert asked == list(MODELS[:2])
+
+
+def test_a_slow_model_can_still_win_when_the_others_refuse() -> None:
+    late = Event()
+    gemini, _ = race({MODELS[0]: late})
+    really_ask = gemini._write_with
+
+    def write_with(model: str, key: str, body: object) -> object:
+        if model == MODELS[0]:
+            return really_ask(model, key, body)
+        if model == MODELS[-1]:
+            late.set()  # Only now, when all others have refused, the first one answers.
+        raise LimitReached("used up")
+
+    gemini._write_with = write_with  # type: ignore[method-assign]
+
+    assert gemini.write("task", "text", {})[1] == MODELS[0]
