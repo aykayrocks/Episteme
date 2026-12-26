@@ -2,6 +2,7 @@ import { useId } from 'react'
 import type { Paper } from './api.ts'
 import { useLibrary } from './library.ts'
 import { PaperActions } from './PaperActions.tsx'
+import { nameSources } from './sources.ts'
 
 const SHOWN_AUTHORS = 3
 
@@ -17,6 +18,7 @@ export function PaperCard({ paper: given, isOpen, onRemoved }: Props) {
   // A screen reader says the title after the name of each button: "Save, Clean air".
   const title = useId()
   const facts = [listAuthors(paper.authors), paper.year, paper.venue].filter(Boolean)
+  const sources = nameSources(paper.indexed_in)
 
   return (
     <article>
@@ -25,9 +27,10 @@ export function PaperCard({ paper: given, isOpen, onRemoved }: Props) {
         <p className="problem">Retracted: this paper was withdrawn. Do not rely on it.</p>
       )}
       {facts.length > 0 && <p className="facts">{facts.join(' · ')}</p>}
+      {sources && <p className="facts">Listed in {sources}</p>}
       {paper.abstract ? (
         <details>
-          <summary>Abstract</summary>
+          <summary>Abstract{paper.abstract_from && `, from ${paper.abstract_from}`}</summary>
           <p>{paper.abstract}</p>
         </details>
       ) : (

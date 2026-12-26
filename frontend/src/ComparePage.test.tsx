@@ -34,6 +34,8 @@ function makePaper(id: number, title: string, change: Partial<Paper> = {}): Pape
     reading_page: null,
     reading_since: null,
     field_ids: [17],
+    indexed_in: null,
+    abstract_from: null,
     ...change,
   }
 }

@@ -24,6 +24,12 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Chae, S., Shin, J., Kwon, S., Lee, S., Kang, S., & Lee, D.-H. (2021). PM10 and PM2.5 real-time prediction models using an interpolated convolutional neural network. Scientific Reports, 11(1), 11952. https://doi.org/10.1038/s41598-021-91253-9",
@@ -54,6 +60,13 @@
    "field_ids": [
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "datacite",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Cordova, C. H., Portocarrero, M. N. L., Salas, R., Torres, R., Rodrigues, P. C., & López‐Gonzales, J. L. (2021). Air quality assessment and pollution forecasting using artificial neural networks in Metropolitan Lima-Peru. Scientific Reports, 11(1), 24232. https://doi.org/10.1038/s41598-021-03650-9",
@@ -83,6 +96,13 @@
    "field_ids": [
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "datacite",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Zaini, N., Ean, L. W., Ahmed, A. N., Malek, M. B. A., & Fai, C. M. (2022). PM2.5 forecasting for an urban area based on deep learning and decomposition method. Scientific Reports, 12(1), 17565. https://doi.org/10.1038/s41598-022-21769-1",
@@ -115,6 +135,13 @@
     23,
     17
    ],
+   "indexed_in": [
+    "crossref",
+    "datacite",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Masood, A., Hameed, M. M., Srivastava, A., Pham, Q. B., Ahmad, K., Razali, S. F. M., & Baowidan, S. A. (2023). Improving PM2.5 prediction in New Delhi using a hybrid extreme learning machine coupled with snake optimization algorithm. Scientific Reports, 13(1), 21057. https://doi.org/10.1038/s41598-023-47492-z",
@@ -147,6 +174,12 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Kostadinov, M., Zdravevski, E., Lameski, P., Coelho, P. J., Stojkoska, B. R., Herzog, M., & Trajkovik, V. (2024). Forecasting air pollution with deep learning with a focus on impact of urban traffic on PM10 and noise pollution. PLoS ONE, 19(12), e0313356. https://doi.org/10.1371/journal.pone.0313356",
@@ -173,6 +206,12 @@
    "field_ids": [
     28
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Potkin, K. T., & Bunney, W. E. (2012). Sleep Improves Memory: The Effect of Sleep on Long Term Memory in Early Adolescence. PLoS ONE, 7(8), e42191. https://doi.org/10.1371/journal.pone.0042191",
@@ -202,6 +241,13 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "datacite",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Bekkar, A., Hssina, B., Douzi, S., & Douzi, K. (2021). Air-pollution prediction in smart city, deep learning approach. Journal Of Big Data, 8(1), 161. https://doi.org/10.1186/s40537-021-00548-1",
@@ -232,6 +278,12 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Eum, Y., Song, I., Kim, H., Leem, J., & Kim, S. (2015). Computation of geographic variables for air pollution prediction models in South Korea. Environmental Health and Toxicology, 30, e2015010. https://doi.org/10.5620/eht.e2015010",
@@ -261,6 +313,11 @@
     23,
     19
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Beevers, S. D., Kitwiroon, N., Williams, M. L., & Carslaw, D. C. (2012). One way coupling of CMAQ and a road source dispersion model for fine scale air pollution predictions. Atmospheric Environment, 59(C), 47–58. https://doi.org/10.1016/j.atmosenv.2012.05.034",
@@ -290,6 +347,12 @@
    "field_ids": [
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Zeng, L., Dong, R., Yuan, M., Jing, L., & Jiao, S. (2026). Evaluating deep learning time series models for PM2.5 forecasting across diverse horizons. iScience, 29(2), 114770. https://doi.org/10.1016/j.isci.2026.114770",
@@ -320,6 +383,12 @@
    "field_ids": [
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "He, Z., Guo, Q., Zhang, Z., Feng, G., Qiao, S., & Wang, Z. (2025). Forecasting Daily Ambient PM2.5 Concentrations in Qingdao City Using Deep Learning and Hybrid Interpretable Models and Analysis of Driving Factors Using SHAP. Toxics, 14(1), 44. https://doi.org/10.3390/toxics14010044",
@@ -346,6 +415,12 @@
    "field_ids": [
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Huang, C., & Kuo, P. (2018). A Deep CNN-LSTM Model for Particulate Matter (PM2.5) Forecasting in Smart Cities. Sensors, 18(7), 2220. https://doi.org/10.3390/s18072220",
@@ -375,6 +450,12 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Zhang, Y., Zhang, W., Wu, B., & Yi, W. (2025). Regional PM2.5 pollution forecasting using a hybrid model based on multi-scales feature fusion and deep learning algorithms. PLoS ONE, 20(10), e0333489. https://doi.org/10.1371/journal.pone.0333489",
@@ -405,6 +486,11 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Xiao, F., Yang, M., Fan, H. M., Fan, G.-H., & Al‐qaness, M. A. A. (2020). An improved deep learning model for predicting daily PM2.5 concentration. Scientific Reports, 10(1), 20988. https://doi.org/10.1038/s41598-020-77757-w",
@@ -432,6 +518,12 @@
     23,
     17
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Saminathan, S., & Malathy, C. (2023). Ensemble-based classification approach for PM2.5 concentration forecasting using meteorological data. Frontiers in Big Data, 6, 1175259. https://doi.org/10.3389/fdata.2023.1175259",
@@ -457,6 +549,11 @@
    "field_ids": [
     13
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Stefani, M. (2008). Protein Folding and Misfolding on Surfaces. International Journal of Molecular Sciences, 9(12), 2515–2542. https://doi.org/10.3390/ijms9122515",
@@ -488,6 +585,12 @@
     13,
     30
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Tsaban, T., Varga, J. K., Avraham, O., Ben-Aharon, Z., Khramushin, A., & Schueler‐Furman, O. (2022). Harnessing protein folding neural networks for peptide–protein docking. Nature Communications, 13(1), 176. https://doi.org/10.1038/s41467-021-27838-9",
@@ -518,6 +621,12 @@
    "field_ids": [
     13
    ],
+   "indexed_in": [
+    "crossref",
+    "datacite",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Mirdita, M., Schütze, K., Moriwaki, Y., Heo, L., Ovchinnikov, S., & Steinegger, M. (2022). ColabFold: making protein folding accessible to all. Nature Methods, 19(6), 679–682. https://doi.org/10.1038/s41592-022-01488-1",
@@ -547,6 +656,12 @@
     13,
     30
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Bhowmik, D., Gao, S. B., Young, M. T., & Ramanathan, A. (2018). Deep clustering of protein folding simulations. BMC Bioinformatics, 19(S18), 484. https://doi.org/10.1186/s12859-018-2507-5",
@@ -573,6 +688,12 @@
     13,
     26
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Krivov, S. V. (2010). Is Protein Folding Sub-Diffusive? PLoS Computational Biology, 6(9), e1000921. https://doi.org/10.1371/journal.pcbi.1000921",
@@ -601,6 +722,12 @@
    "field_ids": [
     13
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Debès, C., Wang, M., Caetano‐Anollés, G., & Gräter, F. (2013). Evolutionary Optimization of Protein Folding. PLoS Computational Biology, 9(1), e1002861. https://doi.org/10.1371/journal.pcbi.1002861",
@@ -634,6 +761,11 @@
     13,
     16
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Camilloni, C., Bonetti, D., Morrone, A., Giri, R., Dobson, C. M., Brunori, M., Gianni, S., & Vendruscolo, M. (2016). Towards a structural biology of the hydrophobic effect in protein folding. Scientific Reports, 6(1), 28285. https://doi.org/10.1038/srep28285",
@@ -660,6 +792,12 @@
    "field_ids": [
     13
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Sorokina, I., & Mushegian, A. R. (2018). Modeling protein folding in vivo. Biology Direct, 13(1), 13. https://doi.org/10.1186/s13062-018-0217-6",
@@ -685,6 +823,11 @@
    "field_ids": [
     13
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Rose, G. D. (2021). Protein folding ‐ seeing is deceiving. Protein Science, 30(8), 1606–1616. https://doi.org/10.1002/pro.4096",
@@ -712,6 +855,11 @@
    "field_ids": [
     13
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Jefferys, B. R., Kelley, L. A., & Sternberg, M. J. E. (2010). Protein Folding Requires Crowd Control in a Simulated Cell. Journal of Molecular Biology, 397(5), 1329–1338. https://doi.org/10.1016/j.jmb.2010.01.074",
@@ -748,6 +896,12 @@
    "field_ids": [
     13
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Nilsson, O., Hedman, R., Marino, J., Wickles, S., Bischoff, L., Johansson, M., Müller-Lucks, A., Trovato, F., Puglisi, J. D., O’Brien, E. P., Beckmann, R., & von Heijne, G. (2015). Cotranslational Protein Folding inside the Ribosome Exit Tunnel. Cell Reports, 12(10), 1533–1540. https://doi.org/10.1016/j.celrep.2015.07.065",
@@ -776,6 +930,11 @@
    "field_ids": [
     13
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "LaBean, T. H., Butt, T. R., Kauffman, S. A., & Schultes, E. A. (2011). Protein Folding Absent Selection. Genes, 2(3), 608–626. https://doi.org/10.3390/genes2030608",
@@ -803,6 +962,13 @@
    "field_ids": [
     13
    ],
+   "indexed_in": [
+    "crossref",
+    "datacite",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Thachuk, C., Shmygelska, A., & Hoos, H. H. (2007). A replica exchange Monte Carlo algorithm for protein folding in the HP model. BMC Bioinformatics, 8(1), 342. https://doi.org/10.1186/1471-2105-8-342",
@@ -831,6 +997,12 @@
    "field_ids": [
     13
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Sahakyan, H., Nazaryan, K. B., Mushegian, A. R., & Sorokina, I. (2021). Energy-dependent protein folding: modeling how a protein folding machine may work. F1000Research, 10, 3. https://doi.org/10.12688/f1000research.28175.1",
@@ -859,6 +1031,11 @@
    "field_ids": [
     28
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Atherton, K. E., Nobre, A. C., Zeman, A. Z., & Butler, C. (2014). Sleep-dependent memory consolidation and accelerated forgetting. Cortex, 54, 92–105. https://doi.org/10.1016/j.cortex.2014.02.009",
@@ -886,6 +1063,12 @@
    "field_ids": [
     28
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Haynes, P. R., Christmann, B. L., & Griffith, L. C. (2015). A single pair of neurons links sleep to memory consolidation in Drosophila melanogaster. eLife, 4(10), 193–216. https://doi.org/10.7554/elife.03868",
@@ -913,6 +1096,12 @@
    "field_ids": [
     28
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Feld, G. B., Weis, P. P., & Born, J. (2016). The Limited Capacity of Sleep-Dependent Memory Consolidation. Frontiers in Psychology, 7, 1368. https://doi.org/10.3389/fpsyg.2016.01368",
@@ -942,6 +1131,12 @@
    "field_ids": [
     28
    ],
+   "indexed_in": [
+    "crossref",
+    "datacite",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Abel, M., Nickl, A. T., Reßle, A., Unger, C., & Bäuml, K. T. (2023). The role of sleep for memory consolidation: does sleep protect memories from retroactive interference? Psychonomic Bulletin & Review, 30(6), 2296–2304. https://doi.org/10.3758/s13423-023-02264-8",
@@ -971,6 +1166,12 @@
    "field_ids": [
     28
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Gonzalez, O. C., Sokolov, Y., Krishnan, G. P., Delanois, J. E., & Bazhenov, M. (2020). Can sleep protect memories from catastrophic forgetting? eLife, 9, e51005. https://doi.org/10.7554/elife.51005",
@@ -1003,6 +1204,12 @@
    "field_ids": [
     28
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Takeuchi, M., Furuta, H., Sumiyoshi, T., Suzuki, M., Ochiai, Y., Hosokawa, M., Matsui, M., & Kurachi, M. (2014). Does Sleep Improve Memory Organization? Frontiers in Behavioral Neuroscience, 8, 65. https://doi.org/10.3389/fnbeh.2014.00065",
@@ -1036,6 +1243,11 @@
     28,
     32
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Hahn, M. A., Joechner, A., Roell, J., Schabus, M., Heib, D. P. J., Gruber, G., Peigneux, P., & Hoedlmoser, K. (2018). Developmental changes of sleep spindles and their impact on sleep‐dependent memory consolidation and general cognitive abilities: A longitudinal approach. Developmental Science, 22(1), e12706. https://doi.org/10.1111/desc.12706",
@@ -1065,6 +1277,12 @@
     28,
     24
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Mallon, E. B., Alghamdi, A., Holdbrook, R., & Rosato, E. (2014). Immune stimulation reduces sleep and memory ability in Drosophila melanogaster. PeerJ, 2, e434. https://doi.org/10.7717/peerj.434",
@@ -1093,6 +1311,12 @@
    "field_ids": [
     28
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Bailes, C. A., Caldwell, M., Wamsley, E. J., & Tucker, M. A. (2020). Does sleep protect memories against interference? A failure to replicate. PLoS ONE, 15(2), e0220419. https://doi.org/10.1371/journal.pone.0220419",
@@ -1123,6 +1347,12 @@
    "field_ids": [
     28
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Schapiro, A. C., McDevitt, E. A., Chen, L., Norman, K. A., Mednick, S. C., & Rogers, T. T. (2017). Sleep Benefits Memory for Semantic Category Structure While Preserving Exemplar-Specific Information. Scientific Reports, 7(1), 14869. https://doi.org/10.1038/s41598-017-12884-5",
@@ -1151,6 +1381,12 @@
    "field_ids": [
     28
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Nere, A., Hashmi, A. G., Cirelli, C., & Tononi, G. (2013). Sleep-Dependent Synaptic Down-Selection (I): Modeling the Benefits of Sleep on Memory Consolidation and Integration. Frontiers in Neurology, 4, 143. https://doi.org/10.3389/fneur.2013.00143",
@@ -1186,6 +1422,12 @@
     28,
     32
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Gagnon, K., Rey, A. E., Guignard‐Perret, A., Guyon, A., Reynaud, È., Herbillon, V., Lina, J., Carrier, J., Franco, P., & Mazza, S. (2023). Sleep Stage Transitions and Sleep-Dependent Memory Consolidation in Children with Narcolepsy–Cataplexy. Children, 10(10), 1702. https://doi.org/10.3390/children10101702",
@@ -1215,6 +1457,12 @@
    "field_ids": [
     28
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Prehn‐Kristensen, A., Lotzkat, K., Bauhofer, E. C., Wiesner, C. D., & Baving, L. (2015). Sleep Supports Memory of Odors in Adults but Not in Children. PLoS ONE, 10(9), e0139069. https://doi.org/10.1371/journal.pone.0139069",
@@ -1247,6 +1495,14 @@
     22,
     23
    ],
+   "indexed_in": [
+    "arxiv",
+    "crossref",
+    "datacite",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Ma, X., Dai, Z., He, Z., Ma, J., Wang, Y., & Wang, Y. (2017). Learning Traffic as Images: A Deep Convolutional Neural Network for Large-Scale Transportation Network Speed Prediction. Sensors, 17(4), 818. https://doi.org/10.3390/s17040818",
@@ -1278,6 +1534,11 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC0",
    "citations": {
     "apa": "Lim, Y., Kim, H., Kim, J. H., Bae, S., Park, H. Y., & Hong, Y. (2012). Air Pollution and Symptoms of Depression in Elderly Adults. Environmental Health Perspectives, 120(7), 1023–1028. https://doi.org/10.1289/ehp.1104100",
@@ -1349,6 +1610,12 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "datacite",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC0",
    "citations": {
     "apa": "Stafoggia, M., Cesaroni, G., Peters, A., Andersen, Z. J., Badaloní, C., Beelen, R. M. J., Caracciolo, B., Cyrys, J., Fairé, U. D., de Hoogh, K., Eriksen, K. T., Fratiglioni, L., Galassi, C., Gigante, B., Havulinna, A. S., Hennig, F., Hilding, A., Hoek, G., Hoffmann, B. H., … Forastiere, F. (2014). Long-Term Exposure to Ambient Air Pollution and Incidence of Cerebrovascular Events: Results from 11 European Cohorts within the ESCAPE Project. Environmental Health Perspectives, 122(9), 919–925. https://doi.org/10.1289/ehp.1307301",
@@ -1378,6 +1645,11 @@
     23,
     20
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Li, L., Losser, T., Yorke, C., & Piltner, R. E. (2014). Fast Inverse Distance Weighting-Based Spatiotemporal Interpolation: A Web-Based Application of Interpolating Daily Fine Particulate Matter PM2.5 in the Contiguous U.S. Using Parallel Programming and k-d Tree. International Journal of Environmental Research and Public Health, 11(9), 9101–9141. https://doi.org/10.3390/ijerph110909101",
@@ -1407,6 +1679,12 @@
     18,
     21
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Vivas, E., Allende‐Cid, H., & Salas, R. (2020). A Systematic Review of Statistical and Machine Learning Methods for Electrical Power Forecasting with Reported MAPE Score. Entropy, 22(12), 1412. https://doi.org/10.3390/e22121412",
@@ -1436,6 +1714,11 @@
    "field_ids": [
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Lasheras, F. S., Nieto, P. J. G., García–Gonzalo, E., Bonavera, L., & Juez, F. J. D. C. (2020). Evolution and forecasting of PM10 concentration at the Port of Gijon (Spain). Scientific Reports, 10(1), 11716. https://doi.org/10.1038/s41598-020-68636-5",
@@ -1466,6 +1749,11 @@
     18,
     17
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Vivas, E., Allende‐Cid, H., Salas, R., & de Guenni, L. B. (2019). Polynomial and Wavelet-Type Transfer Function Models to Improve Fisheries’ Landing Forecasting with Exogenous Variables. Entropy, 21(11), 1082. https://doi.org/10.3390/e21111082",
@@ -1493,6 +1781,11 @@
     23,
     17
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Zhang, J., & Ding, W. (2017). Prediction of Air Pollutants Concentration Based on an Extreme Learning Machine: The Case of Hong Kong. International Journal of Environmental Research and Public Health, 14(2), 114. https://doi.org/10.3390/ijerph14020114",
@@ -1593,6 +1886,12 @@
    "field_ids": [
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Balakrishnan, K., Dey, S., Gupta, T., Dhaliwal, R. S., Brauer, M. D., Cohen, A., Stanaway, J. D., Beig, G., Joshi, T. K., Aggarwal, A. N., Sabde, Y. D., Sadhu, H. G., Frostad, J. J., Causey, K., Godwin, W. W., Shukla, D. K., Kumar, G. A., Varghese, C. M., Muraleedharan, P., … Dandona, L. (2018). The impact of air pollution on deaths, disease burden, and life expectancy across the states of India: the Global Burden of Disease Study 2017. The Lancet Planetary Health, 3(1), e26–e39. https://doi.org/10.1016/s2542-5196(18)30261-4",
@@ -1623,6 +1922,12 @@
     23,
     19
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Zhao, R., Gu, X., Xue, B., Zhang, J., & Ren, W. (2018). Short period PM2.5 prediction based on multivariate linear regression model. PLoS ONE, 13(7), e0201011. https://doi.org/10.1371/journal.pone.0201011",
@@ -1658,6 +1963,12 @@
     23,
     19
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Jena, C., Ghude, S. D., Kumar, R., Debnath, S., Govardhan, G., Soni, V. K., Kulkarni, S. H., Beig, G., Nanjundiah, R. S., & Rajeevan, M. N. (2021). Performance of high resolution (400 m) PM2.5 forecast over Delhi. Scientific Reports, 11(1), 4104. https://doi.org/10.1038/s41598-021-83467-8",
@@ -1688,6 +1999,12 @@
     23,
     19
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Nair, M. M., Bherwani, H., Mirza, S., Anjum, S., & Kumar, R. (2021). Valuing burden of premature mortality attributable to air pollution in major million-plus non-attainment cities of India. Scientific Reports, 11(1), 22771. https://doi.org/10.1038/s41598-021-02232-z",
@@ -1722,6 +2039,12 @@
     18,
     22
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "AlOmar, M. K., Khaleel, F., Aljumaily, M. M., Masood, A., Razali, S. F. M., Alsaadi, M. A., Al-Ansari, N. A., & Hameed, M. M. (2022). Data-driven models for atmospheric air temperature forecasting at a continental climate region. PLoS ONE, 17(11), e0277079. https://doi.org/10.1371/journal.pone.0277079",
@@ -1751,6 +2074,11 @@
     19,
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Bodor, Z., Bodor, K., Keresztesi, Á., & Szép, R. (2020). Major air pollutants seasonal variation analysis and long-range transport of PM10 in an urban environment with specific climate condition in Transylvania (Romania). Environmental Science and Pollution Research, 27(30), 38181–38199. https://doi.org/10.1007/s11356-020-09838-2",
@@ -1784,6 +2112,13 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "datacite",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Arsov, M., Zdravevski, E., Lameski, P., Corizzo, R., Koteli, N., Gramatikov, S., Mitreski, K., & Trajkovik, V. (2021). Multi-Horizon Air Pollution Forecasting with Deep Neural Networks. Sensors, 21(4), 1235. https://doi.org/10.3390/s21041235",
@@ -1816,6 +2151,12 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Jin, X., Wang, Z.-Y., Kong, J., Bai, Y., Su, T., Ma, H., & Chakrabarti, P. (2023). Deep Spatio-Temporal Graph Network with Self-Optimization for Air Quality Prediction. Entropy, 25(2), 247. https://doi.org/10.3390/e25020247",
@@ -1850,6 +2191,11 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Wang, M., Hou, Z., Xu, H., Liu, Y., Budoff, M. J., Szpiro, A. A., Kaufman, J. D., Vedal, S., & Lü, B. (2019). Association of Estimated Long-term Exposure to Air Pollution and Traffic Proximity With a Marker for Coronary Atherosclerosis in a Nationwide Study in China. JAMA Network Open, 2(6), e196553. https://doi.org/10.1001/jamanetworkopen.2019.6553",
@@ -1878,6 +2224,11 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Ghaemi, Z., Alimohammadi, A., & Farnaghi, M. (2018). LaSVM-based big data learning system for dynamic prediction of air pollution in Tehran. Environmental Monitoring and Assessment, 190(5), 300. https://doi.org/10.1007/s10661-018-6659-6",
@@ -1908,6 +2259,11 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Vedal, S., Han, B., Xu, J., Szpiro, A. A., & Bai, Z. (2017). Design of an Air Pollution Monitoring Campaign in Beijing for Application to Cohort Health Studies. International Journal of Environmental Research and Public Health, 14(12), 1580. https://doi.org/10.3390/ijerph14121580",
@@ -1938,6 +2294,12 @@
     23,
     33
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Fayomi, G. U., Wusu, O., Mini, S. E., Fayomi, O. S. I., & Kilanko, O. (2018). Data analysis on the level of exposure to pollutions in industrial zone: A case study of Ewekoro and Ota Township. Data in Brief, 19, 859–864. https://doi.org/10.1016/j.dib.2018.05.078",
@@ -1967,6 +2329,12 @@
    "field_ids": [
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Natarajan, S. K., Shanmurthy, P., Arockiam, D., Balusamy, B., & Selvarajan, S. (2024). Optimized machine learning model for air quality index prediction in major cities in India. Scientific Reports, 14(1), 6795. https://doi.org/10.1038/s41598-024-54807-1",
@@ -1994,6 +2362,12 @@
     23,
     19
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Vadrevu, K. P., & Lasko, K. (2018). Intercomparison of MODIS AQUA and VIIRS I-Band Fires and Emissions in an Agricultural Landscape—Implications for Air Pollution Research. Remote Sensing, 10(7), 978. https://doi.org/10.3390/rs10070978",
@@ -2024,6 +2398,11 @@
     23,
     13
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Yang, H., Yang, Y., Yu, C. H., & Shiao, S.-Y. P. K. (2018). Meta-Prediction of MTHFR Gene Polymorphism and Air Pollution on the Risks of Congenital Heart Defects Worldwide: A Transgenerational Analysis. International Journal of Environmental Research and Public Health, 15(8), 1660. https://doi.org/10.3390/ijerph15081660",
@@ -2054,6 +2433,11 @@
     30,
     27
    ],
+   "indexed_in": [
+    "crossref",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Yu, P., Kusuma, J. D., Suarez, M. A. R., & Shiao, S.-Y. P. K. (2018). Lung cancer susceptibility from GSTM1 deletion and air pollution with smoking status: a meta-prediction of worldwide populations. Oncotarget, 9(57), 31120–31132. https://doi.org/10.18632/oncotarget.25693",
@@ -2085,6 +2469,12 @@
     23,
     27
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Zheng, L., Sun, Z., Li, H., Luo, J., Zhang, L., & Zhang, Y. (2025). Spatiotemporal analysis of the burden of lower respiratory infections in the older adult population due to air pollution: trends from 1990 to 2021 and predictions for the next 30 years. Frontiers in Public Health, 13, 1554694. https://doi.org/10.3389/fpubh.2025.1554694",
@@ -2115,6 +2505,12 @@
     23,
     27
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Zhao, Y., Liu, L., Fan, W., Qi, M., & Liao, B. (2025). Global burden trends and future predictions of ischemic heart disease attributable to air pollution in people aged 60 years and older, 1990–2021. Frontiers in Public Health, 13, 1598092. https://doi.org/10.3389/fpubh.2025.1598092",
@@ -2147,6 +2543,12 @@
     27,
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Chen, P.-Y., Tsan, Y., Yang, C., Lee, Y.-M., Chen, L., Ho, W., & Lu, S. (2023). Prediction of risk of ischemic heart disease in first-diagnosed systemic lupus erythematosus patients in taiwan: is air pollution exposure a risk factor? BMC Rheumatology, 7(1), 14. https://doi.org/10.1186/s41927-023-00337-8",
@@ -2178,6 +2580,12 @@
     23,
     27
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Xia, X., Yu, J., Suona, D., Zhi, H., Hao, Y., & Wang, L. (2025). Global burden, trends and health inequalities of stroke attributable to household air pollution, 1990–2021: a decomposition and prediction analysis. Frontiers in Public Health, 13, 1625842. https://doi.org/10.3389/fpubh.2025.1625842",
@@ -2207,6 +2615,12 @@
     23,
     36
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Bellinger, C., Jabbar, M. S. M., Zai͏̈ane, O. R., & Osornio-Vargas, Á. R. (2017). A systematic review of data mining and machine learning for air pollution epidemiology. BMC Public Health, 17(1), 907. https://doi.org/10.1186/s12889-017-4914-3",
@@ -2234,6 +2648,11 @@
    "field_ids": [
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Ayus, I., Natarajan, N., & Gupta, D. (2023). Comparison of machine learning and deep learning techniques for the prediction of air pollution: a case study from China. Asian Journal of Atmospheric Environment, 17(1), 4. https://doi.org/10.1007/s44273-023-00005-w",
@@ -2264,6 +2683,12 @@
    "field_ids": [
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Gryech, I., Ben-Aboud, Y., Guermah, B., Sbihi, N., Ghogho, M., & Kobbane, A. (2020). MoreAir: A Low-Cost Urban Air Pollution Monitoring System. Sensors, 20(4), 998. https://doi.org/10.3390/s20040998",
@@ -2290,6 +2715,12 @@
    "field_ids": [
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Morapedi, T. D., & Obagbuwa, I. C. (2023). Air pollution particulate matter (PM2.5) prediction in South African cities using machine learning techniques. Frontiers in Artificial Intelligence, 6, 1230087. https://doi.org/10.3389/frai.2023.1230087",
@@ -2321,6 +2752,12 @@
    "field_ids": [
     23
    ],
+   "indexed_in": [
+    "crossref",
+    "doaj",
+    "pubmed"
+   ],
+   "abstract_from": null,
    "licence": "CC BY",
    "citations": {
     "apa": "Mahawar, C., Sivakumar, S., Singh, V., Kumar, M., Parmar, N., Pati, S., & Aggarwal, S. (2026). Prediction accuracy of available early warning systems for air pollution across WHO South-East Asia region: a systematic review. Frontiers in Public Health, 14, 1945362. https://doi.org/10.3389/fpubh.2026.1945362",

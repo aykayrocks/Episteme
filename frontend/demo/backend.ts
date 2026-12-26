@@ -427,6 +427,7 @@ function search(params: URLSearchParams, show: (id: number) => Paper): SearchRep
   const yearTo = Number(params.get('year_to') ?? 9999)
   const author = params.get('author')?.trim().toLowerCase() ?? ''
   const field = params.get('field')
+  const sources = params.getAll('source')
   const papers = isLink
     ? found
     : found.filter(
@@ -435,6 +436,7 @@ function search(params: URLSearchParams, show: (id: number) => Paper): SearchRep
           (one.year ?? 0) <= yearTo &&
           one.authors.some((name) => name.toLowerCase().includes(author)) &&
           (!field || one.field_ids?.includes(Number(field))) &&
+          (!sources.length || sources.some((source) => one.indexed_in?.includes(source))) &&
           (!params.has('has_pdf') || one.pdf_url !== null) &&
           // Every sample is a journal article.
           ['article', null].includes(params.get('kind')),

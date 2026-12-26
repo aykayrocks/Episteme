@@ -138,6 +138,22 @@ def test_filters_the_whole_search(client: TestClient, website: FakeOpenAlex) -> 
     )
 
 
+def test_shows_papers_from_the_chosen_sources(client: TestClient, website: FakeOpenAlex) -> None:
+    work = RECORDED["results"][0] | {"indexed_in": ["crossref", "pubmed"]}
+    _answer_with(website, [work])
+
+    [paper] = client.get("/api/search", params={"q": "air", "source": ["pubmed", "arxiv"]}).json()[
+        "papers"
+    ]
+    # The same choice in another order is the same search.
+    client.get("/api/search", params={"q": "air", "source": ["arxiv", "pubmed"]})
+
+    [request] = website.requests
+    assert request.url.params["filter"].endswith("indexed_in:arxiv|pubmed")
+    assert paper["indexed_in"] == ["crossref", "pubmed"]
+    assert client.get("/api/search", params={"q": "air", "source": "scopus"}).status_code == 422
+
+
 def test_another_order_looks_for_the_words_in_the_title(
     client: TestClient, website: FakeOpenAlex
 ) -> None:
@@ -225,6 +241,7 @@ def test_pages_filters_and_orders_by_meaning_cost_one_search(
     works[9] |= {"authorships": muller}
     works[11] |= {"best_oa_location": {"is_oa": True, "pdf_url": "https://a.org/12.pdf"}}
     works[14] |= {"publication_year": 2999}
+    works[17] |= {"indexed_in": ["arxiv", "crossref"]}
     _answer_with(website, works)
 
     def find(**more: str | int) -> tuple[int, bool, list[str]]:
@@ -237,6 +254,7 @@ def test_pages_filters_and_orders_by_meaning_cost_one_search(
     assert find(page=2) == (25, False, names[20:])
     assert find(field=27) == (1, False, ["Paper 5"])
     assert find(author="muller anna") == (1, False, ["Paper 10"])
+    assert find(source="arxiv") == (1, False, ["Paper 18"])
     assert find(author="mull") == (0, False, [])
     # The paper from the year 2999 has a wrong date.
     assert find(sort="newest")[2][:2] == ["Paper 25", "Paper 24"]

@@ -64,7 +64,7 @@ FACTS: tuple[str, ...] = (
     "url",
     "pdf_url",
 )
-FACTS += ("cited_by_count", "is_retracted", "field_ids")
+FACTS += ("cited_by_count", "is_retracted", "field_ids", "indexed_in", "abstract_from")
 
 web = httpx2.Client(timeout=40, headers={"User-Agent": "Episteme"})
 

@@ -35,6 +35,7 @@ const EMPTY_FORM: SearchForm = {
   sort: 'best',
   kind: '',
   field: '',
+  sources: [],
   hasPdf: false,
   hasAbstract: false,
 }
@@ -265,8 +266,8 @@ export function SearchPage() {
               </button>
             )}
             <p className="source">
-              Paper details come from <a href="https://openalex.org">OpenAlex</a>. Some full papers come
-              from <a href="https://pmc.ncbi.nlm.nih.gov">PubMed Central</a> at the U.S. National Library
+              Paper details come from <a href="https://openalex.org">OpenAlex</a>. Some abstracts come
+              from <a href="https://europepmc.org">Europe PMC</a>, and some full papers from <a href="https://pmc.ncbi.nlm.nih.gov">PubMed Central</a> at the U.S. National Library
               of Medicine.
             </p>
           </>

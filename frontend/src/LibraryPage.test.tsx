@@ -30,6 +30,8 @@ const air: Paper = {
   reading_page: null,
   reading_since: null,
   field_ids: [17],
+  indexed_in: null,
+  abstract_from: null,
 }
 const draft: Paper = {
   ...air,

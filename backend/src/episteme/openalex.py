@@ -26,7 +26,7 @@ LONGEST_MEANING = 1500  # OpenAlex refuses a search by meaning with more letters
 MOST_AT_ONCE = 200  # The most papers or groups in one reply. It costs the same as a small one.
 FIELDS = (
     "id,doi,title,authorships,publication_year,primary_location,best_oa_location,locations,"
-    "cited_by_count,is_retracted,abstract_inverted_index,topics,type,biblio"
+    "cited_by_count,is_retracted,abstract_inverted_index,topics,type,biblio,indexed_in"
 )
 
 Sort = Literal["best", "newest", "cited"]
@@ -43,6 +43,9 @@ KINDS: dict[Kind, str] = {
     "book": "book|book-chapter",
     "thesis": "dissertation",
 }
+# Where OpenAlex found a paper. The user can ask for papers from some of these only. A paper can
+# be in several, or in none of them.
+Source = Literal["arxiv", "pubmed", "crossref"]
 # OpenAlex also lists things that are not papers.
 NOT_PAPERS = (
     "dataset",
@@ -73,6 +76,8 @@ class PaperRecord:
     is_retracted: bool
     field_ids: list[int]  # OpenAlex numbers its 26 fields from 11 to 36. The main one is first.
     publication: dict[str, str]  # Details for a citation. models.py lists them.
+    indexed_in: list[str]  # OpenAlex's names for where it found the paper, such as "arxiv".
+    abstract_from: str | None = None  # Set if the abstract is not from OpenAlex.
 
 
 @dataclass(frozen=True)
@@ -93,6 +98,7 @@ class SearchRequest:
     field: int | None = None
     has_pdf: bool = False
     has_abstract: bool = False
+    sources: tuple[Source, ...] = ()  # In any of these. Empty means everywhere.
     in_abstracts: bool = False  # Look in titles and abstracts. "Best match" always does.
 
 
@@ -175,6 +181,8 @@ class OpenAlex:
             # A paper can belong to three fields. Fake news detection is a social science first and
             # computer science second, and people look for it in both.
             filters.append(f"topics.field.id:{request.field}")
+        if request.sources:
+            filters.append(f"indexed_in:{'|'.join(request.sources)}")
         if request.has_pdf:
             filters += ["has_pdf_url:true", "open_access.is_oa:true"]
         if request.has_abstract:
@@ -323,7 +331,7 @@ class OpenAlex:
         return [
             TopicPaper(
                 openalex_id=work["id"].rsplit("/", 1)[-1],
-                title=_plain_text(work.get("title")) or "Untitled",
+                title=plain_text(work.get("title")) or "Untitled",
                 year=work["publication_year"],
                 abstract=_read_abstract(work.get("abstract_inverted_index")) or "",
                 keywords=[one["display_name"] for one in work.get("keywords") or []],
@@ -412,7 +420,7 @@ def read_work(work: dict[str, Any]) -> PaperRecord:
     return PaperRecord(
         openalex_id=work["id"].rsplit("/", 1)[-1],
         doi=clean_doi(doi.removeprefix("https://doi.org/")) if doi else None,
-        title=_plain_text(work.get("title")) or "Untitled",
+        title=plain_text(work.get("title")) or "Untitled",
         authors=[
             person["author"]["display_name"]
             for person in work.get("authorships") or []
@@ -428,6 +436,7 @@ def read_work(work: dict[str, Any]) -> PaperRecord:
         is_retracted=bool(work.get("is_retracted")),
         field_ids=_read_fields(work.get("topics")),
         publication=_read_publication(work),
+        indexed_in=work.get("indexed_in") or [],
     )
 
 
@@ -452,10 +461,10 @@ def _read_abstract(index: dict[str, list[int]] | None) -> str | None:
     if not index:
         return None
     placed = sorted((place, word) for word, places in index.items() for place in places)
-    return _plain_text(" ".join(word for _, word in placed))
+    return plain_text(" ".join(word for _, word in placed))
 
 
-def _plain_text(text: str | None) -> str | None:
+def plain_text(text: str | None) -> str | None:
     """Remove formatting such as <i> and turn &amp; back into &."""
     if not text:
         return None
