@@ -53,7 +53,7 @@ export function PaperCard({ paper: given, isOpen, onRemoved }: Props) {
             <a href={`#text/${paper.id}`}>Text of the PDF</a>
           </>
         )}
-        {paper.pdf_url && <PaperLink href={paper.pdf_url}>Free PDF</PaperLink>}
+        {paper.pdf_url && <PaperLink href={`#free-pdf/${paper.id}`}>Free PDF</PaperLink>}
       </p>
       {paper.tags.length > 0 && <p className="facts">Tags: {paper.tags.join(', ')}</p>}
       {paper.note && <p className="note">{paper.note}</p>}

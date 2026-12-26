@@ -244,6 +244,11 @@ export function createBackend() {
       }
       return cited.map(show)
     },
+    'GET /api/papers/:id/free-pdf': ({ ids: [id] }) => {
+      const { title, pdf_url } = show(id)
+      if (!pdf_url) throw new Refusal(404, 'no_free_pdf', 'This paper has no free copy online.')
+      return { title, known: pdf_url, address: pdf_url }
+    },
     'GET /api/uploads/:id/text': async ({ ids: [id] }) => {
       const text = (await loadTexts())[id]
       if (!text) throw new Refusal(404, 'not_found', 'The demo does not have this text.')

@@ -34,6 +34,9 @@ pages, looks for the paper's ID, and asks OpenAlex about that ID only.
 You can also add a PDF on the page of a paper. Episteme then knows which paper it is, so it asks
 nobody. It only checks that the title is at the start of the PDF, and warns you if it is not.
 
+When you click **Free PDF**, the backend first checks that the website answers. If it is down, as even
+large publishers are at times, Episteme opens another free copy, or tells you that there is none.
+
 When you ask for a profile:
 
 1. If you have not added a PDF, `full_text.py` downloads the free copy, if there is one. It tries
@@ -195,7 +198,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/src/episteme/uploads.py` | Keeps uploaded PDFs, finds which paper each one is, and adds a PDF to a paper |
 | `backend/src/episteme/library.py` | Saves papers, with their collections, tags and reading progress |
 | `backend/src/episteme/citations.py` | Writes citations as APA, RIS or BibTeX |
-| `backend/src/episteme/full_text.py` | Finds and downloads the free PDF of a paper |
+| `backend/src/episteme/full_text.py` | Finds and downloads the free PDF of a paper, and finds a copy that opens in the browser |
 | `backend/src/episteme/manuscript.py` | Reads a paper that PubMed Central has only as text |
 | `backend/src/episteme/pdf.py` | Reads the raw text of a PDF |
 | `backend/src/episteme/symbols.py` | Repairs symbols that a PDF stores as other letters |
@@ -234,6 +237,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/ComparisonPage.tsx` | The charts of one comparison |
 | `frontend/src/TrendsPage.tsx`, `TrendReportPage.tsx` | Choose a topic, and the report about it |
 | `frontend/src/TrendCharts.tsx`, `TrendEvidence.tsx` | The charts of a report, and the papers behind them |
+| `frontend/src/FreePdfPage.tsx` | Opens a free PDF, or explains that its website is down |
 | `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |
 | `frontend/src/library.ts`, `LibraryProvider.tsx` | Tell every part of the page what is saved |
 | `frontend/src/Choices.tsx` | The boxes to tick for collections and tags |
