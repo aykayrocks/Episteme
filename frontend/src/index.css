@@ -532,8 +532,9 @@ legend {
 /* The titles and the names of the parts stay in view while the rest scrolls. */
 .side-by-side :is(thead, tbody) tr > :first-child {
   position: sticky;
-  /* One pixel further, or some phones show a sliver of the text that scrolls behind it. */
-  left: -1px;
+  left: 0;
+  /* Without this, some phones show a sliver of the text that scrolls behind it. */
+  box-shadow: -2px 0 var(--page);
   z-index: 1;
   width: var(--names);
   box-sizing: border-box;
