@@ -57,7 +57,12 @@ When you compare papers:
    basket: nothing on it goes into My papers unless you save it.
 2. If the papers are from different fields, the page warns you. You can still go on.
 3. Each paper needs a profile. Finished profiles are used again, so they cost nothing. The page says
-   how many Gemini requests are left to make before it starts.
+   how many Gemini requests are left to make before it starts. It reads up to three papers at the
+   same time, because most of the time goes into waiting for Gemini. The backend's log says how long
+   each step took. If a Gemini model gives no answer in 75 seconds (`PATIENCE` in `gemini.py`),
+   Episteme asks the next one too, and uses the first good answer. If you add a free
+   [Groq](https://groq.com) key, Groq is the first to help, but only with short texts: its free plan
+   takes 8,000 tokens a minute, and a whole paper is often longer.
 4. In one request, Gemini reads the profiles and says which words mean the same thing, such as
    "ANOVA" and "analysis of variance".
 5. `compare.py` looks up those words in each paper and does the counting. Click a bar in the chart to
@@ -86,6 +91,9 @@ When you explore a topic under **Trends**:
    hold there, or cannot be checked, the page does not show it.
 
 This uses no Gemini requests. It takes about 10 to 30 OpenAlex requests, and the report is kept.
+
+**What goes to Groq:** nothing, unless you add a Groq key. Then short texts, such as an abstract or the
+profiles of a few papers, go there when Gemini is slow or refuses.
 
 **What goes to Google:** the text of the paper, and the profiles when you compare, only after you press the button. On a free key,
 Google may use that text to improve its products and people may read it, so do not send a paper that
@@ -132,8 +140,9 @@ because it is a script. On a Mac or Linux, type `npm`.
 ## Known limitations
 
 - **A daily limit on profiles and questions.** Episteme uses Gemini's free plan, so nobody has to
-  pay. When the better models are used up for the day, a simpler one takes over and makes more
-  mistakes. When that one is used up too, you have to wait until the next day.
+  pay. When the better models are used up for the day or slow, a simpler one takes over and makes more
+  mistakes. When that one is used up too, you have to wait until the next day. Slow models use up
+  more requests, because Episteme then asks the next one too.
 - **A comparison can miss things.** It only knows what the profiles say, so a count can be too low.
   Papers without a PDF are read from their abstract, which leaves a lot out.
 - **Some free papers have to be downloaded by hand.** Not every website lets programs download its
@@ -206,7 +215,8 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/src/episteme/sections.py` | Recognises headings such as "Methods" |
 | `backend/src/episteme/sentences.py` | Cuts the text into sentences |
 | `backend/src/episteme/finder.py` | Chooses the sentences the AI reads. Our own model will go here |
-| `backend/src/episteme/gemini.py` | Talks to Gemini |
+| `backend/src/episteme/gemini.py` | Talks to Gemini, and asks the next model when one is slow |
+| `backend/src/episteme/groq.py` | Talks to Groq, the optional helper for small jobs |
 | `backend/src/episteme/answers.py` | Looks up every quote in the paper |
 | `backend/src/episteme/profile.py` | Makes profiles and answers questions |
 | `backend/src/episteme/compare.py` | Compares papers and counts what they share |

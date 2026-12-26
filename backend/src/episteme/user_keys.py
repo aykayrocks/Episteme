@@ -14,7 +14,7 @@ from episteme.models import Paper
 router = APIRouter(prefix="/api/keys")
 
 # Each name is also the name of the service in app.state, and of the key in keys.py.
-Service = Literal["openalex", "gemini"]
+Service = Literal["openalex", "gemini", "groq"]
 
 
 class KeyStatus(BaseModel):

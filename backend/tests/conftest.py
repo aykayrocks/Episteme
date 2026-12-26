@@ -15,6 +15,7 @@ from episteme.app import create_app
 from episteme.database import create_database_engine, upgrade_database
 from episteme.full_text import FullText
 from episteme.gemini import Gemini
+from episteme.groq import Groq
 from episteme.openalex import OpenAlex
 
 
@@ -62,7 +63,7 @@ def make_client(
         gemini = Gemini(lambda: gemini_key, transport=httpx2.MockTransport(google))
         gemini.wait = 0
         full_text = FullText(openalex, transport=httpx2.MockTransport(internet))
-        app = create_app(engine, tmp_path / "pdfs", openalex, gemini, full_text)
+        app = create_app(engine, tmp_path / "pdfs", openalex, gemini, full_text, Groq(lambda: None))
         return TestClient(app, base_url="http://127.0.0.1")
 
     return make

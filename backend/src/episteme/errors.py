@@ -27,6 +27,14 @@ class LimitReached(SourceError):
     """The service allows no more requests for now."""
 
 
+class TooManyAtOnce(LimitReached):
+    """The service allows more requests after this many seconds, not only tomorrow."""
+
+    def __init__(self, message: str, seconds: float) -> None:
+        super().__init__(message)
+        self.seconds = seconds
+
+
 class Busy(LimitReached):
     """The service is only busy, so asking again soon can work."""
 

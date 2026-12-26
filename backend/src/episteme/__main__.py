@@ -1,10 +1,13 @@
 """Start Episteme: `episteme` in a terminal runs main()."""
 
+import copy
 import os
 import sys
+from typing import Any
 
 import uvicorn
 from sqlalchemy.exc import DatabaseError
+from uvicorn.config import LOGGING_CONFIG
 
 from episteme.app import create_app
 from episteme.config import get_database_path, get_pdf_folder
@@ -15,6 +18,16 @@ HOST = "127.0.0.1"
 PORT = 8000
 # How long running jobs may go on after Ctrl+C.
 SECONDS_TO_FINISH = 3
+
+
+def log_settings() -> dict[str, Any]:
+    """The web server's own log settings, plus the time on each line and our own messages."""
+    settings = copy.deepcopy(LOGGING_CONFIG)
+    for style in settings["formatters"].values():
+        style["fmt"] = f"%(asctime)s {style['fmt']}"
+    # Only our own: the messages of other packages can hold whole addresses, with a key in them.
+    settings["loggers"]["episteme"] = {"handlers": ["default"], "level": "INFO", "propagate": False}
+    return settings
 
 
 def main() -> None:
@@ -32,6 +45,7 @@ def main() -> None:
         create_app(engine, get_pdf_folder()),
         host=HOST,
         port=PORT,
+        log_config=log_settings(),
         timeout_graceful_shutdown=SECONDS_TO_FINISH,
     )
     # A job that waits for Gemini would keep the program open for minutes. Leaving in the middle of

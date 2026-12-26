@@ -373,15 +373,21 @@ export async function findPaper(openalexId: string): Promise<Paper> {
   return (await ask<SearchReply>(`/api/search?${params}`)).papers[0]
 }
 
-export type Service = 'openalex' | 'gemini'
+export type Service = 'openalex' | 'gemini' | 'groq'
 
 export async function isKeySaved(service: Service): Promise<boolean> {
   return (await ask<{ saved: boolean }>(`/api/keys/${service}`)).saved
 }
 
+/** Who made the AI model that wrote something. */
+export const makerOf = (model: string) => (model.startsWith('openai/') ? 'Groq’s' : 'Google’s')
+
 export async function saveKey(service: Service, key: string): Promise<void> {
   await ask(`/api/keys/${service}`, withJson('PUT', { key }))
 }
+
+export const forgetKey = (service: Service) =>
+  ask<{ saved: boolean }>(`/api/keys/${service}`, { method: 'DELETE' })
 
 function withJson(method: string, body: unknown): RequestInit {
   return {

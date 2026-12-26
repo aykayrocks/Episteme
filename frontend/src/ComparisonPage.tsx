@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Quotes } from './AnswerText.tsx'
-import { listComparisons, Problem, type Comparison, type SharedItem } from './api.ts'
+import { listComparisons, makerOf, Problem, type Comparison, type SharedItem } from './api.ts'
 import { FieldWarning } from './FieldWarning.tsx'
 import { SideBySide } from './SideBySide.tsx'
 
@@ -54,7 +54,7 @@ export function ComparisonPage({ id }: { id: number }) {
       </p>
       <p className="facts">
         This is only about these {papers.length} papers, not about the whole field.{' '}
-        {`Google’s AI (${model}) decided which words mean the same thing. Episteme looked up the words in each paper’s profile, and did the counting. `}
+        {`${makerOf(model)} AI (${model}) decided which words mean the same thing. Episteme looked up the words in each paper’s profile, and did the counting. `}
         The AI can still miss something, so a count can be too low.
         {model.includes('lite') &&
           ' This is Google’s simpler AI, because the better ones were busy or used up for today.'}
