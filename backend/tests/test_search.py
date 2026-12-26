@@ -183,6 +183,103 @@ def test_a_command_makes_a_different_search(client: TestClient, website: FakeOpe
     assert len(website.requests) == 2
 
 
+def _work(number: int, **details: object) -> dict[str, object]:
+    return {"id": f"https://openalex.org/W{number}", "title": f"Paper {number}", **details}
+
+
+def _answer_with(website: FakeOpenAlex, works: list[dict[str, object]]) -> None:
+    reply = {"meta": {"count": len(works)}, "results": works}
+    website.answer = lambda: httpx2.Response(200, json=reply)
+
+
+def test_searches_by_meaning(client: TestClient, website: FakeOpenAlex) -> None:
+    filters: dict[str, str | int] = {
+        "q": "Why do people cheat?",
+        "by": "meaning",
+        "kind": "book",
+        "year_from": 2019,
+        "year_to": 2021,
+        "has_pdf": True,
+        "has_abstract": True,
+    }
+    client.get("/api/search", params=filters)
+
+    [request] = website.requests
+    assert request.url.params["search.semantic"] == "Why do people cheat?"
+    # OpenAlex refuses these two together with a search by meaning.
+    assert "search" not in request.url.params
+    assert "sort" not in request.url.params
+    assert request.url.params["filter"].endswith(
+        "type:!retraction,type:book|book-chapter,open_access.is_oa:true,has_abstract:true,"
+        "publication_year:>2018,publication_year:<2022"
+    )
+
+
+def test_pages_filters_and_orders_by_meaning_cost_one_search(
+    client: TestClient, website: FakeOpenAlex
+) -> None:
+    medicine = [{"field": {"id": "https://openalex.org/fields/27"}}]
+    muller = [{"author": {"display_name": "Anna-Lena Müller"}}]
+    works = [_work(n, publication_year=2000 + n, cited_by_count=n % 7) for n in range(1, 26)]
+    works[4] |= {"topics": medicine}
+    works[9] |= {"authorships": muller}
+    works[11] |= {"best_oa_location": {"is_oa": True, "pdf_url": "https://a.org/12.pdf"}}
+    works[14] |= {"publication_year": 2999}
+    _answer_with(website, works)
+
+    def find(**more: str | int) -> tuple[int, bool, list[str]]:
+        params: dict[str, str | int] = {"q": "sleep", "by": "meaning", **more}
+        reply = client.get("/api/search", params=params).json()
+        return reply["total"], reply["has_more"], [paper["title"] for paper in reply["papers"]]
+
+    names = [f"Paper {n}" for n in range(1, 26)]
+    assert find() == (25, True, names[:20])
+    assert find(page=2) == (25, False, names[20:])
+    assert find(field=27) == (1, False, ["Paper 5"])
+    assert find(author="muller anna") == (1, False, ["Paper 10"])
+    assert find(author="mull") == (0, False, [])
+    # The paper from the year 2999 has a wrong date.
+    assert find(sort="newest")[2][:2] == ["Paper 25", "Paper 24"]
+    # Papers with as many citations stay in the order of their meaning.
+    assert find(sort="cited")[2][:4] == ["Paper 6", "Paper 13", "Paper 20", "Paper 5"]
+    assert len(website.requests) == 1
+
+    # OpenAlex can leave out papers that are not free, so this is a new search.
+    assert find(has_pdf=1) == (1, False, ["Paper 12"])
+    assert len(website.requests) == 2
+
+
+def test_shortens_a_long_text(client: TestClient, website: FakeOpenAlex) -> None:
+    client.get("/api/search", params={"q": "sleep " * 300, "by": "meaning"})
+
+    [request] = website.requests
+    assert len(request.url.params["search.semantic"]) == 1500
+
+
+def test_asks_again_when_the_search_by_meaning_is_busy(
+    client: TestClient, website: FakeOpenAlex
+) -> None:
+    website.answer = lambda: httpx2.Response(
+        503 if len(website.requests) == 1 else 200, json=RECORDED
+    )
+
+    response = client.get("/api/search", params={"q": "sleep", "by": "meaning"})
+
+    assert response.status_code == 200
+    assert len(website.requests) == 2
+
+
+def test_a_link_is_still_a_link_when_searching_by_meaning(
+    client: TestClient, website: FakeOpenAlex
+) -> None:
+    work = RECORDED["results"][0]
+    website.answer = lambda: httpx2.Response(200, json=work)
+
+    reply = client.get("/api/search", params={"q": work["doi"], "by": "meaning"}).json()
+
+    assert reply["found_by"] == "link"
+
+
 def test_looks_in_abstracts_when_few_titles_match(
     client: TestClient, website: FakeOpenAlex
 ) -> None:
@@ -212,9 +309,10 @@ def test_looks_in_titles_only_when_enough_match(client: TestClient, website: Fak
 
 
 def test_signs_alone_are_not_a_search(client: TestClient, website: FakeOpenAlex) -> None:
-    response = client.get("/api/search", params={"q": "???"})
+    for by in ("words", "meaning"):
+        response = client.get("/api/search", params={"q": "???", "by": by})
+        assert "no words" in response.json()["detail"]["message"]
 
-    assert "no words" in response.json()["detail"]["message"]
     assert website.requests == []
 
 

@@ -195,6 +195,7 @@ export type PaperText = {
 
 export type SearchForm = {
   words: string
+  by: 'words' | 'meaning'
   author: string
   yearFrom: string
   yearTo: string
@@ -217,6 +218,7 @@ export class Problem extends Error {
 
 export function searchPapers(form: SearchForm, page: number): Promise<SearchReply> {
   const params = new URLSearchParams({ q: form.words, page: String(page) })
+  if (form.by === 'meaning') params.set('by', 'meaning')
   if (form.author.trim()) params.set('author', form.author)
   if (form.yearFrom) params.set('year_from', form.yearFrom)
   if (form.yearTo) params.set('year_to', form.yearTo)

@@ -21,6 +21,8 @@ from episteme.links import Identifier, clean_doi
 BASE_URL = "https://api.openalex.org"
 PAGE_SIZE = 20
 MOST_IDS = 100  # OpenAlex accepts no more IDs than this at once.
+MOST_BY_MEANING = 50  # A search by meaning finds the closest papers, and never more than this.
+LONGEST_MEANING = 1500  # OpenAlex refuses a search by meaning with more letters.
 MOST_AT_ONCE = 200  # The most papers or groups in one reply. It costs the same as a small one.
 FIELDS = (
     "id,doi,title,authorships,publication_year,primary_location,best_oa_location,locations,"
@@ -31,6 +33,7 @@ Sort = Literal["best", "newest", "cited"]
 SORTS: dict[Sort, str] = {"newest": "publication_date:desc", "cited": "cited_by_count:desc"}
 
 # What the user can choose, and OpenAlex's names for it. A "|" means "or".
+By = Literal["words", "meaning"]
 Kind = Literal["article", "conference", "review", "preprint", "book", "thesis"]
 KINDS: dict[Kind, str] = {
     "article": "article",
@@ -94,6 +97,21 @@ class SearchRequest:
 
 
 @dataclass(frozen=True)
+class MeaningRequest:
+    """A search for papers about the same thing, whatever words they use.
+
+    It has only the filters that OpenAlex offers here. search.py applies the others.
+    """
+
+    text: str
+    year_from: int | None = None
+    year_to: int | None = None
+    kind: Kind | None = None
+    is_free: bool = False
+    has_abstract: bool = False
+
+
+@dataclass(frozen=True)
 class Topic:
     """A topic that trends.py looks at: papers with all of these words in the title or abstract."""
 
@@ -137,9 +155,8 @@ class OpenAlex:
         filters = [f"type:!{one}" for one in NOT_PAPERS]
         order: dict[str, str] = {}
         words = standard_words(request.words)
-        if not any(sign.isalnum() for sign in words):
-            # Without any words, OpenAlex would return every paper it has.
-            raise SourceError("There are no words in this search. Type a topic.")
+        # Without any words, OpenAlex would return every paper it has.
+        _check_for_words(words)
         if request.sort == "best":
             # OpenAlex reads these signs as "any letters", and refuses many searches with them.
             order["search"] = re.sub(r"[?*]", " ", words).strip()
@@ -183,6 +200,41 @@ class OpenAlex:
         return SearchResult(
             total=reply["meta"]["count"], records=[read_work(work) for work in reply["results"]]
         )
+
+    def search_by_meaning(self, request: MeaningRequest) -> SearchResult:
+        """Find the papers whose meaning is closest to a text, the closest ones first.
+
+        OpenAlex has turned the title and abstract of each paper into a list of numbers, called an
+        embedding. Texts with a similar meaning get similar numbers. It does the same with our text
+        and looks for the papers with the nearest numbers.
+        """
+        _check_for_words(request.text)
+        filters = [f"type:!{one}" for one in NOT_PAPERS]
+        if request.kind:
+            filters.append(f"type:{KINDS[request.kind]}")
+        if request.is_free:
+            filters.append("open_access.is_oa:true")
+        if request.has_abstract:
+            filters.append("has_abstract:true")
+        if request.year_from:
+            filters.append(f"publication_year:>{request.year_from - 1}")
+        if request.year_to:
+            filters.append(f"publication_year:<{request.year_to + 1}")
+        # OpenAlex allows one of these a second, and is sometimes too busy. So ask twice.
+        reply = self._ask_patiently(
+            "/works",
+            {
+                "search.semantic": request.text[:LONGEST_MEANING],
+                "filter": ",".join(filters),
+                "per-page": MOST_BY_MEANING,
+                "select": FIELDS,
+            },
+            tries=2,
+        )
+        if reply is None:
+            raise SourceError("OpenAlex could not run this search. Try other words.")
+        records = [read_work(work) for work in reply["results"]]
+        return SearchResult(total=len(records), records=records)
 
     def find(self, identifier: Identifier) -> PaperRecord | None:
         """Look up one paper by its identifier. Returns None if OpenAlex does not have it."""
@@ -292,9 +344,9 @@ class OpenAlex:
             raise SourceError("OpenAlex could not run this search. Try simpler words.")
         return reply
 
-    def _ask_patiently(self, path: str, params: dict[str, Any]) -> Any:
-        """Ask up to three times. A report needs many answers, and one hiccup should not end it."""
-        for _ in range(2):
+    def _ask_patiently(self, path: str, params: dict[str, Any], tries: int = 3) -> Any:
+        """Ask again after a hiccup, so that a report with many questions does not end there."""
+        for _ in range(tries - 1):
             try:
                 return self._get(path, params)
             except (KeyRefused, LimitReached) as error:
@@ -341,6 +393,11 @@ def standard_words(text: str) -> str:
         return text.lower()
     commands = {"AND", "OR", "NOT"}
     return " ".join(word if word in commands else word.lower() for word in text.split())
+
+
+def _check_for_words(text: str) -> None:
+    if not any(sign.isalnum() for sign in text):
+        raise SourceError("There are no words in this search. Type a topic.")
 
 
 def read_work(work: dict[str, Any]) -> PaperRecord:

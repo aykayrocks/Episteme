@@ -404,6 +404,11 @@ export function createBackend() {
 function search(params: URLSearchParams, show: (id: number) => Paper): SearchReply {
   const wanted = params.get('q')!.trim().toLowerCase().replace(/\s+/g, ' ')
   const isLink = /^https?:|^(doi:\s*)?10\.\d/.test(wanted)
+  if (params.get('by') === 'meaning' && !isLink) {
+    const message =
+      'The demo can search by words only. Episteme itself also finds papers by their meaning.'
+    throw new Refusal(409, 'not_in_demo', message)
+  }
   const found = isLink ? findByLink(wanted) : findByWords(wanted)
   const yearFrom = Number(params.get('year_from') ?? 0)
   const yearTo = Number(params.get('year_to') ?? 9999)

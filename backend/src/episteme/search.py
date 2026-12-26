@@ -1,6 +1,8 @@
 """Search: find papers by topic or by link, and remember the answer for a day."""
 
 import json
+import re
+import unicodedata
 from collections.abc import Callable
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta
@@ -19,7 +21,9 @@ from episteme.models import Comparison, Paper, SavedSearch, now
 from episteme.openalex import (
     MOST_IDS,
     PAGE_SIZE,
+    By,
     Kind,
+    MeaningRequest,
     OpenAlex,
     PaperRecord,
     SearchRequest,
@@ -89,6 +93,7 @@ def search(
     year_to: Annotated[int | None, Query(ge=1000, le=2999)] = None,
     author: Annotated[str | None, Query(max_length=100)] = None,
     page: Annotated[int, Query(ge=1, le=LAST_PAGE)] = 1,
+    by: By = "words",
     sort: Sort = "best",
     kind: Kind | None = None,
     field: Annotated[int | None, Query(ge=11, le=36)] = None,
@@ -110,6 +115,21 @@ def search(
                 session, folder, f"{wanted.kind}:{wanted.value}", lambda: _look_up(openalex, wanted)
             )
             has_more = in_abstracts = False
+        elif by == "meaning":
+            meaning = MeaningRequest(
+                text=wanted.text,
+                year_from=year_from,
+                year_to=year_to,
+                kind=kind,
+                is_free=has_pdf,
+                has_abstract=has_abstract,
+            )
+            _, closest = _search_meaning(session, folder, openalex, meaning)
+            fitting = _choose(closest, sort, author=author, field=field, has_pdf=has_pdf)
+            total = len(fitting)
+            papers = fitting[(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
+            has_more = page * PAGE_SIZE < total
+            in_abstracts = False
         else:
             author_name = " ".join((author or "").split())
             details = SearchRequest(
@@ -187,6 +207,52 @@ def _search_words(
 ) -> tuple[int, list[Paper]]:
     name = json.dumps(asdict(details) | {"words": standard_words(details.words)}, sort_keys=True)
     return _remember(session, folder, name, lambda: openalex.search(details))
+
+
+def _search_meaning(
+    session: Session, folder: Path, openalex: OpenAlex, meaning: MeaningRequest
+) -> tuple[int, list[Paper]]:
+    details = asdict(meaning) | {"text": meaning.text.lower(), "by": "meaning"}
+    name = json.dumps(details, sort_keys=True)
+    return _remember(session, folder, name, lambda: openalex.search_by_meaning(meaning))
+
+
+def _choose(
+    papers: list[Paper], sort: Sort, author: str | None, field: int | None, has_pdf: bool
+) -> list[Paper]:
+    """Filter and sort the closest papers here, because OpenAlex cannot do it for this search.
+
+    We keep the whole list for a day, so another order or filter does not cost a new search.
+    """
+    names = _plain_letters(author or "").split()
+    this_year = now().year
+    chosen = [
+        paper
+        for paper in papers
+        if (field is None or field in (paper.field_ids or []))
+        and (paper.pdf_url or not has_pdf)
+        and (not names or any(_has_names(one, names) for one in paper.authors))
+        # Some papers have a wrong date, years from now.
+        and (sort != "newest" or (paper.year or 0) <= this_year)
+    ]
+    # Papers that tie stay in the order of their meaning.
+    if sort == "newest":
+        chosen.sort(key=lambda paper: paper.year or 0, reverse=True)
+    elif sort == "cited":
+        chosen.sort(key=lambda paper: paper.cited_by_count or 0, reverse=True)
+    return chosen
+
+
+def _has_names(author: str, names: list[str]) -> bool:
+    parts = _plain_letters(author).split()
+    return all(name in parts for name in names)
+
+
+def _plain_letters(text: str) -> str:
+    """Write a name in small letters without accents or signs, so that Muller also finds Müller."""
+    letters = unicodedata.normalize("NFKD", text.casefold())
+    without_accents = "".join(one for one in letters if not unicodedata.combining(one))
+    return re.sub(r"[^\w\s]", " ", without_accents)
 
 
 def _look_up(openalex: OpenAlex, identifier: Identifier) -> SearchResult:

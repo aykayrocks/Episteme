@@ -125,3 +125,7 @@ test('the recorded trends open, and another topic says that it is missing', asyn
   render(<App />)
   await screen.findByRole('heading', { name: `Trends in “${report.words}”` })
 })
+
+test('says that the demo cannot search by meaning', async () => {
+  await expect(ask('/api/search?q=sleep&by=meaning')).rejects.toThrow('not_in_demo')
+})
