@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Collection, Paper } from './api.ts'
 import { LibraryPage } from './LibraryPage.tsx'
+import { FIRST_CHOICES, remembered } from './libraryChoices.ts'
 import { LibraryProvider } from './LibraryProvider.tsx'
 
 const air: Paper = {
@@ -47,6 +48,7 @@ let changes: string[]
 let sentBodies: unknown[]
 
 beforeEach(() => {
+  remembered.choices = FIRST_CHOICES
   papers = [draft, air]
   collections = [thesis]
   changes = []
@@ -243,4 +245,40 @@ test('shows a big library 50 papers at a time', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Thesis (120)' }))
   expect(count()).toBe(50)
+})
+
+test('finds papers by title, author, tag and note', async () => {
+  papers = [
+    { ...draft, authors: ['Jessica Röhner'], tags: ['Sleep'] },
+    { ...air, note: 'Read this for chapter two' },
+  ]
+  show()
+  const box = await screen.findByLabelText('Find in My papers')
+  const find = (words: string) => fireEvent.change(box, { target: { value: words } })
+
+  for (const words of ['DRAFT', 'rohner', 'sleep', 'jessica my']) {
+    find(words)
+    expect(shownTitles()).toEqual(['My draft'])
+  }
+  find('chapter')
+  expect(shownTitles()).toEqual(['Clean air'])
+  expect(screen.getByText('Found 1 of 2 papers here.')).toBeTruthy()
+
+  find('jessica air')
+  expect(shownTitles()).toEqual([])
+  fireEvent.click(screen.getByRole('button', { name: 'Clear the search' }))
+  expect(shownTitles()).toEqual(['My draft', 'Clean air'])
+})
+
+test('searches inside a collection, and is still there after another page', async () => {
+  papers = [draft, air, { ...air, id: 3, title: 'Clean water' }]
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Thesis (2)' }))
+  fireEvent.change(screen.getByLabelText('Find in My papers'), { target: { value: 'water' } })
+  expect(shownTitles()).toEqual(['Clean water'])
+
+  cleanup() // The user opens a paper and comes back.
+  show()
+  await screen.findByText('Found 1 of 2 papers here.')
+  expect(shownTitles()).toEqual(['Clean water'])
 })

@@ -115,6 +115,23 @@ button:disabled {
   gap: 0.4rem;
 }
 
+.find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.find label {
+  font-weight: 600;
+}
+
+.find input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -143,6 +160,70 @@ button:disabled {
 
 .filters input[type='number'] {
   width: 6rem;
+}
+
+.search-filters h2 {
+  display: none;
+}
+
+/* Where there is room, the filters of the search page are a sidebar on the left. On a wide window
+   the sidebar is outside the column of text, so the text stays where it is on the other pages. */
+@media (min-width: 50rem) {
+  .search-page {
+    --sidebar: 13rem;
+    --gap: 2rem;
+    display: grid;
+    grid-template-columns: var(--sidebar) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--gap);
+    margin-left: calc(-1 * clamp(0rem, (100vw - 46rem) / 2 - 1.5rem, var(--sidebar) + var(--gap)));
+  }
+
+  /* Puts the two parts of the form straight into the grid. */
+  .search-page > form {
+    display: contents;
+  }
+
+  .search,
+  .search-results {
+    grid-column: 2;
+  }
+
+  .search-filters {
+    grid-area: 1 / 1 / span 2;
+    align-self: start;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 0;
+  }
+
+  .search-filters h2 {
+    display: block;
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .search-filters label {
+    grid-column: 1 / -1;
+  }
+
+  .search-filters label:not(:has([type='checkbox'])) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.2rem;
+  }
+
+  /* The two years are next to each other. */
+  .search-filters label:has([type='number']) {
+    grid-column: auto;
+  }
+
+  .search-filters :is(select, input[type='number'], input[type='text']) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+  }
 }
 
 .upload {
