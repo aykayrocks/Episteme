@@ -152,47 +152,49 @@ export function SearchPage() {
   const showKeyForm = isKeyFormOpen || needsKey
 
   return (
-    <>
-      <form className="search" role="search" onSubmit={submit}>
-        <label htmlFor="words">What do you want to explore?</label>
-        <div className="search-row">
-          <input
-            id="words"
-            type="search"
-            value={form.words}
-            onChange={(event) => setForm({ ...form, words: event.target.value })}
-            maxLength={2000}
-            placeholder={
-              form.by === 'meaning'
-                ? 'Describe it in your own words, or paste a paragraph'
-                : 'A topic, or a link to a paper'
-            }
-          />
-          <button type="submit" className="primary" disabled={isBusy || !form.words.trim()}>
-            Search
-          </button>
+    <div className="search-page">
+      <form role="search" onSubmit={submit}>
+        <div className="search">
+          <label htmlFor="words">What do you want to explore?</label>
+          <div className="search-row">
+            <input
+              id="words"
+              type="search"
+              value={form.words}
+              onChange={(event) => setForm({ ...form, words: event.target.value })}
+              maxLength={2000}
+              placeholder={
+                form.by === 'meaning'
+                  ? 'Describe it in your own words, or paste a paragraph'
+                  : 'A topic, or a link to a paper'
+              }
+            />
+            <button type="submit" className="primary" disabled={isBusy || !form.words.trim()}>
+              Search
+            </button>
+          </div>
+          <fieldset className="search-by">
+            <legend>Search by</legend>
+            <label>
+              <input
+                type="radio"
+                name="by"
+                checked={form.by === 'words'}
+                onChange={() => choose({ by: 'words' })}
+              />
+              Words
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="by"
+                checked={form.by === 'meaning'}
+                onChange={() => choose({ by: 'meaning' })}
+              />
+              Meaning
+            </label>
+          </fieldset>
         </div>
-        <fieldset className="search-by">
-          <legend>Search by</legend>
-          <label>
-            <input
-              type="radio"
-              name="by"
-              checked={form.by === 'words'}
-              onChange={() => choose({ by: 'words' })}
-            />
-            Words
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="by"
-              checked={form.by === 'meaning'}
-              onChange={() => choose({ by: 'meaning' })}
-            />
-            Meaning
-          </label>
-        </fieldset>
         <SearchFilters
           form={form}
           onType={(changed) => setForm({ ...form, ...changed })}
@@ -200,94 +202,96 @@ export function SearchPage() {
         />
       </form>
 
-      <p className="upload">
-        <input
-          ref={filePicker}
-          type="file"
-          accept="application/pdf,.pdf"
-          aria-label="PDF file"
-          hidden
-          onChange={chooseFile}
-        />
-        <button type="button" disabled={isBusy} onClick={() => filePicker.current?.click()}>
-          Upload a PDF
-        </button>
-      </p>
-
-      <div role="status">
-        {busyWith === 'search' && <p>Searching…</p>}
-        {busyWith === 'upload' && <p>Reading your PDF…</p>}
-        {problem && <p className="problem">{problem.message}</p>}
-        {results && !isBusy && !problem && <Summary results={results} />}
-      </div>
-
-      {other && (
-        <p>
-          <button type="button" className="link" onClick={() => switchTo(other)}>
-            {other === 'meaning'
-              ? 'Not what you meant? Search by meaning instead'
-              : 'Search by words instead'}
+      <div className="search-results">
+        <p className="upload">
+          <input
+            ref={filePicker}
+            type="file"
+            accept="application/pdf,.pdf"
+            aria-label="PDF file"
+            hidden
+            onChange={chooseFile}
+          />
+          <button type="button" disabled={isBusy} onClick={() => filePicker.current?.click()}>
+            Upload a PDF
           </button>
         </p>
-      )}
 
-      {showKeyForm ? (
-        <KeyForm
-          service="openalex"
-          takesFocus
-          onSaved={() => {
-            setHasKey(true)
-            setProblem(null)
-            setIsKeyFormOpen(false)
-          }}
-        />
-      ) : (
-        hasKey !== null && (
-          <button type="button" className="link" onClick={() => setIsKeyFormOpen(true)}>
-            {hasKey ? 'Change OpenAlex key' : 'Want more searches? Add a free key'}
-          </button>
-        )
-      )}
+        <div role="status">
+          {busyWith === 'search' && <p>Searching…</p>}
+          {busyWith === 'upload' && <p>Reading your PDF…</p>}
+          {problem && <p className="problem">{problem.message}</p>}
+          {results && !isBusy && !problem && <Summary results={results} />}
+        </div>
 
-      {!results && !upload && !isBusy && !problem && (
-        <p className="examples">
-          Try{' '}
-          {EXAMPLES.map((words) => (
-            <button key={words} type="button" className="chip" onClick={() => tryExample(words)}>
-              {words}
+        {other && (
+          <p>
+            <button type="button" className="link" onClick={() => switchTo(other)}>
+              {other === 'meaning'
+                ? 'Not what you meant? Search by meaning instead'
+                : 'Search by words instead'}
             </button>
-          ))}
-        </p>
-      )}
-
-      {upload && <UploadedPaper key={upload.paper.id} upload={upload} onChanged={showUpload} />}
-
-      {results && results.papers.length > 0 && (
-        <>
-          <ol className="papers">
-            {results.papers.map((paper) => (
-              <li key={paper.id}>
-                <PaperCard paper={paper} />
-              </li>
-            ))}
-          </ol>
-          {results.hasMore && (
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => search(results.form, results.page + 1)}
-            >
-              Show more
-            </button>
-          )}
-          <p className="source">
-            Paper details come from <a href="https://openalex.org">OpenAlex</a>. Some full papers come
-            from <a href="https://pmc.ncbi.nlm.nih.gov">PubMed Central</a> at the U.S. National Library
-            of Medicine.
           </p>
-        </>
-      )}
-    </>
+        )}
+
+        {showKeyForm ? (
+          <KeyForm
+            service="openalex"
+            takesFocus
+            onSaved={() => {
+              setHasKey(true)
+              setProblem(null)
+              setIsKeyFormOpen(false)
+            }}
+          />
+        ) : (
+          hasKey !== null && (
+            <button type="button" className="link" onClick={() => setIsKeyFormOpen(true)}>
+              {hasKey ? 'Change OpenAlex key' : 'Want more searches? Add a free key'}
+            </button>
+          )
+        )}
+
+        {!results && !upload && !isBusy && !problem && (
+          <p className="examples">
+            Try{' '}
+            {EXAMPLES.map((words) => (
+              <button key={words} type="button" className="chip" onClick={() => tryExample(words)}>
+                {words}
+              </button>
+            ))}
+          </p>
+        )}
+
+        {upload && <UploadedPaper key={upload.paper.id} upload={upload} onChanged={showUpload} />}
+
+        {results && results.papers.length > 0 && (
+          <>
+            <ol className="papers">
+              {results.papers.map((paper) => (
+                <li key={paper.id}>
+                  <PaperCard paper={paper} />
+                </li>
+              ))}
+            </ol>
+            {results.hasMore && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => search(results.form, results.page + 1)}
+              >
+                Show more
+              </button>
+            )}
+            <p className="source">
+              Paper details come from <a href="https://openalex.org">OpenAlex</a>. Some full papers come
+              from <a href="https://pmc.ncbi.nlm.nih.gov">PubMed Central</a> at the U.S. National Library
+              of Medicine.
+            </p>
+          </>
+        )}
+      </div>
+    </div>
   )
 }
 
