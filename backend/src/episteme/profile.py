@@ -239,7 +239,7 @@ def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]
         sentences = [Sentence(text, None, "abstract") for text in split_text(abstract)]
     if not sentences:
         raise refuse(
-            409, "no_text", "Episteme has no text of this paper to read. Upload its PDF first."
+            409, "no_text", "Episteme has no text of this paper to read. Add its PDF first."
         )
     chosen = find_sentences(sentences)
     is_partial = is_partial or len(chosen) < len(sentences)

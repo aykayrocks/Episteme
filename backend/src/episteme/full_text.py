@@ -22,7 +22,7 @@ from episteme.errors import SourceError
 from episteme.manuscript import read_manuscript
 from episteme.models import Paper
 from episteme.openalex import OpenAlex
-from episteme.pdf import is_title_near_start, letters, read_clues
+from episteme.pdf import is_about, letters, read_clues
 from episteme.uploads import LARGEST_PDF, save_file
 
 MOST_COPIES = 4
@@ -117,11 +117,8 @@ class FullText:
             return None
         if link.startswith("PMC"):
             return content  # We have checked the title already.
-        # A link can lead to another paper, a supplement or a whole journal. In some PDFs the title
-        # is drawn last, so that it comes late in the text. The file's properties can have it too.
-        clues = read_clues(content, "")
-        is_right = is_title_near_start(title, clues.text) or letters(title) == letters(clues.title)
-        return content if is_right else None
+        # A link can lead to another paper, a supplement or a whole journal.
+        return content if is_about(title, read_clues(content, "")) else None
 
     def _get_manuscript(self, number: str, title: str) -> bytes | None:
         """PubMed Central has many authors' own versions only as text."""
