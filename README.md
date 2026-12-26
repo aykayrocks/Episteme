@@ -226,6 +226,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/tests/` | Backend tests |
 | `frontend/src/App.tsx` | The page |
 | `frontend/src/SearchPage.tsx` | The search box and the results |
+| `frontend/src/SearchBy.tsx` | The choice between words and meaning, with its explanations |
 | `frontend/src/SearchFilters.tsx` | The order and the filters of a search |
 | `frontend/src/LibraryPage.tsx` | My papers: everything the user saved |
 | `frontend/src/libraryChoices.ts` | The search inside My papers, and what the user chose to see there |

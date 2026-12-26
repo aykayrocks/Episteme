@@ -159,6 +159,34 @@ test('switches to a search by meaning and back', async () => {
   ])
 })
 
+test('explains each way to search to a mouse, a keyboard and a finger', () => {
+  show()
+  const about = () => screen.queryByRole('tooltip')?.textContent ?? ''
+  const words = screen.getByRole('radio', { name: 'Words' })
+  const meaning = screen.getByRole('radio', { name: 'Meaning' })
+  expect(about()).toBe('')
+
+  const mouse = { pointerType: 'mouse' }
+  fireEvent.pointerEnter(meaning.closest('.search-choice')!, mouse)
+  expect(about()).toMatch(/same idea, even if they use other words/)
+  fireEvent.pointerLeave(meaning.closest('.search-choice')!, mouse)
+  expect(about()).toBe('')
+
+  fireEvent.focus(words)
+  expect(about()).toMatch(/use the words you type/)
+  fireEvent.keyDown(words, { key: 'Escape' })
+  expect(about()).toBe('')
+
+  const more = screen.getByRole('button', { name: 'What does Meaning mean?' })
+  fireEvent.click(more)
+  fireEvent.pointerLeave(more.parentElement!, { pointerType: 'touch' })
+  expect(about()).toMatch(/same idea/)
+  fireEvent.pointerDown(document.body)
+  expect(about()).toBe('')
+  // Reading about a choice does not choose it.
+  expect((words as HTMLInputElement).checked).toBe(true)
+})
+
 test('offers a search by words when the search by meaning fails', async () => {
   const detail = { code: 'source_problem', message: 'OpenAlex has a problem right now.' }
   answers = [
