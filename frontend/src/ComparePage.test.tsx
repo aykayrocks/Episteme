@@ -193,6 +193,50 @@ test('keeps finished profiles when the allowance runs out', async () => {
   expect(screen.getByText('This needs 2 Gemini requests')).toBeTruthy()
 })
 
+test('reads three papers at the same time, and compares when all are done', async () => {
+  papers = [1, 2, 3, 4, 5].map((id) => makePaper(id, `Paper ${id}`))
+  const answer = fetch
+  const finish: (() => void)[] = []
+  vi.stubGlobal('fetch', async (address: string, options?: RequestInit) => {
+    if (address.includes('/profile')) await new Promise<void>((done) => finish.push(done))
+    return answer(address, options)
+  })
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Compare 5 papers' }))
+
+  await screen.findByText(/Finished: 0 of 5/)
+  expect(finish).toHaveLength(3)
+  finish[0]()
+  await screen.findByText(/Finished: 1 of 5/)
+  await waitFor(() => expect(finish).toHaveLength(4))
+  finish[1]()
+  await waitFor(() => expect(finish).toHaveLength(5))
+  expect(sent).not.toContain('POST /api/comparisons {"paper_ids":[1,2,3,4,5]}')
+  finish.slice(2).forEach((done) => done())
+
+  await waitFor(() => expect(window.location.hash).toBe('#comparison/4'))
+  expect(sent.at(-1)).toBe('POST /api/comparisons {"paper_ids":[1,2,3,4,5]}')
+})
+
+test('after a problem it starts no more papers, but keeps the ones it is reading', async () => {
+  papers = [1, 2, 3, 4, 5].map((id) => makePaper(id, `Paper ${id}`))
+  limitAt = '/api/papers/1/profile?save=false'
+  const answer = fetch
+  const finish: (() => void)[] = []
+  vi.stubGlobal('fetch', async (address: string, options?: RequestInit) => {
+    if (/\/[23]\/profile/.test(address)) await new Promise<void>((done) => finish.push(done))
+    return answer(address, options)
+  })
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Compare 5 papers' }))
+  await waitFor(() => expect(finish).toHaveLength(2))
+  finish.forEach((done) => done())
+
+  expect((await screen.findByRole('alert')).textContent).toContain('It stopped at “Paper 1”.')
+  expect(sent.filter((one) => one.includes('/profile'))).toHaveLength(3)
+  expect(screen.getByText('This needs 4 Gemini requests')).toBeTruthy()
+})
+
 test('asks before it deletes a PDF that is not saved', async () => {
   const confirm = vi.fn().mockReturnValue(false)
   vi.stubGlobal('confirm', confirm)

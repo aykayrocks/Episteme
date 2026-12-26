@@ -1,6 +1,8 @@
 """The profile of a paper: short answers about it, each with a quote from the paper itself."""
 
+import logging
 from pathlib import Path
+from time import monotonic
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Request
@@ -84,6 +86,7 @@ PROFILE_FORM = {
     "propertyOrdering": [*PARTS, "words", "suggestions"],
 }
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/papers/{paper_id}")
 
 
@@ -146,9 +149,16 @@ def make_profile(paper_id: int, request: Request, save: bool = True) -> ProfileR
         gemini.get_key()  # Without a key, the user should not have to wait for a download first.
     except SourceError as error:
         raise explain(error) from error
+    start = monotonic()
     full_text.fetch(state.engine, state.pdf_folder, paper_id)
+    fetched = monotonic()
     sentences, source = read_paper(request, paper_id)
+    log.info(
+        "Paper %d: getting the file took %.1f s, reading it %.1f s (%s, %d sentences)",
+        *(paper_id, fetched - start, monotonic() - fetched, source.kind, len(sentences)),
+    )
     reply, model = _ask(request, PROFILE_TASK, sentences)
+    log.info("Paper %d: Gemini was done after %.0f s in all", paper_id, monotonic() - start)
     finder = QuoteFinder(sentences)
     try:
         profile = Profile(

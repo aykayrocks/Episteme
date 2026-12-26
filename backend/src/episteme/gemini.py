@@ -5,6 +5,8 @@ same two functions, write and check_key.
 """
 
 import json
+import logging
+import re
 import time
 from collections.abc import Callable
 from typing import Any
@@ -16,6 +18,7 @@ from episteme.errors import (
     KeyRefused,
     LimitReached,
     SourceError,
+    TooManyAtOnce,
     TooSlow,
     Unreachable,
 )
@@ -28,6 +31,10 @@ MODELS = ("gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3
 TRIES = 2
 # Seconds. An answer can take minutes, but reaching Google cannot.
 TIMES = httpx2.Timeout(180, connect=10)
+# Seconds. If Google allows more requests this soon, waiting is better than a simpler model.
+LONGEST_PAUSE = 60
+
+log = logging.getLogger(__name__)
 
 
 class Gemini:
@@ -36,6 +43,7 @@ class Gemini:
     ) -> None:
         self._read_key = read_key
         self.wait = 3.0  # Seconds before trying again. Tests set it to 0.
+        self._pause: Callable[[float], None] = time.sleep
         self._client = httpx2.Client(
             timeout=TIMES, headers={"User-Agent": "Episteme"}, transport=transport
         )
@@ -62,10 +70,14 @@ class Gemini:
         for model in MODELS:
             for attempt in range(TRIES):
                 try:
-                    reply = self._ask("POST", f"/models/{model}:generateContent", key, body)
-                    return _read_reply(reply), model
+                    return self._write_with(model, key, body), model
                 except KeyRefused:
                     raise
+                except TooManyAtOnce as error:
+                    problem = error
+                    if attempt + 1 == TRIES or error.seconds > LONGEST_PAUSE:
+                        break
+                    self._pause(error.seconds)
                 except (LimitReached, TooSlow) as error:
                     problem = error
                     break  # Each model has its own allowance, so try the next one.
@@ -79,6 +91,18 @@ class Gemini:
                         time.sleep(self.wait)
         assert problem
         raise problem
+
+    def _write_with(self, model: str, key: str, body: Any) -> Any:
+        """Ask one model once, and log how long that took."""
+        start = time.monotonic()
+        try:
+            reply = self._ask("POST", f"/models/{model}:generateContent", key, body)
+            answer = _read_reply(reply)
+        except SourceError as error:
+            log.info("%s failed after %.0f s: %s", model, time.monotonic() - start, error)
+            raise
+        log.info("%s answered in %.0f s, %s", model, time.monotonic() - start, _count(reply))
+        return answer
 
     def _ask(self, method: str, path: str, key: str, body: Any = None) -> Any:
         try:
@@ -107,8 +131,20 @@ def _refusal(response: httpx2.Response) -> SourceError:
     if response.status_code == 429:
         if "PerDay" in response.text:
             return LimitReached("Today's free Gemini allowance is used up. Try again tomorrow.")
-        return LimitReached("Gemini allows no more requests right now. Try again in a minute.")
+        message = "Gemini allows no more requests right now. Try again in a minute."
+        # Google says how long to wait, such as "retryDelay": "21s".
+        delay = re.search(r'"retryDelay":\s*"([\d.]+)s"', response.text)
+        return TooManyAtOnce(message, float(delay[1])) if delay else LimitReached(message)
     return SourceError("Gemini is busy right now. Try again in a minute.")
+
+
+def _count(reply: Any) -> str:
+    """How much Gemini read, thought and wrote. A token is about three quarters of a word."""
+    used = reply.get("usageMetadata") or {}
+    read, thought, wrote = (
+        used.get(f"{what}TokenCount", 0) for what in ("prompt", "thoughts", "candidates")
+    )
+    return f"tokens read {read}, thought {thought}, wrote {wrote}"
 
 
 def _read_reply(reply: Any) -> Any:

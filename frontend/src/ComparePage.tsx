@@ -28,6 +28,9 @@ const explain = (error: unknown) =>
 
 const count = (number: number, word: string) => `${number} ${word}${number === 1 ? '' : 's'}`
 
+// More would run into the number of requests that a free key allows in one minute.
+const AT_ONCE = 3
+
 /** The comparison list, like a shopping basket: papers to compare, saved or not. */
 export function ComparePage() {
   const { listed, problem: libraryProblem, reload } = useLibrary()
@@ -37,7 +40,7 @@ export function ComparePage() {
   const [problem, setProblem] = useState('')
   const [needsKey, setNeedsKey] = useState(false)
   const filePicker = useRef<HTMLInputElement>(null)
-  // Comparing takes minutes. If the user leaves in the meantime, we stop after the current paper.
+  // Comparing takes minutes. If the user leaves in the meantime, we start no more papers.
   const isOpen = useRef(true)
   useKeepFocus(isBusy)
 
@@ -102,19 +105,40 @@ export function ComparePage() {
     setProblem('')
     setNeedsKey(false)
     setProgress('Looking which papers have a profile…')
-    let current = ''
+    let stoppedAt = ''
     try {
       // Ask again, so that we never pay twice for a profile that was made in another window.
       const papers = (await listComparisonList()).filter(isReadable)
       const missing = papers.filter((paper) => !paper.has_profile)
-      for (const [index, paper] of missing.entries()) {
-        current = paper.title
-        setProgress(`Reading paper ${index + 1} of ${missing.length}: ${paper.title}`)
-        await makeUnsavedProfile(paper.id)
-        await reload()
-        if (!isOpen.current) return
+      const waiting = [...missing]
+      let finished = 0
+      const showProgress = () =>
+        setProgress(
+          `Reading ${count(missing.length, 'paper')}${missing.length > 1 ? `, up to ${AT_ONCE} at the same time` : ''}. Finished: ${finished} of ${missing.length}.`,
+        )
+      const failures: unknown[] = []
+      /** Read one waiting paper after another, until there are none or something goes wrong. */
+      const readNext = async () => {
+        while (isOpen.current && failures.length === 0) {
+          const paper = waiting.shift()
+          if (!paper) return
+          try {
+            await makeUnsavedProfile(paper.id)
+          } catch (error) {
+            if (failures.length === 0) stoppedAt = paper.title
+            failures.push(error)
+            return
+          }
+          finished += 1
+          showProgress()
+          await reload()
+        }
       }
-      current = ''
+      if (missing.length > 0) showProgress()
+      // Wait for all of them, also after a problem, so that no finished profile is overlooked.
+      await Promise.all(Array.from({ length: AT_ONCE }, readNext))
+      if (failures.length > 0) throw failures[0]
+      if (!isOpen.current) return
       setProgress('Comparing the profiles. This can take three minutes…')
       const comparison = await comparePapers(papers.map((paper) => paper.id))
       if (isOpen.current) window.location.assign(`#comparison/${comparison.id}`)
@@ -123,7 +147,7 @@ export function ComparePage() {
       if (code === 'key_missing' || code === 'key_refused') setNeedsKey(true)
       // A missing key is not a mistake of the user. The form explains enough.
       if (code !== 'key_missing') {
-        setProblem(current ? `${explain(error)} It stopped at “${current}”.` : explain(error))
+        setProblem(stoppedAt ? `${explain(error)} It stopped at “${stoppedAt}”.` : explain(error))
       }
     }
     setProgress('')
@@ -223,8 +247,8 @@ export function ComparePage() {
           <div className="panel">
             <p>{progress}</p>
             <p className="facts">
-              Keep this page open. If you leave, it stops after the paper it is reading, and finished
-              profiles are kept.
+              A paper can take several minutes when Google’s AI is busy. Keep this page open. If you
+              leave, it stops after the papers it is reading, and finished profiles are kept.
             </p>
           </div>
         )}

@@ -54,7 +54,9 @@ When you compare papers:
    basket: nothing on it goes into My papers unless you save it.
 2. If the papers are from different fields, the page warns you. You can still go on.
 3. Each paper needs a profile. Finished profiles are used again, so they cost nothing. The page says
-   how many Gemini requests are left to make before it starts.
+   how many Gemini requests are left to make before it starts. It reads up to three papers at the
+   same time, because most of the time goes into waiting for Gemini. The backend's log says how long
+   each step took.
 4. In one request, Gemini reads the profiles and says which words mean the same thing, such as
    "ANOVA" and "analysis of variance".
 5. `compare.py` looks up those words in each paper and does the counting. Click a bar in the chart to

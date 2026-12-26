@@ -41,6 +41,37 @@ def test_tries_again_when_gemini_is_busy() -> None:
     assert make(google).write("task", "text", {})[1] == MODELS[0]
 
 
+def test_waits_as_long_as_google_asks_and_keeps_the_better_model() -> None:
+    google = FakeGemini()
+    google.refusals = [(429, '{"quotaId": "PerMinute", "retryDelay": "21.5s"}')]
+    gemini = make(google)
+    pauses: list[float] = []
+    gemini._pause = pauses.append
+
+    assert gemini.write("task", "text", {})[1] == MODELS[0]
+    assert pauses == [21.5]
+
+
+@pytest.mark.parametrize("delay", ["90s", "3000s"])
+def test_uses_the_next_model_when_the_wait_is_long(delay: str) -> None:
+    google = FakeGemini()
+    google.refusals = [(429, f'{{"retryDelay": "{delay}"}}')]
+
+    assert make(google).write("task", "text", {})[1] == MODELS[1]
+
+
+def test_logs_the_time_of_each_try_but_no_text_or_key(caplog: pytest.LogCaptureFixture) -> None:
+    google = FakeGemini()
+    google.refusals = [USED_UP]
+    caplog.set_level("INFO", logger="episteme")
+
+    make(google).write("task", "secret paper", {})
+
+    assert f"{MODELS[0]} failed after 0 s" in caplog.text
+    assert f"{MODELS[1]} answered in 0 s" in caplog.text
+    assert "secret paper" not in caplog.text and "my-key" not in caplog.text
+
+
 def test_says_so_when_everything_is_used_up() -> None:
     google = FakeGemini()
     google.refusals = [USED_UP] * len(MODELS)

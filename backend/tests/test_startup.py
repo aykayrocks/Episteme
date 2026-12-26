@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from episteme.__main__ import main
+from episteme.__main__ import log_settings, main
 from episteme.config import get_database_path
 
 
@@ -24,3 +24,10 @@ def test_damaged_database_stops_startup_with_a_clear_message(
         main()
 
     assert "could not open its database" in str(stopped.value)
+
+
+def test_each_line_of_the_log_starts_with_the_time() -> None:
+    settings = log_settings()
+
+    assert all(one["fmt"].startswith("%(asctime)s") for one in settings["formatters"].values())
+    assert settings["loggers"]["episteme"]["level"] == "INFO"
