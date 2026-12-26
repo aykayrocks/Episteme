@@ -259,7 +259,8 @@ evaluation; development; technology; challenge; future direction; future perspec
 statistical analysis; data analysis; participant; article; technique; approach; design; quality;
 prediction accuracy; model comparison; performance evaluation; parameter; experiment; learning;
 high quality; sample size; mechanism; history; practice; knowledge; program; education; impact;
-plant; adult; age; gender; intervention; treatment; perception; risk factor; mediation; strategy
+plant; adult; age; gender; intervention; treatment; perception; risk factor; mediation; strategy;
+regression model; regression analysis; statistical model; machine learning model
 """
 
 # Continent, country, then its cities or the words that people use for it.

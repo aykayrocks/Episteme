@@ -1,18 +1,22 @@
 """Check the trends report with a small made-up topic, where we know the right counts."""
 
 from datetime import date
-from typing import Any
+from typing import Any, cast
 from urllib.parse import parse_qs
 
 import httpx2
 import pytest
 from fake_openalex import FakeOpenAlex
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session
 
-from episteme.openalex import TopicPaper
+from episteme.models import TrendReport
+from episteme.openalex import OpenAlex, Topic, TopicPaper
 from episteme.trends import Sample, find_change
+from episteme.trends_check import Checker
 from episteme.trends_count import PlaceFinder, Reader, find_names, make_thing, simplify
-from episteme.trends_ideas import find_open_questions
+from episteme.trends_ideas import Idea, Kind, find_combinations, find_open_questions
 
 THIS_YEAR = date.today().year
 
@@ -133,11 +137,12 @@ def test_a_preprint_and_its_article_count_once() -> None:
 
 
 class FakeTopic:
-    """OpenAlex with 20 papers in each period. Nobody uses interviews together with an LSTM."""
+    """OpenAlex with 20 papers in each period."""
 
     def __init__(self, website: FakeOpenAlex) -> None:
         self.website = website
         self.total = 100
+        self.with_idea = 0  # How many papers it finds when an idea is checked.
         website.answer = self.answer
 
     def answer(self) -> httpx2.Response:
@@ -145,7 +150,8 @@ class FakeTopic:
         request = self.website.requests[-1]
         asked = {name: one[0] for name, one in parse_qs(request.url.query.decode()).items()}
         if asked.get("group_by") == "publication_year":
-            each = self.total // 10
+            is_check = "title_and_abstract.search:(" in asked["filter"]
+            each = (self.with_idea if is_check else self.total) // 10
             years = [{"key": str(THIS_YEAR - n), "count": each} for n in range(10)]
             return httpx2.Response(200, json={"group_by": years})
         if "group_by" in asked:
@@ -154,8 +160,6 @@ class FakeTopic:
                 {"key": "unknown", "key_display_name": "unknown", "count": 50},
             ]
             return httpx2.Response(200, json={"group_by": groups})
-        if asked["select"] == "id":
-            return httpx2.Response(200, json={"meta": {"count": 2}, "results": []})
         first_year = int(asked["filter"].split("publication_year:")[1][:4])
         return httpx2.Response(200, json={"results": [_work(first_year, n) for n in range(20)]})
 
@@ -216,16 +220,129 @@ def test_makes_a_report(client: TestClient, topic: FakeTopic) -> None:
     assert [cell["count"] for cell in result["grid"]] == [0]
 
 
-def test_suggests_ideas_with_papers_behind_them(client: TestClient, topic: FakeTopic) -> None:
+def test_shows_an_idea_only_if_it_holds_in_all_of_openalex(
+    client: TestClient, topic: FakeTopic
+) -> None:
     result = client.post("/api/trends", json={"words": "clean air"}).json()["result"]
 
-    ideas = {(one["kind"], *one["names"]): one for one in result["ideas"]}
-    both = ideas["combination", "ethnography", "LSTM"]
-    assert both["counts"] == [50, 50]
-    assert both["in_openalex"] == 2
-    assert all(one["evidence"] for one in ideas.values() if one["counts"][0])
-    assert ideas["place", "Asia"]["counts"] == [0, 50]
+    # The papers name Kenya only. All of OpenAlex does not name the other continents either.
+    ideas = {one["names"][0]: one for one in result["ideas"]}
+    assert ideas.keys() == {"Asia", "Europe", "North America", "South America"}
+    assert ideas["Asia"]["counts"] == [0, 50]
+    assert ideas["Asia"]["in_openalex"] == 0
+    assert result["ideas_dropped"] == 0
     assert "unclear why teachers" in result["questions"][0]["quotes"][0]
+
+    topic.with_idea = 50
+    result = client.post("/api/trends", json={"words": "fresh air"}).json()["result"]
+
+    assert result["ideas"] == []
+    assert result["ideas_dropped"] == 4
+
+
+def test_a_failed_check_does_not_lose_the_report(client: TestClient, topic: FakeTopic) -> None:
+    def answer() -> httpx2.Response:
+        if "title_and_abstract.search:(" in topic.website.requests[-1].url.params["filter"]:
+            return httpx2.Response(429, text="daily_budget")
+        return topic.answer()
+
+    topic.website.answer = answer
+
+    result = client.post("/api/trends", json={"words": "clean air"}).json()["result"]
+
+    assert result["methods"]
+    assert result["ideas"] == []
+    assert result["ideas_unchecked"] == 4
+
+
+def test_a_report_from_before_the_check_is_made_again(
+    client: TestClient, engine: Engine, topic: FakeTopic
+) -> None:
+    id_ = client.post("/api/trends", json={"words": "clean air"}).json()["id"]
+    with Session(engine) as session:
+        report = session.get_one(TrendReport, id_)
+        new = ("ideas_dropped", "ideas_unchecked")
+        report.result = {name: value for name, value in report.result.items() if name not in new}
+        session.commit()
+
+    assert client.get(f"/api/trends/{id_}").json()["result"]["ideas_dropped"] is None
+    again = client.post("/api/trends", json={"words": "clean air"}).json()
+    assert again["id"] == id_
+    assert again["result"]["ideas_dropped"] == 0
+
+
+def test_a_pair_needs_similar_methods_that_are_used_with_the_theme() -> None:
+    """GRU and CNN go together with LSTM, and are used with children. LSTM is not."""
+    texts = [
+        *["An LSTM, a GRU and a CNN were trained on this data."] * 10,
+        *["A GRU and a CNN were tested on data of children."] * 6,
+        *["We visited the children at home and talked to them."] * 14,
+        *["Nothing much was found in any of these places."] * 10,
+    ]
+    lstm, gru, cnn, children = (make_thing([name]) for name in ("LSTM", "GRU", "CNN", "children"))
+
+    def find(texts: list[str]) -> list[Idea]:
+        reader = Reader([paper(number, text) for number, text in enumerate(texts)])
+        return find_combinations(
+            reader, reader.look_for([lstm, gru, cnn]), [*reader.look_for([children])]
+        )
+
+    (idea,) = find(texts)
+    assert idea.names == ["LSTM", "children"]
+    assert idea.similar == ["CNN", "GRU"]
+    assert idea.counts == (0, 6)
+    assert len(idea.quotes[idea.papers[0]]) == 1  # One sentence names both.
+
+    no_bridge = [text.replace("of children", "of trees") for text in texts]
+    assert find(no_bridge) == []
+
+
+class CountingOpenAlex:
+    """Gives fixed counts. A pair of things is written as "A+B"."""
+
+    def __init__(self, counts: dict[str, dict[str, int]]) -> None:
+        self.counts = counts
+
+    def count_topic(self, topic: Topic, by: str, things: Any = ()) -> dict[str, int]:
+        return self.counts["+".join(names[0] for names in things)]
+
+
+@pytest.mark.parametrize(
+    ("kind", "counts", "verdict"),
+    [
+        ("asked", {"A": {"2025": 40}}, "holds"),
+        ("asked", {"A": {"2025": 400}}, "dropped"),
+        # By chance, 200 * 300 / 1000 = 60 papers would have both.
+        ("combination", {"A": {"2025": 200}, "B": {"2025": 300}, "A+B": {"2025": 15}}, "holds"),
+        ("combination", {"A": {"2025": 200}, "B": {"2025": 300}, "A+B": {"2025": 16}}, "dropped"),
+        # Only 1 paper would have both by chance, so finding none says nothing.
+        ("combination", {"A": {"2025": 10}, "B": {"2025": 100}, "A+B": {}}, "dropped"),
+        ("new_method", {"A": {"2018": 2, "2025": 10}}, "holds"),
+        ("new_method", {"A": {"2018": 8, "2025": 10}}, "dropped"),
+        ("new_method", {"A": {"2025": 30}}, "dropped"),
+        # Half of the sample names a place, so about 500 of all papers do.
+        ("place", {"Africa": {"2025": 25}}, "holds"),
+        ("place", {"Africa": {"2025": 26}}, "dropped"),
+    ],
+)
+def test_checks_each_kind_of_idea(
+    kind: Kind, counts: dict[str, dict[str, int]], verdict: str
+) -> None:
+    openalex = cast(OpenAlex, CountingOpenAlex(counts))
+    checker = Checker(openalex, Topic("air", 2017, 2026), 1000, 100, recent_from=2023)
+    names = ["Africa"] if kind == "place" else ["A", "B"]
+    things = (make_thing(["A"]), make_thing(["B"]))
+
+    check = checker.check(Idea(kind, names, [], counts=(1, 50), things=things))
+
+    assert check.verdict == verdict
+
+
+def test_place_names_for_openalex_leave_out_us() -> None:
+    names = PlaceFinder().names_in("North America")
+
+    assert {"North America", "Mexico"} <= set(names)
+    assert not {"US", "U.S.", "USA"} & set(names)
 
 
 def test_the_same_topic_on_the_same_day_costs_nothing(

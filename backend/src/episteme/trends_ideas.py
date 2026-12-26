@@ -1,16 +1,17 @@
 """Suggesting where a research gap may be.
 
 An idea is a hint, never a promise: we have read only a sample of abstracts. So each one comes from
-something we can show, with the papers behind it:
+something we can show, with the papers behind it.
+trends_check.py then looks in all of OpenAlex, and drops the ideas that do not hold there:
 - asked: several papers say themselves that something is unknown or needs more research
-- combination: a method and a theme that are both common, but that no paper in the sample joins
+- combination: a method and a theme that are both common, but hardly ever in one paper, although
+  similar methods are used with that theme
 - new_method: a method that is still rare, and that only recent papers mention
 - place: a continent that few papers name
 """
 
 import re
 from dataclasses import dataclass, field
-from itertools import combinations
 from typing import Literal
 
 from episteme.trends_count import Country, Found, Reader, Thing, simplify
@@ -18,11 +19,14 @@ from episteme.trends_count import Country, Found, Reader, Thing, simplify
 Kind = Literal["asked", "combination", "new_method", "place"]
 
 MOST_ASKED = 6
-MOST_COMBINATIONS = 5
-MOST_NEW_METHODS = 4
+MOST_COMBINATIONS = 4
+MOST_NEW_METHODS = 3
 # If two things had nothing to do with each other, we would expect this many papers with both.
-# Finding none is then unlikely to be only chance (about 1 in 50).
-FEWEST_EXPECTED = 4
+FEWEST_EXPECTED = 3
+MOST_OF_EXPECTED = 0.15  # We look for pairs with at most this share of the expected papers.
+# How many similar methods must be mentioned with the theme, and in how many papers.
+FEWEST_SIMILAR = 2
+FEWEST_BRIDGE_PAPERS = 5
 FEWEST_PLACES = 50  # Papers that name a place. With fewer, a topic is not about places at all.
 RARE_PLACE = 0.05
 CONTINENTS = ("Africa", "Asia", "Europe", "North America", "South America")
@@ -79,10 +83,11 @@ class Idea:
     names: list[str]
     papers: list[int]  # The best evidence first.
     quotes: dict[int, list[str]] = field(default_factory=dict)
-    # For a combination, how many papers have the first and the second. For a place, how many papers
-    # name it and how many name any place. Otherwise only the first number is used.
+    # How many papers of the sample. For a combination: with both, and with the second one and a
+    # similar method. For a place: that name it, and that name any place. Otherwise only the first.
     counts: tuple[int, int] = (0, 0)
-    things: tuple[Thing, ...] = ()
+    things: tuple[Thing, ...] = ()  # What to look for in all of OpenAlex.
+    similar: list[str] = field(default_factory=list)  # Methods like the first one.
 
 
 def find_open_questions(reader: Reader, papers: set[int]) -> dict[int, list[str]]:
@@ -121,7 +126,7 @@ def find_asked(
         if len(quotes) >= 2:
             papers = sorted(quotes, key=lambda place: -reader.papers[place].year)
             count = (len(papers), 0)
-            ideas.append(Idea("asked", [one.thing.name], papers, quotes, count))
+            ideas.append(Idea("asked", [one.thing.name], papers, quotes, count, (one.thing,)))
     ideas.sort(key=lambda idea: -len(idea.papers))
     # The same sentences should not come back under another name.
     chosen: list[Idea] = []
@@ -136,34 +141,57 @@ def find_asked(
 def find_combinations(
     reader: Reader, methods: list[Found[Thing]], themes: list[Found[Thing]]
 ) -> list[Idea]:
-    """Find a common method and another common method or theme that no paper mentions together."""
+    """Find a common method that is hardly ever mentioned with a common theme or other method.
+
+    Many such pairs make no sense, like a telescope and a survey of teachers. So similar methods
+    must already be used with that theme. This is the idea behind "people who bought this also
+    bought that": if things like A go with B, then A may go with B too.
+    """
     methods = [one for one in methods if one.thing.name not in NOT_COMBINED]
-    pairs = [*combinations(methods, 2), *((one, two) for one in methods for two in themes)]
     total = len(reader.papers)
-    missing = [
-        (len(one.papers) * len(two.papers) / total, one, two)
-        for one, two in pairs
-        if len(one.papers) * len(two.papers) >= FEWEST_EXPECTED * total
-        and not one.papers & two.papers
-    ]
-    missing.sort(key=lambda found: -found[0])
-    ideas: list[Idea] = []
-    used: list[str] = []
-    for _, one, two in missing:
-        names = [one.thing.name, two.thing.name]
+    ideas: list[tuple[float, Idea]] = []
+    for method in methods:
+        similar = [one for one in methods if one is not method and _go_together(one, method, total)]
+        for other in [*themes, *methods]:
+            expected = len(method.papers) * len(other.papers) / total
+            both = len(method.papers & other.papers)
+            if other is method or expected < FEWEST_EXPECTED or both > MOST_OF_EXPECTED * expected:
+                continue
+            bridges = [one for one in similar if one is not other and one.papers & other.papers]
+            papers = set().union(*(one.papers & other.papers for one in bridges))
+            if len(bridges) < FEWEST_SIMILAR or len(papers) < FEWEST_BRIDGE_PAPERS:
+                continue
+            bridges.sort(key=lambda one: -len(one.papers & other.papers))
+            shown = _best(reader, papers, 5)
+            quotes = {}
+            for place in shown:
+                bridge = next(one for one in bridges if place in one.papers)
+                said = [reader.quote(place, one.thing) for one in (bridge, other)]
+                quotes[place] = list(dict.fromkeys(said))
+            idea = Idea(
+                kind="combination",
+                names=[method.thing.name, other.thing.name],
+                papers=shown,
+                quotes=quotes,
+                counts=(both, len(papers)),
+                things=(method.thing, other.thing),
+                similar=[one.thing.name for one in bridges[:3]],
+            )
+            ideas.append((expected, idea))
+    ideas.sort(key=lambda one: -one[0])
+    chosen: list[Idea] = []
+    for _, idea in ideas:
+        used = [name for one in chosen for name in one.names]
         # Show each method at most twice, or one of them would fill the whole list.
-        if any(used.count(name) >= (2 if name == names[0] else 1) for name in names):
-            continue
-        used += names
-        # Three papers with the one, and three with the other.
-        papers = [*_best(reader, one.papers, 3), *_best(reader, two.papers, 3)]
-        quotes = {
-            place: [reader.quote(place, one.thing if place in one.papers else two.thing)]
-            for place in papers
-        }
-        counts = (len(one.papers), len(two.papers))
-        ideas.append(Idea("combination", names, papers, quotes, counts, (one.thing, two.thing)))
-    return ideas[:MOST_COMBINATIONS]
+        if used.count(idea.names[0]) < 2 and idea.names[1] not in used:
+            chosen.append(idea)
+    return chosen[:MOST_COMBINATIONS]
+
+
+def _go_together(one: Found[Thing], two: Found[Thing], total: int) -> bool:
+    """Two methods are similar for us if papers mention them together more often than by chance."""
+    both = len(one.papers & two.papers)
+    return both >= 3 and both * total >= 2 * len(one.papers) * len(two.papers)
 
 
 def find_new_methods(reader: Reader, methods: list[Found[Thing]], recent: set[int]) -> list[Idea]:
@@ -174,7 +202,8 @@ def find_new_methods(reader: Reader, methods: list[Found[Thing]], recent: set[in
             papers = _best(reader, one.papers, 5)
             quotes = {place: [reader.quote(place, one.thing)] for place in papers}
             count = (len(one.papers), 0)
-            ideas.append(Idea("new_method", [one.thing.name], papers, quotes, count))
+            name = one.thing.name
+            ideas.append(Idea("new_method", [name], papers, quotes, count, (one.thing,)))
     return ideas[:MOST_NEW_METHODS]
 
 
