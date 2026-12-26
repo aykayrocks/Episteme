@@ -72,9 +72,12 @@ When you explore a topic under **Trends**:
    from a list, from the keywords that OpenAlex gives to papers, and from the abstracts themselves. A
    paper counts only if its own title or abstract has the words, so every count has a sentence behind it.
 4. `trends_ideas.py` suggests where a gap may be: questions that several authors call open, common
-   methods and themes that no paper joins, new methods, and continents that few papers name.
+   methods and themes that hardly any paper joins although similar methods are used there, new methods,
+   and continents that few papers name.
+5. `trends_check.py` looks for each idea in all papers that OpenAlex has on the topic. If it does not
+   hold there, or cannot be checked, the page does not show it.
 
-This uses no Gemini requests. It takes 8 to 13 OpenAlex requests, and the report is kept.
+This uses no Gemini requests. It takes about 10 to 30 OpenAlex requests, and the report is kept.
 
 **What goes to Google:** the text of the paper, and the profiles when you compare, only after you press the button. On a free key,
 Google may use that text to improve its products and people may read it, so do not send a paper that
@@ -200,6 +203,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/src/episteme/trends.py` | Makes a report about the trends in a topic |
 | `backend/src/episteme/trends_count.py` | Counts methods, datasets, themes and countries in many abstracts |
 | `backend/src/episteme/trends_ideas.py` | Suggests where a gap may be |
+| `backend/src/episteme/trends_check.py` | Checks each idea against all of OpenAlex |
 | `backend/src/episteme/trends_words.py` | The lists of names to look for |
 | `backend/src/episteme/links.py` | Finds the paper's ID in a link |
 | `backend/src/episteme/openalex.py` | Talks to OpenAlex |

@@ -268,6 +268,11 @@ class PlaceFinder:
         either = "|".join(map(re.escape, longest_first))
         self._pattern = re.compile(rf"(?<!\w)(?=[A-Z])(?:{either})(?![\w$])")
 
+    def names_in(self, continent: str) -> tuple[str, ...]:
+        """Names to search for in OpenAlex, which cannot tell "US" from "us"."""
+        names = [name for name, one in self._countries.items() if one.continent == continent]
+        return (continent, *(name for name in names if len(name) > 3 and name != "U.S."))
+
     def find(self, text: str) -> list[Country]:
         return [self._countries[name] for name in self._pattern.findall(text)]
 

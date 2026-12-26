@@ -8,6 +8,8 @@ import { TrendsPage } from './TrendsPage.tsx'
 const evidence = [{ paper: 0, quotes: ['We trained an LSTM.'] }]
 const row = { name: 'LSTM', count: 9, periods: [0, 1, 2, 3, 3], change: 'up' as const, evidence }
 
+const unchecked = { similar: [], in_openalex: null, expected: null, earlier: null }
+
 const report: TrendReport = {
   id: 4,
   words: 'clean air',
@@ -36,25 +38,32 @@ const report: TrendReport = {
       { first: 'interviews', second: 'ARIMA', count: 1, evidence },
     ],
     ideas: [
-      { kind: 'asked', names: ['dust'], counts: [2, 0], in_openalex: null, evidence },
+      { ...unchecked, kind: 'asked', names: ['dust'], counts: [2, 0], in_openalex: 45, evidence },
       {
+        ...unchecked,
         kind: 'combination',
         names: ['LSTM', 'dust'],
-        counts: [9, 8],
-        in_openalex: 0,
+        counts: [0, 8],
+        similar: ['GRU', 'ARIMA'],
+        in_openalex: 3,
+        expected: 40,
         evidence,
       },
-      { kind: 'place', names: ['Africa'], counts: [0, 60], in_openalex: null, evidence: [] },
+      { ...unchecked, kind: 'place', names: ['Africa'], counts: [0, 60], evidence: [] },
     ],
+    ideas_dropped: 4,
+    ideas_unchecked: 1,
     questions: evidence,
   },
 }
 
 let made: unknown[]
 let answer: () => Response
+let shown: TrendReport
 
 beforeEach(() => {
   made = []
+  shown = report
   answer = () => Response.json(report)
   window.location.hash = '#trends'
   vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
@@ -63,7 +72,7 @@ beforeEach(() => {
       made.push(JSON.parse(options.body as string))
       return Promise.resolve(answer())
     }
-    if (address === '/api/trends/4') return Promise.resolve(Response.json(report))
+    if (address === '/api/trends/4') return Promise.resolve(Response.json(shown))
     return Promise.resolve(Response.json([]))
   })
 })
@@ -106,7 +115,8 @@ test('words every idea as being about the papers analysed', async () => {
   showReport()
 
   expect(await screen.findByText('Open questions about dust')).toBeTruthy()
-  expect(screen.getByText(/none mentions both\. A search of all of OpenAlex found none/)).toBeTruthy()
+  expect(screen.getByText(/3 of the 1,234 papers on this topic do\. .* about 40\./)).toBeTruthy()
+  expect(screen.getByText(/8 mention dust with methods that often appear beside LSTM, such as GRU, ARIMA/)).toBeTruthy()
   expect(screen.getByText(/Of the 60 papers analysed .* none names one in Africa/)).toBeTruthy()
   expect(screen.getByText(/starting points, not proof/)).toBeTruthy()
 })
@@ -124,4 +134,19 @@ test('shows the papers behind two methods together', async () => {
   const opened = screen.getByRole('region', { name: 'LSTM with ARIMA' })
   expect(within(opened).getByText('We trained an LSTM.')).toBeTruthy()
   expect(within(opened).getByText(/1 of these 2 papers/)).toBeTruthy()
+})
+
+test('says what the check in all of OpenAlex did', async () => {
+  showReport()
+
+  expect(await screen.findByText(/looked for 7 ideas in all 1,234 papers.*left out 4/)).toBeTruthy()
+  expect(screen.getByText(/One more idea could not be checked, so it is not shown/)).toBeTruthy()
+})
+
+test('does not show unchecked method pairs from an older report', async () => {
+  shown = { ...report, result: { ...report.result, ideas_dropped: null } }
+  showReport()
+
+  expect(await screen.findByText(/explore “clean air” again/)).toBeTruthy()
+  expect(screen.queryByText('LSTM together with dust')).toBeNull()
 })

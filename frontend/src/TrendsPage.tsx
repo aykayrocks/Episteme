@@ -126,8 +126,8 @@ export function TrendsPage() {
         />
       )}
       <p className="facts">
-        This uses no Gemini requests. It takes about as much of your OpenAlex allowance as 13
-        searches. Opening a report again is free.
+        This uses no Gemini requests. It takes about as much of your OpenAlex allowance as 15
+        to 30 searches. Opening a report again is free.
       </p>
       {reports.length > 0 && (
         <>

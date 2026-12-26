@@ -20,6 +20,7 @@ from episteme.errors import SourceError, explain, refuse
 from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import TrendReport, now
 from episteme.openalex import OpenAlex, Topic, TopicPaper
+from episteme.trends_check import Check, Checker
 from episteme.trends_count import Found, PlaceFinder, Reader, Thing, find_names, simplify
 from episteme.trends_ideas import (
     Idea,
@@ -39,8 +40,6 @@ MOST_RARE = 20
 MOST_SHOWN = 8  # Papers behind each number.
 GRID_SIZE = 8
 MOST_QUESTIONS = 20
-# A combination that this many papers in all of OpenAlex have is no gap.
-KNOWN_COMBINATION = 10
 
 router = APIRouter(prefix="/api/trends")
 
@@ -73,8 +72,11 @@ class IdeaReply(BaseModel):
     kind: Kind
     names: list[str]
     counts: tuple[int, int]  # Explained in trends_ideas.py.
-    # For a combination: how many papers in all of OpenAlex mention both.
+    similar: list[str] = []
+    # Explained in trends_check.py. Reports from before we checked ideas do not have them all.
     in_openalex: int | None = None
+    expected: int | None = None
+    earlier: int | None = None
     evidence: list[Evidence]
 
 
@@ -112,6 +114,10 @@ class Result(BaseModel):
     papers_with_place: int
     grid: list[Cell]
     ideas: list[IdeaReply]
+    # How many ideas did not hold in all of OpenAlex, and how many we could not check. We show
+    # neither. None means that the report is from before we checked them.
+    ideas_dropped: int | None = None
+    ideas_unchecked: int = 0
     questions: list[Evidence]
 
 
@@ -182,7 +188,8 @@ def make_report(new: NewReport, request: Request) -> ReportReply:
     engine = request.app.state.engine
     with Session(engine) as session:
         for old in _same_reports(session, words, new):
-            if old.made_at.replace(tzinfo=UTC) > now() - KEEP_FOR:
+            is_checked = old.result.get("ideas_dropped") is not None
+            if is_checked and old.made_at.replace(tzinfo=UTC) > now() - KEEP_FOR:
                 return ReportReply.model_validate(old)
 
     last = date.today().year
@@ -214,7 +221,7 @@ def _same_reports(session: Session, words: str, new: NewReport) -> list[TrendRep
 
 
 def explore(openalex: OpenAlex, topic: Topic) -> Result:
-    """Make a report. OpenAlex gets 8 requests, and one more for each combination to check."""
+    """Make a report. OpenAlex gets 8 requests, and at most 25 more to check the ideas."""
     length = (topic.year_to - topic.year_from + 1) // PERIODS
     starts = range(topic.year_from, topic.year_to + 1, length)
     parts = [Topic(topic.words, start, start + length - 1, topic.field) for start in starts]
@@ -252,22 +259,14 @@ def explore(openalex: OpenAlex, topic: Topic) -> Result:
         recent, before = periods[3] | periods[4], periods[0] | periods[1]
 
         questions = find_open_questions(reader, recent)
-        pairs = find_combinations(reader, methods, themes)
-        known = list(
-            pool.map(
-                lambda idea: openalex.count_together(topic, [one.aliases for one in idea.things]),
-                pairs,
-            )
-        )
-        new_methods = find_new_methods(reader, methods, recent) if before else []
-
-    checked = sorted(zip(known, pairs, strict=True), key=lambda one: one[0])
-    ideas = [
-        *(_write_idea(one) for one in find_asked(reader, [*themes, *methods], questions)),
-        *(_write_idea(one, count) for count, one in checked if count <= KNOWN_COMBINATION),
-        *(_write_idea(one) for one in new_methods),
-        *(_write_idea(one) for one in find_places(reader, countries, place_quotes)),
-    ]
+        ideas = [
+            *find_asked(reader, [*themes, *methods], questions),
+            *find_combinations(reader, methods, themes),
+            *(find_new_methods(reader, methods, recent) if before else []),
+            *find_places(reader, countries, place_quotes),
+        ]
+        checker = Checker(openalex, topic, total, len(papers), parts[3].year_from)
+        checks = list(pool.map(checker.check, ideas))
 
     all_years = all_by_year.result()
     common = [one for one in methods if len(one.papers) >= 3]
@@ -310,7 +309,13 @@ def explore(openalex: OpenAlex, topic: Topic) -> Result:
         ],
         papers_with_place=len(set().union(*(one.papers for one in countries))),
         grid=sample.make_grid(common[:GRID_SIZE]),
-        ideas=ideas,
+        ideas=[
+            _write_idea(idea, check)
+            for idea, check in zip(ideas, checks, strict=True)
+            if check.verdict == "holds"
+        ],
+        ideas_dropped=sum(check.verdict == "dropped" for check in checks),
+        ideas_unchecked=sum(check.verdict == "unchecked" for check in checks),
         questions=[
             Evidence(paper=place, quotes=questions[place][:1])
             for place in sample.choose(set(questions), MOST_QUESTIONS)
@@ -404,12 +409,15 @@ def _different(themes: list[Found[Thing]]) -> list[Found[Thing]]:
     return chosen
 
 
-def _write_idea(idea: Idea, in_openalex: int | None = None) -> IdeaReply:
+def _write_idea(idea: Idea, check: Check) -> IdeaReply:
     return IdeaReply(
         kind=idea.kind,
         names=idea.names,
         counts=idea.counts,
-        in_openalex=in_openalex,
+        similar=idea.similar,
+        in_openalex=check.in_openalex,
+        expected=check.expected,
+        earlier=check.earlier,
         evidence=[
             Evidence(paper=place, quotes=idea.quotes[place]) for place in idea.papers[:MOST_SHOWN]
         ],

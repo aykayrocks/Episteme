@@ -27,6 +27,10 @@ export function TrendReportPage({ id }: { id: number }) {
 
   const { result } = report
   const { papers, periods } = result
+  // Older reports have method pairs that Episteme would not suggest any more.
+  const ideas = result.ideas.filter(
+    ({ kind }) => result.ideas_dropped !== null || kind !== 'combination',
+  )
   const first = result.years[0].year
   const last = result.years[result.years.length - 1].year
   return (
@@ -49,14 +53,12 @@ export function TrendReportPage({ id }: { id: number }) {
 
       <Section title="Where there may be a gap">
         <p className="facts">
-          These are starting points, not proof. Episteme found them by counting words in the{' '}
-          {papers.length} papers analysed, so some may make no sense for your topic. Before you
-          choose one, open its papers and search for newer work.
+          These are starting points, not proof. Episteme found them by counting words, so some may
+          make no sense for your topic. Before you choose one, open its papers and search for newer
+          work.
         </p>
-        {result.ideas.length === 0 && (
-          <p>Nothing stood out here. Try a broader topic, or look at the open questions below.</p>
-        )}
-        {result.ideas.map((idea) => (
+        <Checked result={result} words={report.words} />
+        {ideas.map((idea) => (
           <Idea key={idea.kind + idea.names.join()} idea={idea} result={result} />
         ))}
       </Section>
@@ -187,7 +189,7 @@ function Idea({ idea, result }: { idea: TrendIdea; result: Result }) {
           <EvidenceList
             evidence={idea.evidence}
             papers={result.papers}
-            count={idea.kind === 'combination' ? undefined : idea.counts[0]}
+            count={idea.kind === 'combination' ? idea.counts[1] : idea.counts[0]}
           />
         </details>
       )}
@@ -195,33 +197,75 @@ function Idea({ idea, result }: { idea: TrendIdea; result: Result }) {
   )
 }
 
-function describe({ kind, names, counts, in_openalex }: TrendIdea, result: Result) {
+/** What happened when Episteme looked for each idea in all of OpenAlex. */
+function Checked({ result, words }: { result: Result; words: string }) {
+  const { ideas, ideas_dropped: dropped, ideas_unchecked: unchecked } = result
+  if (dropped === null) {
+    return (
+      <p>
+        This report is from before Episteme checked its ideas in all of OpenAlex. To check them,{' '}
+        <a href="#trends">explore “{words}” again</a>.
+      </p>
+    )
+  }
+  const all = ideas.length + dropped
+  return (
+    <>
+      {all > 0 && (
+        <p>
+          Episteme looked for {all === 1 ? 'one idea' : `${all} ideas`} in all{' '}
+          {number(result.total)} papers on this topic.{' '}
+          {dropped === 0 ? 'All of them held up.' : `It left out ${dropped} that did not hold up.`}
+        </p>
+      )}
+      {unchecked > 0 && (
+        <p>
+          {unchecked === 1 ? 'One more idea' : `${unchecked} more ideas`} could not be checked, so{' '}
+          {unchecked === 1 ? 'it is' : 'they are'} not shown. Explore the topic again tomorrow.
+        </p>
+      )}
+      {ideas.length === 0 && (
+        <p>
+          Nothing is left to suggest. Try a broader topic, or look at what authors say is still
+          unknown.
+        </p>
+      )}
+    </>
+  )
+}
+
+const number = (value: number) => value.toLocaleString('en')
+
+function describe(idea: TrendIdea, result: Result) {
+  const { kind, names, counts, similar, in_openalex: found, expected, earlier } = idea
   const [one, two] = names
   const recent = result.periods[3].year_from
+  // Only reports from before the check have no number here.
+  const inAll = (what: string) =>
+    found === null
+      ? ''
+      : ` In all of OpenAlex, ${number(found)} of the ${number(result.total)} papers on this topic ${what}`
   if (kind === 'asked') {
     return {
       title: `Open questions about ${one}`,
-      reason: `Among the papers analysed, ${counts[0]} since ${recent} say that something about it is unknown or needs more research.`,
+      reason: `Among the papers analysed, ${counts[0]} since ${recent} say that something about it is unknown or needs more research.${inAll('mention it.')}`,
     }
   }
   if (kind === 'combination') {
-    const all =
-      in_openalex === 0
-        ? 'A search of all of OpenAlex found none for this topic and these years either.'
-        : `In all of OpenAlex, ${in_openalex} ${in_openalex === 1 ? 'paper on this topic mentions' : 'papers on this topic mention'} both in these years.`
     return {
       title: `${one} together with ${two}`,
-      reason: `Among the papers analysed, ${counts[0]} mention ${one} and ${counts[1]} mention ${two}, but none mentions both. ${all}`,
+      reason: `Papers on this topic rarely mention both.${inAll(`do. If the two had nothing to do with each other, it would be about ${number(expected ?? 0)}.`)} It may still be worth a look: among the papers analysed, ${counts[1]} mention ${two} with methods that often appear beside ${one}, such as ${similar.join(', ')}.`,
     }
   }
   if (kind === 'new_method') {
+    const before = earlier === 0 ? 'none' : `only ${number(earlier ?? 0)}`
     return {
       title: `Rare and recent here: ${one}`,
-      reason: `Only ${counts[0]} of the ${result.papers.length} papers analysed mention it, all since ${recent}.`,
+      reason: `Only ${counts[0]} of the ${result.papers.length} papers analysed mention it, all since ${recent}.${inAll(`mention it, ${before} of them from before ${recent}.`)}`,
     }
   }
   return {
     title: `Studies in ${one}`,
-    reason: `Of the ${counts[1]} papers analysed that name a country, ${counts[0] === 0 ? 'none names' : counts[0] === 1 ? 'only 1 names' : `only ${counts[0]} name`} one in ${one}.`,
+    reason: `Of the ${counts[1]} papers analysed that name a country, ${counts[0] === 0 ? 'none names' : counts[0] === 1 ? 'only 1 names' : `only ${counts[0]} name`} one in ${one}.${inAll('name one.')}`,
   }
 }
