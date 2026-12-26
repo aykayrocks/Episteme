@@ -96,6 +96,25 @@ button:disabled {
   min-width: 0;
 }
 
+.search-by {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.75rem 0 0;
+}
+
+.search-by legend {
+  float: left;
+  font-weight: inherit;
+  color: var(--quiet);
+}
+
+.search-by label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;

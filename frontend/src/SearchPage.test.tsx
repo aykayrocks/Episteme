@@ -140,6 +140,40 @@ test('says when it looked in abstracts too', async () => {
   expect(screen.queryByText(/must be in the title/)).toBeNull()
 })
 
+test('switches to a search by meaning and back', async () => {
+  const reply = { found_by: 'words', total: 1, has_more: false, papers: [paper] }
+  answers = [Response.json(reply), Response.json(reply), Response.json(reply)]
+  show()
+  search('why is city air bad')
+
+  fireEvent.click(await screen.findByRole('button', { name: /Search by meaning instead/ }))
+
+  expect(await screen.findByText(/closest in meaning/)).toBeTruthy()
+  expect(screen.getByRole('radio', { name: 'Meaning', checked: true })).toBeTruthy()
+  fireEvent.click(screen.getByRole('radio', { name: 'Words' }))
+  await screen.findByRole('button', { name: /Search by meaning instead/ })
+  expect(searches).toEqual([
+    '/api/search?q=why+is+city+air+bad&page=1',
+    '/api/search?q=why+is+city+air+bad&page=1&by=meaning',
+    '/api/search?q=why+is+city+air+bad&page=1',
+  ])
+})
+
+test('offers a search by words when the search by meaning fails', async () => {
+  const detail = { code: 'source_problem', message: 'OpenAlex has a problem right now.' }
+  answers = [
+    Response.json({ detail }, { status: 502 }),
+    Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] }),
+  ]
+  show()
+  fireEvent.click(screen.getByRole('radio', { name: 'Meaning' }))
+  search('air')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Search by words instead' }))
+
+  expect(await screen.findByText('Clean air')).toBeTruthy()
+})
+
 test('adds the next page below the first', async () => {
   answers = [
     Response.json({ found_by: 'words', total: 21, has_more: true, papers: [paper] }),

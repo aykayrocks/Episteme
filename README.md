@@ -23,6 +23,11 @@ React, port 5173  --->  FastAPI, port 8000 ---> SQLite, one file
 3. Otherwise it asks [OpenAlex](https://openalex.org), a free index of papers, and stores the papers.
 4. The backend replies in JSON, and the page shows the papers.
 
+You can search in two ways. **Words** finds papers that use your words. **Meaning** finds papers about
+the same thing, even if they use other words: "people who are bad at something think they are good at
+it" finds "Unskilled and unaware of it". OpenAlex does both, so Episteme needs no model of its own for
+this. [Decision 4](docs/decisions/0004-search-by-meaning.md) has the test behind that choice.
+
 An uploaded PDF stays on your computer until you ask for a profile. The backend reads its first two
 pages, looks for the paper's ID, and asks OpenAlex about that ID only.
 
@@ -133,6 +138,9 @@ because it is a script. On a Mac or Linux, type `npm`.
   those downloads takes about 1% of the key's free allowance for the day.
 - **Check your citations.** OpenAlex gives an author's name as one piece of text, so Episteme guesses
   which part is the family name. Some papers also have no volume or page numbers there.
+- **A search by meaning finds at most 50 papers.** The field, the author and the order apply only to
+  those 50. "Free PDF" leaves some out too. OpenAlex is sometimes too busy for this search. Searching
+  by words usually still works then.
 - **Trends read only titles and abstracts, in English.** A paper that mentions a method may not use
   it, and a dataset that is only in the full text is missed. A suggested gap is a starting point:
   Episteme never claims that nobody has studied something.

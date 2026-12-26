@@ -17,7 +17,10 @@ type Props = {
   onChoose: (changed: Partial<SearchForm>) => void
 }
 
-/** The order and the filters. They apply to every paper in OpenAlex, not only the ones shown. */
+/**
+ * The order and the filters. When searching by words they apply to every paper in OpenAlex. When
+ * searching by meaning, some of them apply only to the closest papers.
+ */
 export function SearchFilters({ form, onType, onChoose }: Props) {
   return (
     <div className="filters">

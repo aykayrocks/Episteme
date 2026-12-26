@@ -27,6 +27,7 @@ type Results = {
 
 const EMPTY_FORM: SearchForm = {
   words: '',
+  by: 'words',
   author: '',
   yearFrom: '',
   yearTo: '',
@@ -134,8 +135,19 @@ export function SearchPage() {
     if (results && wanted.words.trim()) search(wanted, 1)
   }
 
+  function switchTo(by: SearchForm['by']) {
+    const wanted = { ...(results?.form ?? form), by }
+    setForm(wanted)
+    if (wanted.words.trim()) search(wanted, 1)
+  }
+
   // Someone who has a key already can only wait when the allowance is used up.
   const needsKey = problem?.code === 'key_refused' || (problem?.code === 'limit_reached' && !hasKey)
+  // The other way to search may do better, or still work when this one does not.
+  const canSwitch =
+    results?.foundBy === 'words' ||
+    (form.by === 'meaning' && ['source_problem', 'not_in_demo'].includes(problem?.code ?? ''))
+  const other = !isBusy && canSwitch ? (form.by === 'words' ? 'meaning' : 'words') : null
   // Searching works without a key, so we ask for one only when the free searches run out.
   const showKeyForm = isKeyFormOpen || needsKey
 
@@ -150,12 +162,37 @@ export function SearchPage() {
             value={form.words}
             onChange={(event) => setForm({ ...form, words: event.target.value })}
             maxLength={2000}
-            placeholder="A topic, or a link to a paper"
+            placeholder={
+              form.by === 'meaning'
+                ? 'Describe it in your own words, or paste a paragraph'
+                : 'A topic, or a link to a paper'
+            }
           />
           <button type="submit" className="primary" disabled={isBusy || !form.words.trim()}>
             Search
           </button>
         </div>
+        <fieldset className="search-by">
+          <legend>Search by</legend>
+          <label>
+            <input
+              type="radio"
+              name="by"
+              checked={form.by === 'words'}
+              onChange={() => choose({ by: 'words' })}
+            />
+            Words
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="by"
+              checked={form.by === 'meaning'}
+              onChange={() => choose({ by: 'meaning' })}
+            />
+            Meaning
+          </label>
+        </fieldset>
         <SearchFilters
           form={form}
           onType={(changed) => setForm({ ...form, ...changed })}
@@ -183,6 +220,16 @@ export function SearchPage() {
         {problem && <p className="problem">{problem.message}</p>}
         {results && !isBusy && !problem && <Summary results={results} />}
       </div>
+
+      {other && (
+        <p>
+          <button type="button" className="link" onClick={() => switchTo(other)}>
+            {other === 'meaning'
+              ? 'Not what you meant? Search by meaning instead'
+              : 'Search by words instead'}
+          </button>
+        </p>
+      )}
 
       {showKeyForm ? (
         <KeyForm
@@ -247,6 +294,15 @@ export function SearchPage() {
 function Summary({ results }: { results: Results }) {
   if (results.total === 0) return <p>No papers found. Try fewer words or fewer filters.</p>
   if (results.foundBy === 'link') return <p>This is the paper your link points to.</p>
+  if (results.form.by === 'meaning') {
+    return (
+      <p>
+        These are the papers closest in meaning to your search, whatever words they use. Showing{' '}
+        {results.papers.length} of {results.total}. This search finds at most 50. For a longer list,
+        search by words.
+      </p>
+    )
+  }
   return (
     <p>
       {results.total.toLocaleString('en')} papers found for “{results.form.words.trim()}”. Showing
