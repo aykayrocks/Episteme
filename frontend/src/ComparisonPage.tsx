@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Quotes } from './AnswerText.tsx'
 import { listComparisons, Problem, type Comparison, type SharedItem } from './api.ts'
 import { FieldWarning } from './FieldWarning.tsx'
+import { SideBySide } from './SideBySide.tsx'
 
 // The names on the left must match TOPICS in the backend's compare.py.
 const TOPICS = {
@@ -14,7 +15,7 @@ const TOPICS = {
 
 type ComparedPaper = Comparison['result']['papers'][number]
 
-/** One finished comparison: a chart for each topic, with the quotes behind every bar. */
+/** One finished comparison: the papers side by side, then a chart for each topic with its quotes. */
 export function ComparisonPage({ id }: { id: number }) {
   const [comparison, setComparison] = useState<Comparison | null>(null)
   const [problem, setProblem] = useState('')
@@ -44,6 +45,8 @@ export function ComparisonPage({ id }: { id: number }) {
       <p>
         <a href="#compare">All comparisons</a>
       </p>
+      <FieldWarning papers={papers} />
+      <SideBySide papers={papers} />
       <h2>What these {papers.length} papers share</h2>
       <p>
         Each bar shows how many of the {papers.length} papers have something. Click a bar to see
@@ -56,17 +59,6 @@ export function ComparisonPage({ id }: { id: number }) {
         {model.includes('lite') &&
           ' This is Google’s simpler AI, because the better ones were busy or used up for today.'}
       </p>
-      <FieldWarning papers={papers} />
-      <details className="choices">
-        <summary>The {papers.length} papers</summary>
-        <ol>
-          {papers.map((paper) => (
-            <li key={paper.id}>
-              <PaperTitle paper={paper} />
-            </li>
-          ))}
-        </ol>
-      </details>
       {Object.entries(TOPICS).map(([name, { title, one }]) => (
         <Topic key={name} title={title} one={one} items={topics[name]} papers={papers} />
       ))}

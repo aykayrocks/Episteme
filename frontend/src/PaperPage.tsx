@@ -21,21 +21,7 @@ import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { MorePapers } from './MorePapers.tsx'
 import { PaperCard } from './PaperCard.tsx'
-
-// The names on the left must match PARTS in the backend's profile.py.
-const TITLES = {
-  research_question: 'Research question',
-  objective: 'Objective',
-  methodology: 'Methodology',
-  dataset: 'Dataset',
-  techniques: 'Techniques and algorithms',
-  evaluation: 'Evaluation',
-  findings: 'Findings',
-  limitations: 'Limitations',
-  future_work: 'Future work',
-  region: 'Region',
-  assumptions: 'Assumptions',
-}
+import { PART_TITLES } from './profileParts.ts'
 
 // Notes that are not saved yet, by paper, so that visiting another page does not lose them.
 const unsavedNotes = new Map<number, string>()
@@ -408,7 +394,7 @@ function ProfileParts({ paper: given, profile, onRemake, onChoosePdf }: PartsPro
           <HowToAddPdf paper={paper} onChoose={onChoosePdf} />
         </details>
       )}
-      {Object.entries(TITLES).map(([name, title]) => (
+      {Object.entries(PART_TITLES).map(([name, title]) => (
         <article key={name} className="answer">
           <h3>{title}</h3>
           <AnswerText answer={profile.answers[name]} paper={paper} isAbstract={isAbstract} />

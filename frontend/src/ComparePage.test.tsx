@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Comparison, Paper } from './api.ts'
+import type { Answer, Comparison, Paper, Profile } from './api.ts'
 import { CitedPapersPage } from './CitedPapersPage.tsx'
 import { ComparePage } from './ComparePage.tsx'
 import { ComparisonPage } from './ComparisonPage.tsx'
 import { LibraryProvider } from './LibraryProvider.tsx'
+import { PART_TITLES } from './profileParts.ts'
+import { SideBySide } from './SideBySide.tsx'
 
 function makePaper(id: number, title: string, change: Partial<Paper> = {}): Paper {
   return {
@@ -68,10 +70,23 @@ const comparison: Comparison = {
   },
 }
 
+function makeProfile(kind: Profile['source']['kind'], answers: Record<string, Answer>): Profile {
+  const nothing: Answer = { state: 'not_stated', text: '', quotes: [] }
+  const all = Object.fromEntries(Object.keys(PART_TITLES).map((part) => [part, nothing]))
+  return {
+    answers: { ...all, ...answers },
+    words: [],
+    suggestions: [],
+    source: { kind, is_partial: false },
+    model: 'gemini',
+  }
+}
+
 // A tiny backend. A paper gets a profile when the page asks for one. Nothing is saved.
 let papers: Paper[]
 let sent: string[]
 let limitAt: string
+let profiles: Record<number, Profile>
 
 beforeEach(() => {
   papers = [
@@ -80,6 +95,7 @@ beforeEach(() => {
   ]
   sent = []
   limitAt = ''
+  profiles = {}
   vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
     const method = options?.method ?? 'GET'
     if (method !== 'GET') sent.push(`${method} ${address} ${String(options?.body ?? '')}`.trim())
@@ -93,7 +109,8 @@ beforeEach(() => {
     }
     if (id) {
       const paper = papers.find((one) => one.id === id)
-      return Promise.resolve(Response.json({ paper, profile: null, questions: [] }))
+      const profile = profiles[id] ?? null
+      return Promise.resolve(Response.json({ paper, profile, questions: [] }))
     }
     if (address === '/api/papers') return Promise.resolve(Response.json([]))
     const listed = Number(address.match(/^\/api\/comparison-list\/(\d+)$/)?.[1])
@@ -210,6 +227,51 @@ test('shows the papers and quotes behind each bar', async () => {
   expect(within(bar).getByText('Its words: “ANOVA”')).toBeTruthy()
   expect(within(bar).getByText(/summary of it says “variance test”/)).toBeTruthy()
   expect(screen.getByText('Less explored here: 1 method found in only one paper')).toBeTruthy()
+})
+
+test('puts the profiles side by side, each answer with its quote', async () => {
+  profiles[1] = makeProfile('pdf', {
+    methodology: { state: 'found', text: 'Students kept a diary.', quotes: [quote] },
+    findings: { state: 'unconfirmed', text: '', quotes: [] },
+  })
+  profiles[2] = makeProfile('abstract', {})
+  show(<ComparisonPage id={4} />)
+
+  const table = await screen.findByRole('table')
+  const cells = (part: string) =>
+    within(within(table).getByRole('row', { name: new RegExp(`^${part}`) })).getAllByRole('cell')
+  expect(within(table).getAllByRole('columnheader').map((one) => one.textContent)).toEqual([
+    'Sleep2020',
+    'Memory2020 (abstract only)',
+  ])
+  const [first, second] = cells('Methodology')
+  expect(within(first).getByText('Students kept a diary.')).toBeTruthy()
+  expect(within(first).getByText('We used ANOVA.')).toBeTruthy()
+  expect(within(first).getByRole('link', { name: 'Page 3 of the PDF' })).toBeTruthy()
+  expect(second.textContent).toBe('Not stated in the abstract.')
+  expect(cells('Findings')[0].textContent).toContain('Not confirmed.')
+  expect(sent).toEqual([])
+})
+
+test('shows only the chosen papers, but never fewer than two', async () => {
+  papers = [...papers, makePaper(3, 'Dreams')]
+  profiles[1] = makeProfile('pdf', {})
+  const three = [1, 2, 3].map((id) => ({
+    ...comparison.result.papers[0],
+    id,
+    title: ['Sleep', 'Memory', 'Dreams'][id - 1],
+  }))
+  render(<SideBySide papers={three} />)
+
+  // Papers 2 and 3 have lost their profile.
+  expect(await screen.findAllByText(/No profile any more/)).toHaveLength(2)
+  fireEvent.click(screen.getByLabelText('Memory'))
+
+  expect(screen.getAllByRole('columnheader')).toHaveLength(2)
+  expect(screen.queryByRole('link', { name: 'Memory' })).toBeNull()
+  expect(screen.getByLabelText<HTMLInputElement>('Sleep').disabled).toBe(true)
+  fireEvent.click(screen.getByLabelText('Memory'))
+  expect(screen.getAllByRole('columnheader')).toHaveLength(3)
 })
 
 test('can try again when the backend starts late', async () => {
