@@ -19,10 +19,16 @@ import { listTags, useLibrary } from './library.ts'
 import { ReadingProgress } from './ReadingProgress.tsx'
 import { useKeepFocus } from './useKeepFocus.ts'
 
-type Props = { paper: Paper; titleId: string; onRemoved?: () => void }
+type Props = {
+  paper: Paper
+  titleId: string
+  /** In a list, a box in front of the paper does this instead. */
+  canCompare?: boolean
+  onRemoved?: () => void
+}
 
 /** The buttons under a paper: save it, remove it, organise it and cite it. */
-export function PaperActions({ paper, titleId, onRemoved }: Props) {
+export function PaperActions({ paper, titleId, canCompare, onRemoved }: Props) {
   const { papers, collections, reload } = useLibrary()
   const [open, setOpen] = useState<'collections' | 'tags' | 'citation' | null>(null)
   const [isBusy, setIsBusy] = useState(false)
@@ -100,16 +106,18 @@ export function PaperActions({ paper, titleId, onRemoved }: Props) {
           </button>
         )}
         {/* A paper can be compared without being saved. */}
-        <button
-          type="button"
-          className="small"
-          aria-describedby={titleId}
-          aria-pressed={paper.is_listed}
-          disabled={isBusy}
-          onClick={compare}
-        >
-          Compare
-        </button>
+        {canCompare && (
+          <button
+            type="button"
+            className="small"
+            aria-describedby={titleId}
+            aria-pressed={paper.is_listed}
+            disabled={isBusy}
+            onClick={compare}
+          >
+            Compare
+          </button>
+        )}
         <button
           type="button"
           className="small"

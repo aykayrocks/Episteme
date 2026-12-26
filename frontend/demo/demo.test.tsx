@@ -98,8 +98,22 @@ test('a visitor can compare the papers on the list', async () => {
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: 'Compare 3 papers' }))
   await waitFor(() => expect(window.location.hash).toMatch(/^#comparison\//))
+  fireEvent.click(await screen.findByRole('button', { name: 'What they share' }))
   const heading = await screen.findByRole('heading', { name: 'What these 3 papers share' })
   expect(within(heading.parentElement!).getAllByText(/Long Short-Term Memory/).length).toBeGreaterThan(0)
+})
+
+test('a visitor can save a possible gap and find it in My papers', async () => {
+  window.location.hash = '#gaps'
+  render(<App />)
+  const [save] = await screen.findAllByRole('button', { name: /^Save for later: / })
+  const title = save.getAttribute('aria-label')!.replace('Save for later: ', '')
+  fireEvent.click(save)
+  await screen.findByRole('button', { name: `Save for later: ${title}`, pressed: true })
+
+  window.location.hash = '#my-papers'
+  fireEvent.click(await screen.findByRole('button', { name: 'Saved gaps' }))
+  expect(await screen.findByRole('heading', { name: title })).toBeTruthy()
 })
 
 test('the quotes on the first pages are really in the text of the paper', async () => {

@@ -1,6 +1,7 @@
 import type { Paper } from './api.ts'
 
-export type View = 'all' | 'reading' | 'finished' | 'pdfs' | 'methods' | number // A number is the ID of a collection.
+// A number is the ID of a collection.
+export type View = 'all' | 'reading' | 'finished' | 'pdfs' | 'methods' | 'gaps' | number
 
 export type Order = 'saved' | 'newest' | 'cited' | 'title'
 

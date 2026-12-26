@@ -1,4 +1,4 @@
-import type { Collection, Comparison, Paper, ProfileReply, SearchReply } from '../src/api.ts'
+import type { Collection, Comparison, Gap, Paper, ProfileReply, SavedGap, SearchReply } from '../src/api.ts'
 import { loadTexts, loadTrends, samples, type SamplePaper } from './samples.ts'
 
 // Stands in for the Python backend. It answers the same requests, from recorded samples, and keeps
@@ -66,6 +66,7 @@ export function createBackend() {
   const usages = new Map<number, Usage>()
   let collections: Collection[] = []
   let comparisons: Comparison[] = [samples.comparison]
+  let gaps: SavedGap[] = []
   let hasTrends = true
   // Later numbers must not meet the ID of a recorded comparison.
   let clock = samples.comparison.id
@@ -312,6 +313,16 @@ export function createBackend() {
     },
     'DELETE /api/comparisons/:id': ({ ids: [id] }) => {
       comparisons = comparisons.filter((one) => one.id !== id)
+      return null
+    },
+    'GET /api/gaps': () => gaps,
+    'POST /api/gaps': ({ body }) => {
+      const gap = { ...(body as Gap), id: ++clock }
+      gaps = [gap, ...gaps]
+      return gap
+    },
+    'DELETE /api/gaps/:id': ({ ids: [id] }) => {
+      gaps = gaps.filter((one) => one.id !== id)
       return null
     },
     'GET /api/trends': async () => {

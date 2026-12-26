@@ -181,6 +181,17 @@ export type Collection = {
   description: string | null
 }
 
+/** A possible gap that the user saved. It must match the Gap class in the backend's gaps.py. */
+export type Gap = {
+  title: string
+  why: string
+  question: string
+  comparison_id: number
+  proof: { paper_id: number; title: string; quotes: Quote[] }[]
+}
+
+export type SavedGap = Gap & { id: number }
+
 export type SearchReply = {
   found_by: 'words' | 'link'
   total: number
@@ -367,6 +378,13 @@ export const comparePapers = (paperIds: number[]) =>
 
 export const deleteComparison = (id: number) =>
   ask<null>(`/api/comparisons/${id}`, { method: 'DELETE' })
+
+/** The newest first. */
+export const listGaps = () => ask<SavedGap[]>('/api/gaps')
+
+export const saveGap = (gap: Gap) => ask<SavedGap>('/api/gaps', withJson('POST', gap))
+
+export const forgetGap = (id: number) => ask<null>(`/api/gaps/${id}`, { method: 'DELETE' })
 
 export const listTrendReports = () => ask<TrendReportLine[]>('/api/trends')
 

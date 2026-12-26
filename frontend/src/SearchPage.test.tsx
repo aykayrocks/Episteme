@@ -77,7 +77,7 @@ function show() {
 }
 
 function search(words: string) {
-  fireEvent.change(screen.getByLabelText('What do you want to explore?'), {
+  fireEvent.change(screen.getByLabelText('What do you want to find out?'), {
     target: { value: words },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Search' }))
@@ -89,9 +89,9 @@ test('shows the papers it finds, with a warning on a withdrawn one', async () =>
 
   search('air & noise')
 
-  expect((await screen.findByRole('link', { name: 'Clean air' })).getAttribute('href')).toBe(
-    paper.url,
-  )
+  const title = await screen.findByRole('link', { name: 'Clean air' })
+  expect(title.getAttribute('href')).toBe('#paper/1')
+  expect(screen.getByText('Website of the paper').getAttribute('href')).toBe(paper.url)
   expect(screen.getByText('A. One, B. Two, C. Three and 1 more · 2020 · Air Journal')).toBeTruthy()
   expect(screen.getByText(/Retracted/)).toBeTruthy()
   expect(searches).toEqual(['/api/search?q=air+%26+noise&page=1'])
@@ -101,13 +101,13 @@ test('compares a paper without saving it', async () => {
   answers = [Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] })]
   show()
   search('air')
-  fireEvent.click(await screen.findByRole('button', { name: 'Compare' }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Compare' }))
 
-  const compare = await screen.findByRole('button', { name: 'Compare', pressed: true })
-  expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
+  const compare = await screen.findByRole('checkbox', { name: 'Compare', checked: true })
+  expect(screen.getByText('Save, cite and more')).toBeTruthy()
   fireEvent.click(compare)
 
-  expect(await screen.findByRole('button', { name: 'Compare', pressed: false })).toBeTruthy()
+  expect(await screen.findByRole('checkbox', { name: 'Compare', checked: false })).toBeTruthy()
 })
 
 test('searches again when the user picks an order or a filter', async () => {

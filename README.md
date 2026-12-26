@@ -9,7 +9,11 @@ each with a quote that Episteme has looked up in the paper, plus your questions,
 methodologies. You can also compare up to 15 papers, saved or not: side by side in a
 table, and with charts of the methods, datasets, measures, regions and assumptions they share. My
 papers also has tags, a reading list with your progress, and citation export for Word, Zotero and
-LaTeX. Trends shows how a topic changes over the years, and where a research gap may be.
+LaTeX. The last step, Gaps, shows what never meets in the papers you compared, what their authors call
+unknown, and how a whole topic changes over the years.
+
+The page has four steps: **Question**, **Papers**, **Compare** and **Gaps**. What you keep is in **My
+papers**. A paper opens in a panel at the side, so you keep your place in the list.
 
 ## How it fits together
 
@@ -60,7 +64,7 @@ When you ask for a profile:
 
 When you compare papers:
 
-1. Press **Compare** under any paper to put it on the comparison list. It works like a shopping
+1. Tick the box in front of any paper to put it on the comparison list. It works like a shopping
    basket: nothing on it goes into My papers unless you save it.
 2. If the papers are from different fields, the page warns you. You can still go on.
 3. Each paper needs a profile. Finished profiles are used again, so they cost nothing. The page says
@@ -74,16 +78,24 @@ When you compare papers:
    "ANOVA" and "analysis of variance".
 5. `compare.py` looks up those words in each paper and does the counting. Click a bar in the chart to
    see the papers and quotes behind it.
-6. Above the charts, `SideBySide.tsx` puts the profiles in a table: a column for each paper and a row
+6. `GapMap.tsx` draws a map: two kinds of things, such as methods and measures, and how many papers
+   have both. A box is a possible gap only when every paper with one of the two is clear about the
+   other. If a paper says nothing about it, the box shows "?".
+7. Under **Side by side**, `SideBySide.tsx` puts the profiles in a table: a column for each paper and a row
    for each part, with its quotes. It uses the profiles as they are now, so it costs no request. If
    you remove a paper from My papers, its profile goes too, and its column says so.
 
 A count is only about the papers you picked, never about a whole field.
 
+**Gaps** starts from your newest comparison. `findGaps.ts` lists things that several papers have, but
+never together, with quotes. Below them are the limits and next steps that the authors name themselves.
+This uses no request. A click looks for a gap in all of OpenAlex, and that takes one search. You can save
+a gap, and find it again in My papers.
+
 When you export citations, `citations.py` writes them from what OpenAlex says about each paper. The
 AI has no part in it, because it could make up a page number.
 
-When you explore a topic under **Trends**:
+When you explore a topic under **Gaps**, **In the whole field** (the code calls this Trends):
 
 1. OpenAlex counts all papers about the topic for each year and each country.
 2. `trends.py` asks OpenAlex for up to 1,000 abstracts: the 200 best matches from each of five
@@ -230,6 +242,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/src/episteme/profile.py` | Makes profiles and answers questions |
 | `backend/src/episteme/compare.py` | Compares papers and counts what they share |
 | `backend/src/episteme/compare_list.py` | The comparison list |
+| `backend/src/episteme/gaps.py` | Keeps the gaps that the user saved |
 | `backend/src/episteme/trends.py` | Makes a report about the trends in a topic |
 | `backend/src/episteme/trends_count.py` | Counts methods, datasets, themes and countries in many abstracts |
 | `backend/src/episteme/trends_ideas.py` | Suggests where a gap may be |
@@ -244,8 +257,13 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/src/episteme/migrations/` | Numbered changes to the table structure |
 | `backend/training/` | Prepares the sentences that our own model will learn from. Not part of the program |
 | `backend/tests/` | Backend tests |
-| `frontend/src/App.tsx` | The page |
-| `frontend/src/SearchPage.tsx` | The search box and the results |
+| `frontend/src/App.tsx` | The four steps at the top, and which page is open |
+| `frontend/src/index.css` | How everything looks, in light and dark |
+| `frontend/src/SearchPage.tsx` | The first two steps: the question, and the papers |
+| `frontend/src/SearchPreview.tsx` | The example next to the question |
+| `frontend/src/PaperPick.tsx`, `PickedPapers.tsx` | The box to tick for a paper, and the bar that counts them |
+| `frontend/src/PaperPanel.tsx` | The panel at the side that a paper opens in |
+| `frontend/src/ExplainedText.tsx`, `words.ts` | Difficult words, with their meaning on a click |
 | `frontend/src/SearchBy.tsx` | The choice between words and meaning, with its explanations |
 | `frontend/src/SearchFilters.tsx` | The order and the filters of a search |
 | `frontend/src/LibraryPage.tsx` | My papers: everything the user saved |
@@ -255,7 +273,10 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/CitedPapersPage.tsx` | Pick from the papers that a paper cites |
 | `frontend/src/MorePapers.tsx`, `KeyForm.tsx` | Ask for the user's own free keys |
 | `frontend/src/FieldWarning.tsx`, `fields.ts` | Warn when papers are from different fields |
-| `frontend/src/ComparisonPage.tsx` | The charts of one comparison |
+| `frontend/src/ComparisonPage.tsx` | One comparison: the map, side by side, and what the papers share |
+| `frontend/src/GapMap.tsx`, `findGaps.ts` | The map of gaps, and the rules for what counts as one |
+| `frontend/src/GapsPage.tsx`, `Proof.tsx` | Possible gaps, each with its quotes |
+| `frontend/src/SavedGaps.tsx` | The saved gaps in My papers |
 | `frontend/src/TrendsPage.tsx`, `TrendReportPage.tsx` | Choose a topic, and the report about it |
 | `frontend/src/TrendCharts.tsx`, `TrendEvidence.tsx` | The charts of a report, and the papers behind them |
 | `frontend/src/FreePdfPage.tsx` | Opens a free PDF, or explains that its website is down |

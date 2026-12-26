@@ -13,6 +13,7 @@ from episteme import (
     compare,
     compare_list,
     full_text,
+    gaps,
     health,
     keys,
     library,
@@ -77,6 +78,7 @@ def create_app(
     app.include_router(profile.router)
     app.include_router(compare.router)
     app.include_router(compare_list.router)
+    app.include_router(gaps.router)
     app.include_router(trends.router)
     app.include_router(user_keys.router)
     return app

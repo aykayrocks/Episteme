@@ -67,7 +67,6 @@ export function TrendsPage() {
 
   return (
     <>
-      <h2>Trends and possible gaps</h2>
       <p>
         See how a topic changes over the years, which methods are common or rare, and what authors
         say is still unknown.

@@ -1,0 +1,136 @@
+import type { Comparison, Gap, Quote, SharedItem } from './api.ts'
+import type { Topic } from './topics.ts'
+
+export type Compared = Comparison['result']
+
+/**
+ * What the papers say about two things together, such as a method and a region.
+ *
+ * "papers": some papers have both. "open": no paper has both, although one of the two is in several
+ * papers. "unclear": a paper has one of them, and nothing was found in it about the other topic, so it
+ * may have both. "nothing": each is in one paper only, so it means little that they never meet.
+ */
+export type Meeting = { state: 'papers' | 'open' | 'unclear' | 'nothing'; paperIds: number[] }
+
+const papersOf = (items: SharedItem[]) =>
+  new Set(items.flatMap((item) => item.mentions.map((mention) => mention.paper_id)))
+
+export function meet(
+  result: Compared,
+  [topic, one]: [Topic, SharedItem],
+  [otherTopic, other]: [Topic, SharedItem],
+): Meeting {
+  const [withOne, withOther] = [papersOf([one]), papersOf([other])]
+  const paperIds = [...withOne].filter((id) => withOther.has(id))
+  if (paperIds.length > 0) return { state: 'papers', paperIds }
+  const [known, otherKnown] = [papersOf(result.topics[topic]), papersOf(result.topics[otherTopic])]
+  const isUnclear =
+    [...withOne].some((id) => !otherKnown.has(id)) || [...withOther].some((id) => !known.has(id))
+  if (isUnclear) return { state: 'unclear', paperIds }
+  return { state: withOne.size > 1 || withOther.size > 1 ? 'open' : 'nothing', paperIds }
+}
+
+/** The quotes of some papers about some things, one entry for each paper. */
+export function collectProof(result: Compared, items: SharedItem[], paperIds?: number[]) {
+  const proof: Gap['proof'] = []
+  for (const { id, title } of result.papers) {
+    if (paperIds && !paperIds.includes(id)) continue
+    const quotes = new Map<string, Quote>()
+    for (const mention of items.flatMap((item) => item.mentions)) {
+      if (mention.paper_id !== id) continue
+      // The quotes prove a whole answer, so some of them can be about something else.
+      const words = mention.words.toLowerCase()
+      const exact = mention.quotes.filter(({ text }) => text.toLowerCase().includes(words))
+      for (const quote of exact.length > 0 ? exact : mention.quotes) quotes.set(quote.text, quote)
+    }
+    if (quotes.size > 0) proof.push({ paper_id: id, title, quotes: [...quotes.values()] })
+  }
+  return proof
+}
+
+/** How to say that papers have one of these things, and what to ask when two of them never meet. */
+type Pair = {
+  topics: [Topic, Topic]
+  title: (one: string, other: string) => string
+  question: (one: string, other: string) => string
+}
+
+const PAIRS: Pair[] = [
+  {
+    topics: ['techniques', 'datasets'],
+    title: (one, other) => `${one} with ${other}`,
+    question: (one, other) => `What would ${one} show when it is used with ${other}?`,
+  },
+  {
+    topics: ['techniques', 'regions'],
+    title: (one, other) => `${one} with data from ${other}`,
+    question: (one, other) => `Would ${one} give similar results with data from ${other}?`,
+  },
+  {
+    topics: ['datasets', 'regions'],
+    title: (one, other) => `${one}, studied in ${other}`,
+    question: (one, other) => `Would a study of ${one} find the same in ${other}?`,
+  },
+  {
+    topics: ['techniques', 'metrics'],
+    title: (one, other) => `${one}, judged by ${other}`,
+    question: (one, other) => `How good is ${one} when it is judged by ${other}?`,
+  },
+]
+
+const HAS: Record<Topic, string> = {
+  techniques: 'use',
+  datasets: 'study',
+  metrics: 'measure',
+  regions: 'have data from',
+  assumptions: 'assume',
+}
+
+// More would only be a longer list of combinations that nobody chose.
+const MOST_GAPS = 5
+// Without this, one popular method would be in every gap.
+const MOST_FOR_ONE = 2
+
+/** A gap, and the words that look for it in all of OpenAlex. */
+export type FoundGap = Gap & { words: string }
+
+/** Things that several papers have, but never together. The most common things come first. */
+export function findGaps({ id, result }: Comparison): FoundGap[] {
+  const found = PAIRS.flatMap((pair) => {
+    const [topic, otherTopic] = pair.topics
+    return result.topics[topic].flatMap((one) =>
+      result.topics[otherTopic]
+        .filter((other) => meet(result, [topic, one], [otherTopic, other]).state === 'open')
+        .map((other) => ({ pair, one, other })),
+    )
+  })
+  const size = ({ one, other }: (typeof found)[number]) =>
+    one.mentions.length + other.mentions.length
+  const used = new Map<string, number>()
+  const chosen = found
+    .toSorted((a, b) => size(b) - size(a))
+    .filter(({ one, other }) => {
+      const names = [one.name, other.name]
+      if (names.some((name) => (used.get(name) ?? 0) >= MOST_FOR_ONE)) return false
+      for (const name of names) used.set(name, (used.get(name) ?? 0) + 1)
+      return true
+    })
+    .slice(0, MOST_GAPS)
+  return chosen.map(({ pair, one, other }) => ({
+    title: pair.title(one.name, other.name),
+    why:
+      `Among the ${result.papers.length} papers analysed, ` +
+      `${count(one, pair.topics[0])}, and ${count(other, pair.topics[1])}. ` +
+      'In none of them did Episteme find both.',
+    question: pair.question(one.name, other.name),
+    comparison_id: id,
+    proof: collectProof(result, [one, other]),
+    words: `${one.name} ${other.name}`,
+  }))
+}
+
+function count({ name, mentions }: SharedItem, topic: Topic): string {
+  // "have" and "use" lose their s only when several papers do it.
+  if (mentions.length > 1) return `${mentions.length} ${HAS[topic]} ${name}`
+  return `1 ${topic === 'regions' ? 'has data from' : `${HAS[topic].split(' ')[0]}s`.replace('studys', 'studies')} ${name}`
+}

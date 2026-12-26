@@ -39,7 +39,7 @@ export function SideBySide({ papers }: { papers: ComparedPaper[] }) {
 
   return (
     <section aria-labelledby="side-by-side">
-      <h2 id="side-by-side">Side by side</h2>
+      <h2 className="page-title" id="side-by-side">Side by side</h2>
       <p>
         Read across a row to see how the papers differ. An AI wrote the answers, and it can
         misunderstand a paper. Open the quotes under an answer to check it in the paper’s own words.

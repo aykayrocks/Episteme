@@ -1,53 +1,59 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Quotes } from './AnswerText.tsx'
-import { listComparisons, makerOf, Problem, type Comparison, type SharedItem } from './api.ts'
+import { makerOf, type Comparison, type SharedItem } from './api.ts'
 import { FieldWarning } from './FieldWarning.tsx'
+import { GapMap } from './GapMap.tsx'
 import { SideBySide } from './SideBySide.tsx'
-
-// The names on the left must match TOPICS in the backend's compare.py.
-const TOPICS = {
-  techniques: { title: 'Methods and algorithms', one: 'method' },
-  datasets: { title: 'Datasets and what was studied', one: 'dataset' },
-  metrics: { title: 'How results were measured', one: 'measure' },
-  regions: { title: 'Regions', one: 'region' },
-  assumptions: { title: 'Assumptions', one: 'assumption' },
-}
+import { Tabs } from './Tabs.tsx'
+import { TOPICS, type Topic as TopicName } from './topics.ts'
+import { useComparison } from './useComparison.ts'
 
 type ComparedPaper = Comparison['result']['papers'][number]
 
-/** One finished comparison: the papers side by side, then a chart for each topic with its quotes. */
-export function ComparisonPage({ id }: { id: number }) {
-  const [comparison, setComparison] = useState<Comparison | null>(null)
-  const [problem, setProblem] = useState('')
+const VIEWS = { map: 'Map of gaps', side: 'Side by side', shared: 'What they share' }
+type View = keyof typeof VIEWS
 
-  useEffect(() => {
-    let isOpen = true
-    listComparisons()
-      .then((all) => {
-        if (!isOpen) return
-        const found = all.find((one) => one.id === id)
-        if (found) setComparison(found)
-        else setProblem('This comparison no longer exists.')
-      })
-      .catch((error: unknown) => {
-        if (isOpen) setProblem(error instanceof Problem ? error.message : 'Something went wrong.')
-      })
-    return () => {
-      isOpen = false
-    }
-  }, [id])
+/** One finished comparison, seen in three ways. None of them uses a Gemini request. */
+export function ComparisonPage({ id }: { id: number }) {
+  const { comparison, problem } = useComparison(id)
+  const [view, setView] = useState<View>('map')
 
   if (!comparison) return problem ? <p className="problem">{problem}</p> : <p role="status">Loading…</p>
 
-  const { papers, topics, model } = comparison.result
+  const { papers } = comparison.result
   return (
     <>
       <p>
         <a href="#compare">All comparisons</a>
       </p>
+      <Tabs label="How to see this comparison" names={VIEWS} value={view} onChoose={setView} />
       <FieldWarning papers={papers} />
-      <SideBySide papers={papers} />
-      <h2>What these {papers.length} papers share</h2>
+      {view === 'map' && (
+        <section>
+          <h2 className="page-title">Where your papers are, and where they aren’t</h2>
+          <p>Click any box to see the proof.</p>
+          <GapMap result={comparison.result} />
+        </section>
+      )}
+      {view === 'side' && <SideBySide papers={papers} />}
+      {view === 'shared' && <Shared result={comparison.result} />}
+      <p className="row next">
+        <a className="button primary" href={`#gaps/${id}`}>
+          Next: possible gaps
+        </a>
+        <a className="button" href="#papers">
+          Find more papers
+        </a>
+      </p>
+    </>
+  )
+}
+
+/** A chart for each topic. Each bar opens, to show its papers and quotes. */
+function Shared({ result: { papers, topics, model } }: { result: Comparison['result'] }) {
+  return (
+    <section>
+      <h2 className="page-title">What these {papers.length} papers share</h2>
       <p>
         Each bar shows how many of the {papers.length} papers have something. Click a bar to see
         which papers, and their own words.
@@ -59,10 +65,10 @@ export function ComparisonPage({ id }: { id: number }) {
         {model.includes('lite') &&
           ' This is Google’s simpler AI, because the better ones were busy or used up for today.'}
       </p>
-      {Object.entries(TOPICS).map(([name, { title, one }]) => (
-        <Topic key={name} title={title} one={one} items={topics[name]} papers={papers} />
+      {(Object.keys(TOPICS) as TopicName[]).map((name) => (
+        <Topic key={name} {...TOPICS[name]} items={topics[name]} papers={papers} />
       ))}
-    </>
+    </section>
   )
 }
 
