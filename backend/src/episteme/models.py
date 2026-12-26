@@ -91,8 +91,8 @@ class Paper(Base):
     # When the status last changed. It decides the order of the reading list.
     reading_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    # Set for every paper in My papers. Uploading a PDF under Find papers, or adding the paper to a
-    # collection, also sets it. Papers without it are cleared out when nothing needs them.
+    # Set for every paper in My papers. Adding a PDF, except for a comparison, or adding the paper
+    # to a collection, also sets it. Papers without it are cleared out when nothing needs them.
     bookmarked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set while the paper is on the comparison list (see compare_list.py), saved or not.
     listed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

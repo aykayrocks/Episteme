@@ -26,9 +26,12 @@ React, port 5173  --->  FastAPI, port 8000 ---> SQLite, one file
 An uploaded PDF stays on your computer until you ask for a profile. The backend reads its first two
 pages, looks for the paper's ID, and asks OpenAlex about that ID only.
 
+You can also add a PDF on the page of a paper. Episteme then knows which paper it is, so it asks
+nobody. It only checks that the title is at the start of the PDF, and warns you if it is not.
+
 When you ask for a profile:
 
-1. If you have not uploaded a PDF, `full_text.py` downloads the free copy, if there is one. It tries
+1. If you have not added a PDF, `full_text.py` downloads the free copy, if there is one. It tries
    PubMed Central and the websites that OpenAlex lists, and then OpenAlex's own copy. Some authors'
    own versions are in PubMed Central only as text, for text mining, and `manuscript.py` reads those.
    Episteme keeps a file only if it has the title of the paper. If no website helps, the AI reads the abstract, and
@@ -175,7 +178,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/src/episteme/app.py` | Puts the parts of the backend together |
 | `backend/src/episteme/health.py` | Answers `/api/health` |
 | `backend/src/episteme/search.py` | Answers `/api/search` and stores the papers |
-| `backend/src/episteme/uploads.py` | Keeps uploaded PDFs and finds which paper each one is |
+| `backend/src/episteme/uploads.py` | Keeps uploaded PDFs, finds which paper each one is, and adds a PDF to a paper |
 | `backend/src/episteme/library.py` | Saves papers, with their collections, tags and reading progress |
 | `backend/src/episteme/citations.py` | Writes citations as APA, RIS or BibTeX |
 | `backend/src/episteme/full_text.py` | Finds and downloads the free PDF of a paper |

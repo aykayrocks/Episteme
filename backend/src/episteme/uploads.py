@@ -24,6 +24,7 @@ from episteme.paper_text import clean
 from episteme.pdf import (
     PdfClues,
     delete_pdf,
+    is_about,
     is_title_near_start,
     letters,
     pdf_path,
@@ -73,22 +74,29 @@ class Correction(BaseModel):
 async def upload(
     request: Request, name: Annotated[str, Query(max_length=300)], to: Place = "my_papers"
 ) -> UploadReply:
-    # A web page elsewhere cannot send this content type here without the browser asking us first.
-    if request.headers.get("content-type") != "application/pdf":
-        raise refuse(415, "not_a_pdf", "Choose a PDF file.")
-    content = bytearray()
-    async for piece in request.stream():
-        content += piece
-        if len(content) > LARGEST_PDF:
-            raise refuse(413, "too_large", "This PDF is larger than 50 MB, which is the limit.")
-    # Every PDF has this mark near its start, whatever the file is called.
-    if b"%PDF-" not in content[:1024]:
-        raise refuse(415, "not_a_pdf", "This file is not a PDF, or it is damaged.")
-
+    content = await _receive(request)
     # Reading a PDF takes a moment. A separate thread keeps the backend free to answer others.
     state = request.app.state
     return await run_in_threadpool(
-        _keep, state.engine, state.pdf_folder, state.openalex, bytes(content), name, to
+        _keep, state.engine, state.pdf_folder, state.openalex, content, name, to
+    )
+
+
+@router.put("/api/papers/{paper_id}/pdf")
+async def add_to_paper(
+    paper_id: int,
+    request: Request,
+    name: Annotated[str, Query(max_length=300)],
+    is_sure: bool = False,
+) -> PaperReply:
+    """Give a paper the user's own PDF of it. Nothing goes online, because we know the paper.
+
+    is_sure means that the user has seen the warning that this looks like another paper.
+    """
+    content = await _receive(request)
+    state = request.app.state
+    return await run_in_threadpool(
+        _attach, state.engine, state.pdf_folder, paper_id, content, name, is_sure
     )
 
 
@@ -148,6 +156,22 @@ def read_text(paper_id: int, request: Request) -> TextReply:
     )
 
 
+async def _receive(request: Request) -> bytes:
+    """Read the PDF that the page sends, and refuse anything else."""
+    # A web page elsewhere cannot send this content type here without the browser asking us first.
+    if request.headers.get("content-type") != "application/pdf":
+        raise refuse(415, "not_a_pdf", "Choose a PDF file.")
+    content = bytearray()
+    async for piece in request.stream():
+        content += piece
+        if len(content) > LARGEST_PDF:
+            raise refuse(413, "too_large", "This PDF is larger than 50 MB, which is the limit.")
+    # Every PDF has this mark near its start, whatever the file is called.
+    if b"%PDF-" not in content[:1024]:
+        raise refuse(415, "not_a_pdf", "This file is not a PDF, or it is damaged.")
+    return bytes(content)
+
+
 def _get_paper(session: Session, paper_id: int) -> Paper:
     paper = session.get(Paper, paper_id)
     if paper is None or paper.file_hash is None:
@@ -201,6 +225,51 @@ def _keep(
             paper = _join(session, folder, paper, record)
         session.commit()
         return _reply(paper, problem)
+
+
+def _attach(
+    engine: Engine, folder: Path, paper_id: int, content: bytes, name: str, is_sure: bool
+) -> PaperReply:
+    file_hash = hashlib.sha256(content).hexdigest()
+    clues = read_clues(content, name)
+    with Session(engine) as session:
+        paper = session.get(Paper, paper_id)
+        if paper is None:
+            raise refuse(404, "not_found", "This paper no longer exists. Search for it again.")
+        twin = session.scalar(
+            select(Paper).where(Paper.file_hash == file_hash, Paper.id != paper_id)
+        )
+        if twin and twin.openalex_id:
+            message = f"Episteme already has this PDF, for another paper: “{twin.title}”."
+            raise refuse(409, "pdf_taken", message)
+        if not is_sure and paper.file_hash != file_hash and not is_about(paper.title, clues):
+            raise refuse(409, "unsure", _explain_doubt(clues))
+
+        old_hash = paper.file_hash
+        if twin:
+            # The user uploaded this file before, and Episteme could not tell which paper it was.
+            _merge(session, folder, twin, paper)
+        else:
+            paper.file_hash, paper.file_name = file_hash, name
+            paper.is_file_found = False
+        paper.keep()
+        save_file(folder, file_hash, content)
+        session.commit()
+        if old_hash != file_hash:
+            delete_pdf(folder, old_hash)
+        return PaperReply.model_validate(paper)
+
+
+def _explain_doubt(clues: PdfClues) -> str:
+    if not clues.text.strip():
+        return (
+            "Episteme found no text at the start of this PDF. It may be a scan, which is a "
+            "picture of each page. Then Episteme can keep it, but cannot read it."
+        )
+    return (
+        "This PDF may be another paper, because the title of this one is not at its start. "
+        "Open the file to check."
+    )
 
 
 def _put(session: Session, paper: Paper, to: Place) -> None:
@@ -258,18 +327,23 @@ def _join(session: Session, folder: Path, uploaded: Paper, record: PaperRecord) 
         uploaded.openalex_id = record.openalex_id
     else:
         # The paper is already here, from a search or an earlier upload. It takes the new PDF.
-        file_hash, file_name = uploaded.file_hash, uploaded.file_name
-        known.collections += [one for one in uploaded.collections if one not in known.collections]
-        known.take_over(uploaded)
-        _move_comparisons(session, uploaded.id, known.id)
-        session.delete(uploaded)
-        session.flush()  # Two papers may not hold the same file, not even for a moment.
-        delete_pdf(folder, known.file_hash)
-        known.file_hash, known.file_name = file_hash, file_name
-        known.is_file_found = False
+        _merge(session, folder, uploaded, known)
     session.flush()
     [paper] = save_papers(session, [record])
     return paper
+
+
+def _merge(session: Session, folder: Path, uploaded: Paper, known: Paper) -> None:
+    """Move the PDF, and what the user did with it, to the record that we know the paper by."""
+    file_hash, file_name = uploaded.file_hash, uploaded.file_name
+    known.collections += [one for one in uploaded.collections if one not in known.collections]
+    known.take_over(uploaded)
+    _move_comparisons(session, uploaded.id, known.id)
+    session.delete(uploaded)
+    session.flush()  # Two papers may not hold the same file, not even for a moment.
+    delete_pdf(folder, known.file_hash)
+    known.file_hash, known.file_name = file_hash, file_name
+    known.is_file_found = False
 
 
 def _move_comparisons(session: Session, old_id: int, new_id: int) -> None:
