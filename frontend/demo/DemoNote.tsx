@@ -41,7 +41,7 @@ export function DemoNote() {
           that Episteme found in the paper.
         </li>
         <li>
-          <a href={`#comparison/${samples.comparison.id}`}>See five papers compared</a>: click a box
+          <a href={`#comparison/${samples.comparison.id}`}>See five papers compared</a>: click a sentence
           for the proof behind it.
         </li>
         <li>

@@ -1,5 +1,6 @@
 import type { Comparison, Gap, Quote, SharedItem } from './api.ts'
 import type { Topic } from './topics.ts'
+import { hasWord } from './words.ts'
 
 export type Compared = Comparison['result']
 
@@ -30,6 +31,14 @@ export function meet(
   return { state: withOne.size > 1 || withOther.size > 1 ? 'open' : 'nothing', paperIds }
 }
 
+/** The short name in brackets that one of the papers gives, such as "LSTM". */
+export function shortName({ name, mentions }: SharedItem): string | undefined {
+  if (name.includes('(')) return undefined
+  return mentions
+    .map(({ words }) => words.match(/\(([A-Z][\w-]{1,9})\)/)?.[1])
+    .find((short) => short && short[0] === name[0].toUpperCase() && short !== name)
+}
+
 /** The quotes of some papers about some things, one entry for each paper. */
 export function collectProof(result: Compared, items: SharedItem[], paperIds?: number[]) {
   const proof: Gap['proof'] = []
@@ -37,10 +46,13 @@ export function collectProof(result: Compared, items: SharedItem[], paperIds?: n
     if (paperIds && !paperIds.includes(id)) continue
     const exact = new Map<string, Quote>()
     const others = new Map<string, Quote>()
-    for (const { paper_id, words, quotes } of items.flatMap((item) => item.mentions)) {
+    const mentions = items.flatMap((item) =>
+      item.mentions.map((mention) => ({ ...mention, names: [item.name, shortName(item) ?? ''] })),
+    )
+    for (const { paper_id, words, names, quotes } of mentions) {
       if (paper_id !== id) continue
       // The quotes prove a whole answer, so some of them can be about something else.
-      const naming = quotes.filter(({ text }) => text.toLowerCase().includes(words.toLowerCase()))
+      const naming = quotes.filter(({ text }) => [words, ...names].some((name) => hasWord(text, name)))
       for (const quote of naming) exact.set(quote.text, quote)
       if (naming.length === 0) for (const quote of quotes) others.set(quote.text, quote)
     }

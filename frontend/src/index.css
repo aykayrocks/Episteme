@@ -14,9 +14,6 @@
   --raised: light-dark(#e6ecef, #273034);
   --accent: light-dark(#0b5c78, #7cc7e2);
   --on-accent: light-dark(#ffffff, #10212a);
-  /* Marks a place where a gap may be. */
-  --gap: light-dark(#a8401c, #ff9f80);
-  --gap-surface: light-dark(#fdf0eb, #2c2220);
   /* The words of the papers have their own letters, so that nobody takes them for ours. */
   --quote-font: 'Literata Variable', Georgia, serif;
   font-family: 'Hanken Grotesk Variable', system-ui, sans-serif;
@@ -1017,25 +1014,23 @@ main h2 + p {
   background: var(--surface);
 }
 
-.preview table {
-  width: 100%;
-  table-layout: fixed;
-  border-spacing: 0.35rem;
+.preview dl {
+  margin: 1rem 0;
 }
 
-.preview th {
-  font-size: 0.875rem;
-  font-weight: normal;
-  text-align: center;
+.preview dl > div {
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--line);
 }
 
-.preview th[scope='row'] {
-  text-align: left;
+.preview dt {
+  color: var(--quiet);
+  font-size: 0.9rem;
 }
 
-.preview .box {
-  height: 3.5rem;
-  text-align: center;
+.preview dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.1rem;
 }
 
 @media (max-width: 55rem) {
@@ -1204,82 +1199,6 @@ main h2 + p {
   margin-top: 2rem;
 }
 
-.gap-map-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: 2rem;
-  align-items: start;
-  margin-top: 1.25rem;
-}
-
-.map-scroll {
-  overflow-x: auto;
-}
-
-.gap-map {
-  width: 100%;
-  min-width: 34rem;
-  table-layout: fixed;
-  border-spacing: 0.4rem;
-}
-
-.gap-map th {
-  font-size: 0.95rem;
-  font-weight: 600;
-  text-align: left;
-  vertical-align: bottom;
-  overflow-wrap: anywhere;
-}
-
-.gap-map th[scope='row'] {
-  padding-right: 0.5rem;
-  vertical-align: middle;
-}
-
-.gap-map button {
-  display: block;
-  width: 100%;
-  min-height: 4.25rem;
-  padding: 0.25rem;
-}
-
-.box {
-  margin: 0;
-  font-size: 1.3rem;
-  font-weight: 600;
-  border: 2px solid transparent;
-}
-
-/* Darker means more papers. It stops at a strength at which the number is still easy to read. */
-.box.papers {
-  background: color-mix(in oklab, var(--accent) calc(20% + var(--strength) * 30%), var(--page));
-}
-
-.box.open {
-  color: var(--gap);
-  font-size: 0.95rem;
-  background: var(--gap-surface);
-  border: 2px dashed var(--gap);
-}
-
-.box:is(.unclear, .nothing) {
-  color: var(--quiet);
-  background: var(--raised);
-}
-
-.gap-map .box[aria-pressed='true'] {
-  outline: 2px solid var(--text);
-  outline-offset: 1px;
-}
-
-.box-panel {
-  margin: 0;
-}
-
-.box-panel h3 {
-  margin-top: 0;
-}
-
 .proof {
   margin: 0;
   padding: 0;
@@ -1350,6 +1269,102 @@ main h2 + p {
   text-align: left;
 }
 
+/* What compared papers add up to */
+#overall {
+  margin-top: 3rem;
+}
+
+.all-rows {
+  margin-top: 0.75rem;
+}
+
+.counts {
+  margin-top: 2.5rem;
+}
+
+.overall {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: 0 2rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.overall h3 {
+  margin: 0.5rem 0 0;
+  color: var(--quiet);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.sentence > summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  color: var(--text);
+  list-style: none;
+}
+
+.sentence > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sentence > summary::after {
+  content: 'See the quotes';
+  flex: none;
+  color: var(--accent);
+  font-size: 0.9rem;
+  text-decoration: underline;
+}
+
+.sentence[open] > summary::after {
+  content: 'Hide the quotes';
+}
+
+.sentence > summary,
+.sentence-like {
+  margin: 0;
+  padding: 0.4rem 0;
+  font-size: 1.2rem;
+  line-height: 1.4;
+}
+
+.sentence > .proof {
+  max-width: 46rem;
+  padding: 0.5rem 0 1.25rem;
+}
+
+/* The click that shows the quotes also explains this word. */
+.explained-word {
+  border-bottom: 2px dotted var(--accent);
+}
+
+.own-limits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.own-limits li {
+  padding: 0.5rem 0;
+}
+
+.own-limits p {
+  margin: 0.2rem 0;
+}
+
+@media (max-width: 45rem) {
+  .overall {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sentence > summary {
+    flex-direction: column;
+  }
+}
+
 /* My papers */
 .library {
   display: grid;
@@ -1388,7 +1403,6 @@ main h2 + p {
 }
 
 @media (max-width: 55rem) {
-  .gap-map-page,
   .gap,
   .library {
     grid-template-columns: minmax(0, 1fr);

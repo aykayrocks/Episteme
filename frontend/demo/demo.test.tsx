@@ -98,7 +98,7 @@ test('a visitor can compare the papers on the list', async () => {
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: 'Compare 3 papers' }))
   await waitFor(() => expect(window.location.hash).toMatch(/^#comparison\//))
-  fireEvent.click(await screen.findByRole('button', { name: 'What they share' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Show the counts as charts' }))
   const heading = await screen.findByRole('heading', { name: 'What these 3 papers share' })
   expect(within(heading.parentElement!).getAllByText(/Long Short-Term Memory/).length).toBeGreaterThan(0)
 })

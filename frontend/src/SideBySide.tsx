@@ -1,35 +1,36 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { AnswerText } from './AnswerText.tsx'
-import { getProfile, Problem, type Comparison, type ProfileReply } from './api.ts'
-import { PART_TITLES } from './profileParts.ts'
+import type { Comparison } from './api.ts'
+import type { PART_TITLES } from './profileParts.ts'
+import type { Profiles } from './useProfiles.ts'
 
 type ComparedPaper = Comparison['result']['papers'][number]
 
 // A table with one paper has nothing to compare.
 const FEWEST = 2
 
-/**
- * A table with a column for each paper and a row for each part of a profile.
- *
- * It reads the profiles that Episteme already has, so it uses no Gemini requests.
- */
-export function SideBySide({ papers }: { papers: ComparedPaper[] }) {
-  // Without a profile, the paper was removed after the comparison.
-  const [replies, setReplies] = useState<Map<number, ProfileReply | null> | null>(null)
-  const [problem, setProblem] = useState('')
-  const [hidden, setHidden] = useState<number[]>([])
+/** The rows in the order in which they help most. The names on the left are those of PART_TITLES. */
+const ROWS = {
+  findings: 'What they found',
+  research_question: 'What they wanted to know',
+  methodology: 'How they did it',
+  dataset: 'Data',
+  objective: 'What they aimed for',
+  techniques: 'Methods and tools',
+  evaluation: 'How they judged their results',
+  limitations: 'What their study is missing',
+  future_work: 'What to study next',
+  region: 'Where the data comes from',
+  assumptions: 'What they assumed',
+} satisfies Record<keyof typeof PART_TITLES, string>
+const AT_FIRST = 4
 
-  useEffect(() => {
-    let isOpen = true
-    Promise.all(papers.map(async ({ id }) => [id, await findProfile(id)] as const))
-      .then((found) => isOpen && setReplies(new Map(found)))
-      .catch((error: unknown) => {
-        if (isOpen) setProblem(error instanceof Problem ? error.message : 'Something went wrong.')
-      })
-    return () => {
-      isOpen = false
-    }
-  }, [papers])
+type Props = { papers: ComparedPaper[]; profiles: Profiles; hasOwnScores: boolean }
+
+/** A table with a column for each paper and a row for each part of a profile. */
+export function SideBySide({ papers, profiles, hasOwnScores }: Props) {
+  const [hidden, setHidden] = useState<number[]>([])
+  const [isWhole, setIsWhole] = useState(false)
 
   const shown = papers.filter((paper) => !hidden.includes(paper.id))
 
@@ -39,18 +40,16 @@ export function SideBySide({ papers }: { papers: ComparedPaper[] }) {
 
   return (
     <section aria-labelledby="side-by-side">
-      <h2 className="page-title" id="side-by-side">Side by side</h2>
+      <h2 className="page-title" id="side-by-side">
+        Side by side
+      </h2>
       <p>
         Read across a row to see how the papers differ. An AI wrote the answers, and it can
-        misunderstand a paper. Open the quotes under an answer to check it in the paper’s own words.
+        misunderstand a paper, so check the quotes.
+        {hasOwnScores &&
+          ' Each paper tested on its own data, so a higher score does not mean a better method.'}
       </p>
-      {problem && (
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-      )}
-      {!replies && !problem && <p role="status">Loading…</p>}
-      {replies && papers.length > FEWEST && (
+      {papers.length > FEWEST && (
         <details className="choices">
           <summary>
             Choose papers to show ({shown.length} of {papers.length})
@@ -72,24 +71,23 @@ export function SideBySide({ papers }: { papers: ComparedPaper[] }) {
           <p className="facts">At least two papers stay in the table.</p>
         </details>
       )}
-      {replies && <Table papers={shown} replies={replies} />}
+      <Table papers={shown} profiles={profiles} isWhole={isWhole} />
+      <button
+        type="button"
+        className="all-rows"
+        aria-expanded={isWhole}
+        onClick={() => setIsWhole(!isWhole)}
+      >
+        {isWhole ? 'Show fewer rows' : `Show all ${Object.keys(ROWS).length} rows`}
+      </button>
     </section>
   )
 }
 
-async function findProfile(id: number): Promise<ProfileReply | null> {
-  try {
-    const reply = await getProfile(id)
-    return reply.profile ? reply : null
-  } catch (error) {
-    if (error instanceof Problem && error.code === 'not_found') return null
-    throw error
-  }
-}
+type TableProps = { papers: ComparedPaper[]; profiles: Profiles; isWhole: boolean }
 
-type TableProps = { papers: ComparedPaper[]; replies: Map<number, ProfileReply | null> }
-
-function Table({ papers, replies }: TableProps) {
+function Table({ papers, profiles, isWhole }: TableProps) {
+  const rows = Object.entries(ROWS).slice(0, isWhole ? undefined : AT_FIRST)
   return (
     // It scrolls by itself, so the titles stay in view. The tabIndex lets the arrow keys scroll it.
     <div
@@ -104,7 +102,7 @@ function Table({ papers, replies }: TableProps) {
           <tr>
             <td />
             {papers.map(({ id, title }) => {
-              const reply = replies.get(id)
+              const reply = profiles.get(id)
               return (
                 <th key={id} scope="col">
                   <a href={`#paper/${id}`} title={title}>
@@ -121,11 +119,11 @@ function Table({ papers, replies }: TableProps) {
           </tr>
         </thead>
         <tbody>
-          {Object.entries(PART_TITLES).map(([part, title]) => (
+          {rows.map(([part, title]) => (
             <tr key={part}>
               <th scope="row">{title}</th>
               {papers.map(({ id }) => {
-                const reply = replies.get(id)
+                const reply = profiles.get(id)
                 return (
                   <td key={id}>
                     {reply?.profile ? (
