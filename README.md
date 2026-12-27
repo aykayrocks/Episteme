@@ -12,8 +12,10 @@ papers also has tags, a reading list with your progress, and citation export for
 LaTeX. The last step, Gaps, shows what never meets in the papers you compared, what their authors call
 unknown, and how a whole topic changes over the years.
 
-The page has four steps: **Question**, **Papers**, **Compare** and **Gaps**. What you keep is in **My
-papers**. A paper opens in a panel at the side, so you keep your place in the list.
+**Home** explains what Episteme does and has a search box. A search leads to the first of three steps:
+**Question**, **Compare** and **Gaps**. The sidebar has **My papers**, with what you keep, and
+**Settings**, where you change your keys and choose a light or dark look. A paper opens in a panel at
+the side, so you keep your place in the list.
 
 ## How it fits together
 
@@ -257,18 +259,22 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/src/episteme/migrations/` | Numbered changes to the table structure |
 | `backend/training/` | Prepares the sentences that our own model will learn from. Not part of the program |
 | `backend/tests/` | Backend tests |
-| `frontend/src/App.tsx` | The four steps at the top, and which page is open |
-| `frontend/src/Logo.tsx` | The handwritten name at the top |
+| `frontend/src/App.tsx` | The three steps at the top, and which page is open |
+| `frontend/src/Sidebar.tsx`, `Shelves.tsx` | Home, My papers with its lists, and Settings |
+| `frontend/src/Logo.tsx` | The handwritten name |
+| `frontend/src/Background.tsx` | The slow light behind every page |
+| `frontend/src/SettingsPage.tsx`, `look.ts` | The user's keys, and the light or dark look |
+| `frontend/src/SystemStatus.tsx` | Says at the foot of the page whether the backend works |
 | `frontend/src/index.css` | How everything looks, in light and dark |
-| `frontend/src/SearchPage.tsx` | The first two steps: the question, and the papers |
-| `frontend/src/SearchPreview.tsx` | The example next to the question |
+| `frontend/src/SearchPage.tsx` | The search on Home, and the Question page with the papers |
+| `frontend/src/HomeStory.tsx`, `Screenshot.tsx` | What Episteme does, step by step, with pictures of its own pages |
 | `frontend/src/PaperPick.tsx`, `PickedPapers.tsx` | The box to tick for a paper, and the bar that counts them |
 | `frontend/src/PaperPanel.tsx` | The panel at the side that a paper opens in |
 | `frontend/src/ExplainedText.tsx`, `words.ts` | Difficult words, with their meaning on a click |
 | `frontend/src/SearchBy.tsx` | The choice between words and meaning, with its explanations |
 | `frontend/src/SearchFilters.tsx` | The order and the filters of a search |
 | `frontend/src/LibraryPage.tsx` | My papers: everything the user saved |
-| `frontend/src/libraryChoices.ts` | The search inside My papers, and what the user chose to see there |
+| `frontend/src/libraryChoices.ts`, `libraryViews.ts` | The lists and the search inside My papers, and what the user chose to see there |
 | `frontend/src/PaperPage.tsx`, `AnswerText.tsx` | The profile, questions and note of one paper |
 | `frontend/src/ComparePage.tsx` | The comparison list, and the button that starts a comparison |
 | `frontend/src/CitedPapersPage.tsx` | Pick from the papers that a paper cites |

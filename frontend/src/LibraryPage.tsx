@@ -5,26 +5,21 @@ import { Citations } from './Citations.tsx'
 import { listTags, useLibrary } from './library.ts'
 import {
   AT_ONCE,
+  choose,
   findPapers,
-  remembered,
-  type Choices,
+  useChoices,
   type Order,
   type View,
 } from './libraryChoices.ts'
+import { belongs, findView, LISTS } from './libraryViews.ts'
 import { PaperCard } from './PaperCard.tsx'
 import { SavedGaps } from './SavedGaps.tsx'
 
 export function LibraryPage() {
   const { papers, collections, problem, reload } = useLibrary()
-  const [choices, setChoices] = useState(remembered.choices)
+  const choices = useChoices()
   const [isCiting, setIsCiting] = useState(false)
   const { order, words, most } = choices
-
-  /** Another choice gives another list, which starts short again. */
-  function choose(change: Partial<Choices>) {
-    remembered.choices = { ...choices, most: AT_ONCE, ...change }
-    setChoices(remembered.choices)
-  }
 
   // The backend may have started after the page did.
   useEffect(() => {
@@ -43,9 +38,11 @@ export function LibraryPage() {
   }
   if (!papers) return <p role="status">Loading…</p>
 
-  // The chosen collection may have been deleted.
-  const collection = collections.find((one) => one.id === choices.view)
-  const view = typeof choices.view === 'number' && !collection ? 'all' : choices.view
+  // The lists themselves are in the sidebar, which a phone hides. So the title names the open one.
+  const view = findView(choices.view, collections)
+  const collection = collections.find((one) => one.id === view)
+  const listName = view === 'gaps' ? 'Saved gaps' : LISTS.find((one) => one.view === view)?.name
+  const isOneList = view !== 'all' && !collection
   // The last paper with the chosen tag may have lost it.
   const tags = listTags(papers)
   const tag = tags.includes(choices.tag) ? choices.tag : ''
@@ -54,14 +51,6 @@ export function LibraryPage() {
   )
   const isSearching = words.trim() !== ''
   const shown = sortPapers(findPapers(inView, words), order, view)
-  const views: { view: View; name: string }[] = [
-    { view: 'all', name: 'All papers' },
-    { view: 'reading', name: 'Reading list' },
-    { view: 'finished', name: 'Finished' },
-    { view: 'pdfs', name: 'Your PDFs' },
-    { view: 'methods', name: 'Saved methodologies' },
-    ...collections.map((one) => ({ view: one.id, name: one.name })),
-  ]
 
   const shelf = (
     <>
@@ -161,25 +150,10 @@ export function LibraryPage() {
 
   return (
     <>
-      <h2 className="page-title">My papers</h2>
-      <div className="library">
-        <div className="shelves" role="group" aria-label="Which papers to show">
-          {views.map((one) => (
-            <button
-              key={one.view}
-              type="button"
-              aria-pressed={one.view === view}
-              onClick={() => choose({ view: one.view })}
-            >
-              {one.name} ({papers.filter((paper) => belongs(paper, one.view)).length})
-            </button>
-          ))}
-          <button type="button" aria-pressed={view === 'gaps'} onClick={() => choose({ view: 'gaps' })}>
-            Saved gaps
-          </button>
-        </div>
-        {view === 'gaps' ? <SavedGaps /> : <div>{shelf}</div>}
-      </div>
+      <h2 className="page-title">
+        My papers{isOneList && `: ${listName}`}
+      </h2>
+      {view === 'gaps' ? <SavedGaps /> : shelf}
     </>
   )
 }
@@ -207,16 +181,6 @@ function sortPapers(papers: Paper[], order: Order, view: View): Paper[] {
 
 function compareDates(a: Paper, b: Paper): number {
   return Date.parse(a.reading_since ?? '') - Date.parse(b.reading_since ?? '')
-}
-
-function belongs(paper: Paper, view: View): boolean {
-  if (view === 'all') return true
-  if (view === 'reading') return ['to_read', 'reading'].includes(paper.reading_status ?? '')
-  if (view === 'finished') return paper.reading_status === 'finished'
-  if (view === 'pdfs') return paper.full_text === 'yours'
-  if (view === 'methods') return paper.saved_method !== null
-  if (view === 'gaps') return false
-  return paper.collection_ids.includes(view)
 }
 
 function explainEmpty(view: View): string {

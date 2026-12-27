@@ -48,7 +48,7 @@ export function DemoNote() {
           <a href="#trends/1">See how a topic changes over ten years</a>, and where a gap may be.
         </li>
         <li>
-          <a href="#compare">Compare a few yourself</a>, or <a href="#">search the samples</a>.
+          <a href="#compare">Compare a few yourself</a>, or <a href="#question">search the samples</a>.
         </li>
       </ol>
       <details>

@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import type { Paper } from './api.ts'
 
 // A number is the ID of a collection.
@@ -27,7 +28,22 @@ export const FIRST_CHOICES: Choices = {
 }
 
 /** Kept while the user looks at another page, so that Back finds the list as it was. */
-export const remembered = { choices: FIRST_CHOICES }
+let choices = FIRST_CHOICES
+const followers = new Set<() => void>()
+
+/** Another choice gives another list, which starts short again. */
+export function choose(change: Partial<Choices>) {
+  choices = { ...choices, most: AT_ONCE, ...change }
+  for (const follow of followers) follow()
+}
+
+function follow(onChange: () => void) {
+  followers.add(onChange)
+  return () => followers.delete(onChange)
+}
+
+/** The sidebar and the page both read the choices from here, so they always agree. */
+export const useChoices = () => useSyncExternalStore(follow, () => choices)
 
 /** Every word must be somewhere in the paper's title, authors, tags or note, in any order. */
 export function findPapers(papers: Paper[], words: string): Paper[] {

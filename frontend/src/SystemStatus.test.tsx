@@ -1,10 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { App } from './App.tsx'
-
-// The search and the library have their own tests.
-vi.mock('./SearchPage.tsx', () => ({ SearchPage: () => null }))
-vi.mock('./LibraryProvider.tsx', () => ({ LibraryProvider: () => null }))
+import { SystemStatus } from './SystemStatus.tsx'
 
 // These tests replace fetch with a stand-in, so they check the page without a backend.
 function reply(status: number, body: unknown) {
@@ -22,7 +18,7 @@ afterEach(() => {
 test('says it is checking, then shows that everything works', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(200, healthy)))
 
-  render(<App />)
+  render(<SystemStatus />)
 
   expect(screen.getByText('Checking…')).toBeTruthy()
   expect(await screen.findByText('Episteme is running.')).toBeTruthy()
@@ -31,7 +27,7 @@ test('says it is checking, then shows that everything works', async () => {
 test('explains a database problem', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(503, unhealthy)))
 
-  render(<App />)
+  render(<SystemStatus />)
 
   expect(await screen.findByText(/cannot open its database/)).toBeTruthy()
 })
@@ -42,7 +38,7 @@ test.each([
 ])('explains a stopped backend when %s', async (_reason, fetchStub) => {
   vi.stubGlobal('fetch', fetchStub)
 
-  render(<App />)
+  render(<SystemStatus />)
 
   expect(await screen.findByText(/Episteme has stopped/)).toBeTruthy()
 })
@@ -53,7 +49,7 @@ test('recovers when the user checks again', async () => {
     .mockRejectedValueOnce(new TypeError('Failed to fetch'))
     .mockResolvedValueOnce(reply(200, healthy))
   vi.stubGlobal('fetch', fetchStub)
-  render(<App />)
+  render(<SystemStatus />)
   await screen.findByText(/Episteme has stopped/)
 
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }))

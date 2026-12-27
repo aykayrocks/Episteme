@@ -159,7 +159,7 @@ export function ComparePage() {
       <h2 className="page-title">Compare papers</h2>
       <p>
         Put papers side by side in a table, and see which methods, datasets, measures, regions and
-        assumptions they share. Tick the box in front of any paper in <a href="#papers">Papers</a> or{' '}
+        assumptions they share. Tick the box in front of any paper in <a href="#question">Question</a> or{' '}
         <a href="#my-papers">My papers</a> to put it on this list, or add a PDF here. Nothing on this
         list goes into My papers unless you save it.
       </p>
