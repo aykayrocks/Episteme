@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Comparison, Paper, ProfileReply, SearchReply, TrendReport } from '../src/api.ts'
 import { App } from '../src/App.tsx'
+import { choose, FIRST_CHOICES } from '../src/libraryChoices.ts'
 import { createBackend } from './backend.ts'
 import { loadTexts, loadTrends, samples } from './samples.ts'
 
@@ -11,6 +12,8 @@ beforeEach(() => {
   backend = createBackend()
   vi.stubGlobal('fetch', vi.fn(backend))
   window.location.hash = ''
+  // My papers remembers the list that the test before this one opened.
+  choose(FIRST_CHOICES)
 })
 afterEach(() => {
   cleanup()
@@ -143,4 +146,17 @@ test('the recorded trends open, and another topic says that it is missing', asyn
 
 test('says that the demo cannot search by meaning', async () => {
   await expect(ask('/api/search?q=sleep&by=meaning')).rejects.toThrow('not_in_demo')
+})
+
+const [{ id: samplePaper }] = samples.comparison.result.papers
+
+test.each([
+  [`#paper/${samplePaper}`, 'Download', 2],
+  [`#comparison/${samples.comparison.id}`, 'Download', 3],
+  ['#my-papers', /^Download my notes/, 2],
+])('%s has a download', async (address, name, count) => {
+  window.location.hash = address
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name }))
+  expect(screen.getAllByRole('button', { name: /^(Word|PDF|Excel)$/ })).toHaveLength(count)
 })

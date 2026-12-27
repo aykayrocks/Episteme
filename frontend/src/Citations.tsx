@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { citePapers, Problem, type CitationFormat, type Citations as Reply } from './api.ts'
+import { saveFile } from './saveFile.ts'
 
 const FORMATS: { format: CitationFormat; name: string; file: string }[] = [
   { format: 'apa', name: 'Reference list (APA)', file: 'references.txt' },
@@ -72,12 +73,8 @@ function CitationText({ ids, format }: { ids: string; format: CitationFormat }) 
   }
 
   function download() {
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
-    link.download = FORMATS.find((one) => one.format === format)?.file ?? 'references.txt'
-    link.click()
-    // The browser needs a moment to start the download.
-    setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
+    const name = FORMATS.find((one) => one.format === format)?.file ?? 'references.txt'
+    saveFile(name, new Blob([text], { type: 'text/plain;charset=utf-8' }))
   }
 
   return (

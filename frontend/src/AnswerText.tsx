@@ -1,8 +1,6 @@
 import { UNREADABLE, type Answer, type Paper, type Quote } from './api.ts'
 import { ExplainedText, type Word } from './ExplainedText.tsx'
-
-// The backend uses these names when a paper's own headings do not tell us more.
-const UNKNOWN_SECTIONS = ['front', 'other']
+import { placeOf } from './quotePlace.ts'
 
 type Props = {
   answer: Answer
@@ -62,21 +60,17 @@ export function Quotes({ quotes, pdfOf }: QuotesProps) {
 type PlaceProps = { page: number | null; section: string; pdfOf: number | null }
 
 function QuotePlace({ page, section, pdfOf }: PlaceProps) {
-  if (page === null) {
-    if (section === 'abstract') return 'From the abstract'
-    return `From the full text${UNKNOWN_SECTIONS.includes(section) ? '' : `, ${section}`}`
-  }
-  const name = `Page ${page} of the PDF`
+  const { place, section: inSection } = placeOf({ page, section })
   return (
     <>
-      {pdfOf ? (
+      {pdfOf && page !== null ? (
         <a href={`/api/uploads/${pdfOf}/pdf#page=${page}`} target="_blank" rel="noreferrer">
-          {name}
+          {place}
         </a>
       ) : (
-        name
+        place
       )}
-      {!UNKNOWN_SECTIONS.includes(section) && `, ${section}`}
+      {inSection}
     </>
   )
 }

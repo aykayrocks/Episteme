@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { changeCollection, deleteCollection, Problem, type Collection, type Paper } from './api.ts'
 import { AnswerText } from './AnswerText.tsx'
 import { Citations } from './Citations.tsx'
+import { DownloadChoices } from './DownloadButton.tsx'
 import { listTags, useLibrary } from './library.ts'
 import {
   AT_ONCE,
@@ -19,6 +20,7 @@ export function LibraryPage() {
   const { papers, collections, problem, reload } = useLibrary()
   const choices = useChoices()
   const [isCiting, setIsCiting] = useState(false)
+  const [isDownloading, setIsDownloading] = useState(false)
   const { order, words, most } = choices
 
   // The backend may have started after the page did.
@@ -51,6 +53,9 @@ export function LibraryPage() {
   )
   const isSearching = words.trim() !== ''
   const shown = sortPapers(findPapers(inView, words), order, view)
+
+  const listed = collection?.name ?? (isOneList ? listName : undefined)
+  const fileTitle = `My papers and notes${listed ? `: ${listed}` : ''}`
 
   const shelf = (
     <>
@@ -106,8 +111,26 @@ export function LibraryPage() {
             Export citations ({shown.length})
           </button>
         )}
+        {shown.length > 0 && (
+          <button
+            type="button"
+            className="small"
+            aria-expanded={isDownloading}
+            onClick={() => setIsDownloading(!isDownloading)}
+          >
+            Download my notes ({shown.length})
+          </button>
+        )}
       </div>
       {isCiting && shown.length > 0 && <Citations paperIds={shown.map((paper) => paper.id)} />}
+      {isDownloading && shown.length > 0 && (
+        <DownloadChoices
+          title={fileTitle}
+          describe={async () =>
+            (await import('./download/notesFile.ts')).describeNotes(fileTitle, shown)
+          }
+        />
+      )}
 
       <p role="status" className="facts">
         {isSearching && inView.length > 0 && `Found ${shown.length} of ${inView.length} papers here.`}

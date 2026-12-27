@@ -523,6 +523,26 @@ button:disabled {
   border: 1px solid var(--line);
 }
 
+.download {
+  margin-bottom: 1rem;
+}
+
+.download-choices {
+  max-width: 27rem;
+}
+
+.download-choices > p {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.3rem 0;
+}
+
+.download-choices button {
+  flex: none;
+  width: 4.5rem;
+}
+
 .choices > .filters {
   margin-top: 0;
 }
