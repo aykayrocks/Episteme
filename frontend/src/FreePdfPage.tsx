@@ -47,7 +47,7 @@ export function FreePdfPage({ paperId, onFound = leaveFor }: Props) {
 
   return (
     <article>
-      <h2>{reply.title}</h2>
+      <h2 className="page-title">{reply.title}</h2>
       <p className="problem" role="alert">
         The free PDF does not open right now. The website that has it, {new URL(reply.known).host},
         is not working or cannot be reached.

@@ -19,6 +19,7 @@ import {
   type ProfileReply,
 } from './api.ts'
 import { hasFullText } from './comparisonList.ts'
+import { hasWord } from './words.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { MorePapers } from './MorePapers.tsx'
@@ -204,7 +205,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
       )}
       {profile && (
         <section aria-labelledby="questions">
-          <h2 id="questions">Questions</h2>
+          <h2 id="questions">Good questions to ask about this paper</h2>
           <div className="row">
             {profile.suggestions
               .filter((text) => !questions.some((one) => one.text === text))
@@ -367,6 +368,10 @@ function ProfileParts({ paper: given, profile, onRemake, onChoosePdf }: PartsPro
   const paper = withLatest(given)
   const [problem, setProblem] = useState('')
   const isAbstract = profile.source.kind === 'abstract'
+  // The words that no answer has. The others are explained where they stand.
+  const otherWords = profile.words.filter(
+    ({ word }) => !Object.values(profile.answers).some(({ text }) => hasWord(text, word)),
+  )
 
   function changeMethod() {
     const change = paper.saved_method ? forgetMethod : saveMethod
@@ -401,7 +406,12 @@ function ProfileParts({ paper: given, profile, onRemake, onChoosePdf }: PartsPro
       {Object.entries(PART_TITLES).map(([name, title]) => (
         <article key={name} className="answer">
           <h3>{title}</h3>
-          <AnswerText answer={profile.answers[name]} paper={paper} isAbstract={isAbstract} />
+          <AnswerText
+            answer={profile.answers[name]}
+            paper={paper}
+            isAbstract={isAbstract}
+            words={profile.words}
+          />
           {name === 'methodology' &&
             (paper.saved_method || profile.answers[name].state === 'found') && (
               <button type="button" className="link" onClick={changeMethod}>
@@ -416,10 +426,15 @@ function ProfileParts({ paper: given, profile, onRemake, onChoosePdf }: PartsPro
         </p>
       )}
       {profile.words.length > 0 && (
+        <p className="facts">
+          Click a word with dots under it to see what it means. The meanings come from the AI itself,
+          not from the paper.
+        </p>
+      )}
+      {otherWords.length > 0 && (
         <article className="answer">
-          <h3>Difficult words</h3>
-          <p className="facts">Click a word to see what it means. These come from the AI itself.</p>
-          {profile.words.map(({ word, meaning }) => (
+          <h3>Other difficult words</h3>
+          {otherWords.map(({ word, meaning }) => (
             <details key={word}>
               <summary>{word}</summary>
               <p>{meaning}</p>

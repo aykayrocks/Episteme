@@ -216,3 +216,13 @@ class TrendReport(Base):
     years: Mapped[int]
     result: Mapped[dict[str, Any]] = mapped_column(JSON)
     made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class SavedGap(Base):
+    """A possible gap that the user saved for later. gaps.py describes the content."""
+
+    __tablename__ = "saved_gaps"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    content: Mapped[dict[str, Any]] = mapped_column(JSON)
+    saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

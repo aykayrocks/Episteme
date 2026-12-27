@@ -12,6 +12,7 @@ import {
   type View,
 } from './libraryChoices.ts'
 import { PaperCard } from './PaperCard.tsx'
+import { SavedGaps } from './SavedGaps.tsx'
 
 export function LibraryPage() {
   const { papers, collections, problem, reload } = useLibrary()
@@ -62,9 +63,8 @@ export function LibraryPage() {
     ...collections.map((one) => ({ view: one.id, name: one.name })),
   ]
 
-  return (
+  const shelf = (
     <>
-      <h2 className="for-screen-readers">My papers</h2>
       {papers.length > 0 && (
         <div className="find" role="search">
           <label htmlFor="find">Find in My papers</label>
@@ -82,20 +82,6 @@ export function LibraryPage() {
           />
         </div>
       )}
-      <div className="row" role="group" aria-label="Which papers to show">
-        {views.map((one) => (
-          <button
-            key={one.view}
-            type="button"
-            className="chip"
-            aria-pressed={one.view === view}
-            onClick={() => choose({ view: one.view })}
-          >
-            {one.name} ({papers.filter((paper) => belongs(paper, one.view)).length})
-          </button>
-        ))}
-      </div>
-
       {collection && <CollectionHeader key={collection.id} collection={collection} />}
 
       <div className="filters">
@@ -150,7 +136,7 @@ export function LibraryPage() {
         <ol className="papers">
           {shown.slice(0, most).map((paper) => (
             <li key={paper.id}>
-              <PaperCard paper={paper} />
+              <PaperCard paper={paper} showsActions />
               {view === 'methods' && paper.saved_method && (
                 <div className="choices">
                   <AnswerText answer={paper.saved_method} paper={paper} />
@@ -170,6 +156,30 @@ export function LibraryPage() {
           </button>
         </div>
       )}
+    </>
+  )
+
+  return (
+    <>
+      <h2 className="page-title">My papers</h2>
+      <div className="library">
+        <div className="shelves" role="group" aria-label="Which papers to show">
+          {views.map((one) => (
+            <button
+              key={one.view}
+              type="button"
+              aria-pressed={one.view === view}
+              onClick={() => choose({ view: one.view })}
+            >
+              {one.name} ({papers.filter((paper) => belongs(paper, one.view)).length})
+            </button>
+          ))}
+          <button type="button" aria-pressed={view === 'gaps'} onClick={() => choose({ view: 'gaps' })}>
+            Saved gaps
+          </button>
+        </div>
+        {view === 'gaps' ? <SavedGaps /> : <div>{shelf}</div>}
+      </div>
     </>
   )
 }
@@ -205,6 +215,7 @@ function belongs(paper: Paper, view: View): boolean {
   if (view === 'finished') return paper.reading_status === 'finished'
   if (view === 'pdfs') return paper.full_text === 'yours'
   if (view === 'methods') return paper.saved_method !== null
+  if (view === 'gaps') return false
   return paper.collection_ids.includes(view)
 }
 

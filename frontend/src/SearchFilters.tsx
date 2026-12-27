@@ -24,6 +24,8 @@ type Props = {
  * searching by meaning, some of them apply only to the closest papers.
  */
 export function SearchFilters({ form, onType, onChoose }: Props) {
+  // Says so when a folded filter changes the results.
+  const inUse = [form.yearTo, form.kind, form.field, form.hasPdf, form.hasAbstract].filter(Boolean).length
   return (
     <div className="filters search-filters" role="group" aria-labelledby="filters-title">
       <h2 id="filters-title">Filters</h2>
@@ -37,44 +39,6 @@ export function SearchFilters({ form, onType, onChoose }: Props) {
         </select>
       </label>
       <label>
-        Type
-        <select value={form.kind} onChange={(event) => onChoose({ kind: event.target.value })}>
-          <option value="">Any</option>
-          {Object.entries(KINDS).map(([value, name]) => (
-            <option key={value} value={value}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Field
-        <select value={form.field} onChange={(event) => onChoose({ field: event.target.value })}>
-          <option value="">Any</option>
-          {FIELDS.map(([value, name]) => (
-            <option key={value} value={value}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        <input
-          type="checkbox"
-          checked={form.hasPdf}
-          onChange={(event) => onChoose({ hasPdf: event.target.checked })}
-        />
-        Free PDF
-      </label>
-      <label>
-        <input
-          type="checkbox"
-          checked={form.hasAbstract}
-          onChange={(event) => onChoose({ hasAbstract: event.target.checked })}
-        />
-        Has an abstract
-      </label>
-      <label>
         From year
         <input
           type="number"
@@ -82,16 +46,6 @@ export function SearchFilters({ form, onType, onChoose }: Props) {
           max="2999"
           value={form.yearFrom}
           onChange={(event) => onType({ yearFrom: event.target.value })}
-        />
-      </label>
-      <label>
-        To year
-        <input
-          type="number"
-          min="1000"
-          max="2999"
-          value={form.yearTo}
-          onChange={(event) => onType({ yearTo: event.target.value })}
         />
       </label>
       <label>
@@ -103,6 +57,57 @@ export function SearchFilters({ form, onType, onChoose }: Props) {
           onChange={(event) => onType({ author: event.target.value })}
         />
       </label>
+      <details className="more-filters">
+        <summary>More filters{inUse > 0 && ` (${inUse} in use)`}</summary>
+        <label>
+          To year
+          <input
+            type="number"
+            min="1000"
+            max="2999"
+            value={form.yearTo}
+            onChange={(event) => onType({ yearTo: event.target.value })}
+          />
+        </label>
+        <label>
+          Type
+          <select value={form.kind} onChange={(event) => onChoose({ kind: event.target.value })}>
+            <option value="">Any</option>
+            {Object.entries(KINDS).map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Field
+          <select value={form.field} onChange={(event) => onChoose({ field: event.target.value })}>
+            <option value="">Any</option>
+            {FIELDS.map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={form.hasPdf}
+            onChange={(event) => onChoose({ hasPdf: event.target.checked })}
+          />
+          Free PDF
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={form.hasAbstract}
+            onChange={(event) => onChoose({ hasAbstract: event.target.checked })}
+          />
+          Has an abstract
+        </label>
+      </details>
     </div>
   )
 }

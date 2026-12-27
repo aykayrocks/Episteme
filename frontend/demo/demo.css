@@ -2,7 +2,7 @@
 .demo-note,
 .demo-samples {
   box-sizing: border-box;
-  max-width: 46rem;
+  max-width: 67.5rem;
   margin: 1.5rem auto;
   padding: 1rem 1.25rem;
   font-size: 0.95rem;
@@ -11,7 +11,6 @@
 .demo-note {
   background: var(--surface);
   border: 1px solid var(--accent);
-  border-radius: 0.5rem;
 }
 
 .demo-note p,

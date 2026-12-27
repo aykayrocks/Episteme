@@ -47,7 +47,7 @@ const profile: Profile = {
     methodology: method,
     limitations: { state: 'unconfirmed', text: '', quotes: [] },
   },
-  words: [{ word: 'diary', meaning: 'A book to write in every day.' }],
+  words: [{ word: 'cohort', meaning: 'A group that is followed over time.' }],
   suggestions: ['Why forty students?'],
   source: { kind: 'pdf', is_partial: false },
   model: 'gemini',
@@ -168,6 +168,21 @@ test('shows answers with quotes, and says when something is missing', async () =
   expect(link.getAttribute('href')).toBe('/api/uploads/7/pdf#page=3')
   expect(part('Dataset').getByText('Not stated.')).toBeTruthy()
   expect(part('Limitations').getByText(/^Not confirmed/)).toBeTruthy()
+})
+
+test('explains a difficult word where it stands, and lists the others', async () => {
+  const words = [...profile.words, { word: 'Diary', meaning: 'A book to write in every day.' }]
+  current = { ...current, profile: { ...profile, words } }
+  show()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'diary' }))
+  expect(screen.getByText(/A book to write in every day/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'diary' }))
+  expect(screen.queryByText(/A book to write in every day/)).toBeNull()
+
+  const others = part('Other difficult words')
+  expect(others.getByText('cohort')).toBeTruthy()
+  expect(others.queryByText('Diary')).toBeNull()
 })
 
 test('asks a suggested question once', async () => {

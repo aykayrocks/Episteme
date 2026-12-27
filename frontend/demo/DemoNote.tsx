@@ -41,7 +41,7 @@ export function DemoNote() {
           that Episteme found in the paper.
         </li>
         <li>
-          <a href={`#comparison/${samples.comparison.id}`}>See five papers compared</a>: click a bar
+          <a href={`#comparison/${samples.comparison.id}`}>See five papers compared</a>: click a box
           for the proof behind it.
         </li>
         <li>
@@ -58,7 +58,7 @@ export function DemoNote() {
           made by running Episteme on the papers’ full text, and recorded. The
           demo has no AI and no server behind it, so it cannot read new papers or answer new
           questions. Lists of cited papers show only
-          those with a free licence, and Trends shows sentences only from such papers. The collection, tags, reading list and note are examples. What you change stays
+          those with a free licence, and the report on a topic shows sentences only from such papers. The collection, tags, reading list and note are examples. What you change stays
           in this tab, and reloading the page resets it.
         </p>
       </details>
@@ -82,9 +82,9 @@ export function SampleList() {
           the authors’ own words. Descriptions of the papers come from OpenAlex.
         </p>
         <Sources papers={samples.papers} />
-        <h2>Papers that only Trends quotes</h2>
+        <h2>Papers that only the report on a topic quotes</h2>
         <p>
-          Trends shows a sentence from these papers. OpenAlex lists them as CC BY, and their
+          The report on a topic shows a sentence from these papers. OpenAlex lists them as CC BY, and their
           journals are in the Directory of Open Access Journals.
         </p>
         <Sources papers={quoted} />

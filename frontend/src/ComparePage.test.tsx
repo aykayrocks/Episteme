@@ -267,7 +267,8 @@ test('shows the papers and quotes behind each bar', async () => {
     </LibraryProvider>,
   )
 
-  const bar = (await screen.findByText('ANOVA')).closest('details')
+  fireEvent.click(await screen.findByRole('button', { name: 'What they share' }))
+  const bar = screen.getByText('ANOVA').closest('details')
   if (!bar) throw new Error('The bar does not open.')
   expect(within(bar).getByTitle('2 of 2 papers')).toBeTruthy()
   expect(within(bar).getByText('Its words: “ANOVA”')).toBeTruthy()
@@ -282,6 +283,7 @@ test('puts the profiles side by side, each answer with its quote', async () => {
   })
   profiles[2] = makeProfile('abstract', {})
   show(<ComparisonPage id={4} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Side by side' }))
 
   const table = await screen.findByRole('table')
   const cells = (part: string) =>

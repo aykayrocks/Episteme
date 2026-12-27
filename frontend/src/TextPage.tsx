@@ -28,7 +28,7 @@ export function TextPage({ paperId }: { paperId: number }) {
     .map((page) => page.number)
   return (
     <article className="page-text">
-      <h2>{text.title}</h2>
+      <h2 className="page-title">{text.title}</h2>
       {isEmpty ? (
         <p>
           Episteme found no text in this PDF. It may be a scan, which is a picture of each page.

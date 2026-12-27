@@ -53,7 +53,7 @@ export function CitedPapersPage({ paperId }: { paperId: number }) {
   const number = listed?.length ?? 0
   return (
     <>
-      <h2>Compare a paper with the papers it cites</h2>
+      <h2 className="page-title">Compare a paper with the papers it cites</h2>
       <p>Tick the papers to put on your comparison list. This does not save them.</p>
       <p className="facts">
         The papers it cites come from OpenAlex, the most cited ones first, and the list can miss
