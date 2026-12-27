@@ -462,7 +462,7 @@ function QuestionForm({ isBusy, onAsk }: QuestionProps) {
       <input
         type="text"
         aria-label="Your own question"
-        placeholder="Ask your own question about this paper"
+        placeholder="Ask your own question"
         maxLength={500}
         value={text}
         onChange={(event) => setText(event.target.value)}

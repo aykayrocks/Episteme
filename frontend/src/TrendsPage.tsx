@@ -69,7 +69,7 @@ export function TrendsPage() {
     <>
       <p>
         See how a topic changes over the years, which methods are common or rare, and what authors
-        say is still unknown.
+        say is still unknown. Two to four words work best as a topic.
       </p>
       <form className="search" onSubmit={explore}>
         <label htmlFor="trend-topic">Which topic?</label>
@@ -80,7 +80,7 @@ export function TrendsPage() {
             value={words}
             onChange={(event) => setWords(event.target.value)}
             maxLength={200}
-            placeholder="Two to four words, such as sleep and memory"
+            placeholder="Such as sleep and memory"
           />
           <button type="submit" className="primary" disabled={isBusy || !words.trim()}>
             Explore
