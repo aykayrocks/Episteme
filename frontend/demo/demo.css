@@ -11,6 +11,7 @@
 .demo-note {
   background: var(--surface);
   border: 1px solid var(--accent);
+  border-radius: var(--softer);
 }
 
 .demo-note p,

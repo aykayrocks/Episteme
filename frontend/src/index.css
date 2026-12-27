@@ -1215,16 +1215,17 @@ legend {
   }
 
   .top {
-    gap: 0.5rem 1rem;
+    gap: 0.5rem;
   }
 
+  /* The longest name gets the most room. */
   .steps li {
-    flex: 1;
+    flex: 1 1 auto;
   }
 
   .steps a {
     padding: 0.5rem 0.2rem;
-    font-size: 0.9rem;
+    font-size: 0.85rem;
   }
 }
 

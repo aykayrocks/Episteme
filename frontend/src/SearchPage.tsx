@@ -159,7 +159,7 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
 
   function goToSearch() {
     const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    window.scrollTo({ top: 0, behavior: isStill ? 'auto' : 'smooth' })
+    box.current?.scrollIntoView({ block: 'center', behavior: isStill ? 'auto' : 'smooth' })
     box.current?.focus({ preventScroll: true })
   }
 
