@@ -921,8 +921,11 @@ legend {
 
 .top h1 {
   margin: 0;
-  font-size: 1.3rem;
-  font-weight: 650;
+}
+
+.logo {
+  display: block;
+  height: 2.9rem;
 }
 
 .top h1 a {

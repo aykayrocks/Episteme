@@ -8,6 +8,7 @@ import { fetchHealth, type Health } from './health.ts'
 import { useLibrary } from './library.ts'
 import { LibraryPage } from './LibraryPage.tsx'
 import { LibraryProvider } from './LibraryProvider.tsx'
+import { Logo } from './Logo.tsx'
 import { PaperPanel } from './PaperPanel.tsx'
 import { PickedPapers } from './PickedPapers.tsx'
 import { SearchPage } from './SearchPage.tsx'
@@ -140,7 +141,9 @@ function Header({ step }: { step: string }) {
   return (
     <header className="top">
       <h1>
-        <a href="#">Episteme</a>
+        <a href="#">
+          <Logo />
+        </a>
       </h1>
       <nav className="steps" aria-label="Steps">
         <ol>

@@ -258,6 +258,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/training/` | Prepares the sentences that our own model will learn from. Not part of the program |
 | `backend/tests/` | Backend tests |
 | `frontend/src/App.tsx` | The four steps at the top, and which page is open |
+| `frontend/src/Logo.tsx` | The handwritten name at the top |
 | `frontend/src/index.css` | How everything looks, in light and dark |
 | `frontend/src/SearchPage.tsx` | The first two steps: the question, and the papers |
 | `frontend/src/SearchPreview.tsx` | The example next to the question |
