@@ -53,6 +53,13 @@ it in [Google Colab](https://colab.research.google.com), which is free, or in Ju
 scikit-learn, pandas and matplotlib. It asks for `training-data.zip`: train.csv, validation.csv and
 test.csv in one zip file.
 
+`fine_tune_scibert.ipynb` is the second model. It trains [SciBERT](https://github.com/allenai/scibert)
+(Apache 2.0) on the same sentences, and compares it with the first model on the same practice set. It
+needs a GPU, which Colab lends for free when it has one left.
+
+The first model got 50% of 98 hand-labelled sentences right, and 76.7% of `test.csv`. That gap is why
+`test.csv` is not the real exam.
+
 ## What to know before training
 
 - **Only `text` goes into the model.** `heading` gives the answer away, and it is there for checking.
