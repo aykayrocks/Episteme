@@ -8,6 +8,6 @@ export default defineConfig({
   // Relative addresses, so that the demo also works in a subfolder of a website.
   base: './',
   plugins: [react()],
-  // The samples are most of it.
-  build: { chunkSizeWarningLimit: 800 },
+  // The part that writes PDFs, and the samples.
+  build: { chunkSizeWarningLimit: 1300 },
 })

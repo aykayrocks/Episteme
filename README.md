@@ -97,6 +97,10 @@ a gap, and find it again in My papers.
 When you export citations, `citations.py` writes them from what OpenAlex says about each paper. The
 AI has no part in it, because it could make up a page number.
 
+**Download** gives you a paper's profile with your questions and note, a comparison, or your notes on the
+papers in a list. You choose Word or PDF, and for a comparison also Excel. The page itself makes the
+file from what you already have, with every quote and a link to each paper. This uses no Gemini request.
+
 When you explore a topic under **Gaps**, **In the whole field** (the code calls this Trends):
 
 1. OpenAlex counts all papers about the topic for each year and each country.
@@ -169,6 +173,8 @@ because it is a script. On a Mac or Linux, type `npm`.
 - **Some free papers have to be downloaded by hand.** Not every website lets programs download its
   free papers. A free OpenAlex key helps, because OpenAlex keeps copies of many of them. Each of
   those downloads takes about 1% of the key's free allowance for the day.
+- **A PDF download cannot show every alphabet.** Chinese, Japanese, Arabic and Hebrew letters, for
+  example, are missing. Episteme then tells you to choose Word.
 - **Check your citations.** OpenAlex gives an author's name as one piece of text, so Episteme guesses
   which part is the family name. Some papers also have no volume or page numbers there.
 - **A search by meaning finds at most 50 papers.** The field, the author, the source and the order
@@ -294,6 +300,8 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/Choices.tsx` | The boxes to tick for collections and tags |
 | `frontend/src/ReadingProgress.tsx` | To read, reading now or finished, and the page |
 | `frontend/src/Citations.tsx` | Shows citations to copy or download |
+| `frontend/src/DownloadButton.tsx` | The choice between Word, PDF and Excel |
+| `frontend/src/download/` | Makes those files. `content.ts` describes what is in a file, `profileFile.ts`, `comparisonFile.ts` and `notesFile.ts` fill it, and `word.ts`, `pdf.ts` and `excel.ts` write it |
 | `frontend/src/PaperCard.tsx`, `PaperActions.tsx` | One paper, with its buttons |
 | `frontend/src/UploadedPaper.tsx` | An uploaded PDF, and the form to correct its paper |
 | `frontend/src/useKeepFocus.ts` | Keeps a keyboard user's place while a button is off |

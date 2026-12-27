@@ -1,11 +1,10 @@
 import { useId } from 'react'
 import type { Paper } from './api.ts'
+import { listAuthors } from './authors.ts'
 import { useLibrary } from './library.ts'
 import { PaperActions } from './PaperActions.tsx'
 import { PaperPick } from './PaperPick.tsx'
 import { nameSources } from './sources.ts'
-
-const SHOWN_AUTHORS = 3
 
 type Props = {
   paper: Paper
@@ -108,9 +107,4 @@ function PaperLink({ href, children }: { href: string; children: string }) {
       {children}
     </a>
   )
-}
-
-function listAuthors(authors: string[]): string {
-  if (authors.length <= SHOWN_AUTHORS) return authors.join(', ')
-  return `${authors.slice(0, SHOWN_AUTHORS).join(', ')} and ${authors.length - SHOWN_AUTHORS} more`
 }

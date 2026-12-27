@@ -17,14 +17,16 @@ import {
   type Paper,
   type Profile,
   type ProfileReply,
+  type Question,
 } from './api.ts'
 import { hasFullText } from './comparisonList.ts'
+import { DownloadButton } from './DownloadButton.tsx'
 import { hasWord } from './words.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { MorePapers } from './MorePapers.tsx'
 import { PaperCard } from './PaperCard.tsx'
-import { PART_TITLES } from './profileParts.ts'
+import { PART_TITLES, READ_FROM } from './profileParts.ts'
 import { scholarLink } from './scholar.ts'
 
 // Notes that are not saved yet, by paper, so that visiting another page does not lose them.
@@ -199,6 +201,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
         <ProfileParts
           paper={paper}
           profile={profile}
+          questions={questions}
           onRemake={() => setWantsNew(true)}
           onChoosePdf={givePdf}
         />
@@ -350,20 +353,15 @@ function WhereToGetPdf({ paper }: { paper: Paper }) {
   )
 }
 
-const READ_FROM = {
-  pdf: 'the PDF',
-  text: 'the full text in PubMed Central',
-  abstract: 'the abstract only',
-}
-
 type PartsProps = {
   paper: Paper
   profile: Profile
+  questions: Question[]
   onRemake: () => void
   onChoosePdf: (file: File) => void
 }
 
-function ProfileParts({ paper: given, profile, onRemake, onChoosePdf }: PartsProps) {
+function ProfileParts({ paper: given, profile, questions, onRemake, onChoosePdf }: PartsProps) {
   const { reload, withLatest } = useLibrary()
   const paper = withLatest(given)
   const [problem, setProblem] = useState('')
@@ -381,6 +379,13 @@ function ProfileParts({ paper: given, profile, onRemake, onChoosePdf }: PartsPro
       .catch((error: unknown) => setProblem(explain(error)))
   }
 
+  async function describe() {
+    const { describeProfile } = await import('./download/profileFile.ts')
+    // The user may have typed a note without saving it yet.
+    const note = unsavedNotes.get(paper.id) ?? paper.note ?? ''
+    return describeProfile({ paper, profile, questions, note })
+  }
+
   return (
     <section aria-labelledby="profile">
       <h2 id="profile">Profile</h2>
@@ -394,6 +399,7 @@ function ProfileParts({ paper: given, profile, onRemake, onChoosePdf }: PartsPro
           Make it again
         </button>
       </p>
+      <DownloadButton title={paper.title} describe={describe} />
       {isAbstract && !hasFullText(paper) && (
         <details>
           <summary>Why only the abstract, and how to get a fuller profile</summary>

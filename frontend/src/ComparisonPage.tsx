@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Quotes } from './AnswerText.tsx'
 import { makerOf, type Comparison, type SharedItem } from './api.ts'
+import { DownloadButton } from './DownloadButton.tsx'
 import { FieldWarning } from './FieldWarning.tsx'
 import { Overall } from './Overall.tsx'
 import { areFromDifferentPlaces } from './sayInWords.ts'
@@ -46,8 +47,16 @@ function Results({ result }: { result: Comparison['result'] }) {
     )
   }
   if (!profiles) return <p role="status">Loading…</p>
+  const { papers } = result
   return (
     <>
+      <DownloadButton
+        title={`Comparison of ${papers.length} papers`}
+        describe={async () =>
+          (await import('./download/comparisonFile.ts')).describeComparison(result, profiles)
+        }
+        writeExcel={async () => (await import('./download/excel.ts')).writeExcel(result, profiles)}
+      />
       <SideBySide
         papers={result.papers}
         profiles={profiles}

@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { AnswerText } from './AnswerText.tsx'
 import type { Comparison } from './api.ts'
-import type { PART_TITLES } from './profileParts.ts'
+import { COMPARED_PARTS } from './profileParts.ts'
 import type { Profiles } from './useProfiles.ts'
 
 type ComparedPaper = Comparison['result']['papers'][number]
@@ -9,20 +9,6 @@ type ComparedPaper = Comparison['result']['papers'][number]
 // A table with one paper has nothing to compare.
 const FEWEST = 2
 
-/** The rows in the order in which they help most. The names on the left are those of PART_TITLES. */
-const ROWS = {
-  findings: 'What they found',
-  research_question: 'What they wanted to know',
-  methodology: 'How they did it',
-  dataset: 'Data',
-  objective: 'What they aimed for',
-  techniques: 'Methods and tools',
-  evaluation: 'How they judged their results',
-  limitations: 'What their study is missing',
-  future_work: 'What to study next',
-  region: 'Where the data comes from',
-  assumptions: 'What they assumed',
-} satisfies Record<keyof typeof PART_TITLES, string>
 const AT_FIRST = 4
 
 type Props = { papers: ComparedPaper[]; profiles: Profiles; hasOwnScores: boolean }
@@ -78,7 +64,7 @@ export function SideBySide({ papers, profiles, hasOwnScores }: Props) {
         aria-expanded={isWhole}
         onClick={() => setIsWhole(!isWhole)}
       >
-        {isWhole ? 'Show fewer rows' : `Show all ${Object.keys(ROWS).length} rows`}
+        {isWhole ? 'Show fewer rows' : `Show all ${Object.keys(COMPARED_PARTS).length} rows`}
       </button>
     </section>
   )
@@ -87,7 +73,7 @@ export function SideBySide({ papers, profiles, hasOwnScores }: Props) {
 type TableProps = { papers: ComparedPaper[]; profiles: Profiles; isWhole: boolean }
 
 function Table({ papers, profiles, isWhole }: TableProps) {
-  const rows = Object.entries(ROWS).slice(0, isWhole ? undefined : AT_FIRST)
+  const rows = Object.entries(COMPARED_PARTS).slice(0, isWhole ? undefined : AT_FIRST)
   return (
     // It scrolls by itself, so the titles stay in view. The tabIndex lets the arrow keys scroll it.
     <div
