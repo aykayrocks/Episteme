@@ -1,6 +1,7 @@
 import dejaVuBold from 'dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf?url'
 import dejaVu from 'dejavu-fonts-ttf/ttf/DejaVuSans.ttf?url'
 import * as fontkit from 'fontkit'
+import robotoItalic from 'pdfmake/fonts/Roboto/Roboto-Italic.ttf?url'
 import robotoMedium from 'pdfmake/fonts/Roboto/Roboto-Medium.ttf?url'
 import roboto from 'pdfmake/fonts/Roboto/Roboto-Regular.ttf?url'
 import pdfMake from 'pdfmake/build/pdfmake'
@@ -20,6 +21,7 @@ const FIRST_COLUMN = 75
 const FILES = {
   'Roboto-Regular.ttf': roboto,
   'Roboto-Medium.ttf': robotoMedium,
+  'Roboto-Italic.ttf': robotoItalic,
   'DejaVuSans.ttf': dejaVu,
   'DejaVuSans-Bold.ttf': dejaVuBold,
 }
@@ -59,8 +61,17 @@ export async function writePdf(content: FileContent): Promise<Blob> {
     Object.fromEntries(Object.entries(fonts).map(([name, font]) => [name, toBase64(font)])),
   )
   pdfMake.addFonts({
-    Roboto: { normal: 'Roboto-Regular.ttf', bold: 'Roboto-Medium.ttf' },
-    DejaVu: { normal: 'DejaVuSans.ttf', bold: 'DejaVuSans-Bold.ttf' },
+    Roboto: {
+      normal: 'Roboto-Regular.ttf',
+      bold: 'Roboto-Medium.ttf',
+      italics: 'Roboto-Italic.ttf',
+    },
+    // Only single signs come from this font, so they stay upright in a quote.
+    DejaVu: {
+      normal: 'DejaVuSans.ttf',
+      bold: 'DejaVuSans-Bold.ttf',
+      italics: 'DejaVuSans.ttf',
+    },
   })
   return pdfMake
     .createPdf({
@@ -126,7 +137,8 @@ const staysWithNext = (block: Block) =>
   ('staysWithNext' in block && block.staysWithNext === true)
 
 function writeBlock(block: Block, isUsual: HasLetter): Content {
-  const write = (pieces: Piece[]) => pieces.flatMap((piece) => writePiece(piece, isUsual))
+  const write = (pieces: Piece[], look: Look = {}) =>
+    pieces.flatMap((piece) => writePiece(piece, isUsual, look))
   switch (block.kind) {
     case 'title':
     case 'heading':
@@ -138,15 +150,15 @@ function writeBlock(block: Block, isUsual: HasLetter): Content {
     case 'small':
       return { text: write(block.pieces), fontSize: 8.8, color: QUIET, margin: [0, 0, 0, 6] }
     case 'quote': {
-      const words = { text: write([{ text: `“${block.text}”  ` }]), fontSize: 9 }
-      const from = { text: write([holdTogether(block.from)]), fontSize: 8.4, color: QUIET }
+      const words = write([{ text: `“${block.text}”  ` }], { fontSize: 9, italics: true })
+      const from = write([holdTogether(block.from)], { fontSize: 8.4, color: QUIET })
       // A table with one cell, because only a table can have an edge.
       return {
         unbreakable: true,
         margin: [8, 0, 0, 5],
         table: {
           widths: ['*'],
-          body: [[{ text: [words, from], margin: [8, 0, 0, 0] }]],
+          body: [[{ text: [...words, ...from], margin: [8, 0, 0, 0] }]],
         },
         layout: {
           vLineWidth: (place) => (place === 0 ? 1.5 : 0),
@@ -195,9 +207,17 @@ function writeBlock(block: Block, isUsual: HasLetter): Content {
   }
 }
 
-function writePiece({ text, isBold, isQuiet, link }: Piece, isUsual: HasLetter): ContentText[] {
+type Look = { fontSize?: number; color?: string; italics?: boolean }
+
+/** The look belongs on each part, because pdfmake ignores the look of a text around other texts. */
+function writePiece(
+  { text, isBold, isQuiet, link }: Piece,
+  isUsual: HasLetter,
+  look: Look,
+): ContentText[] {
   return chooseFonts(clean(text), isUsual).map((part) => ({
     text: part.text,
+    ...look,
     ...(part.isUsual ? {} : { font: 'DejaVu' }),
     ...(isBold && { bold: true }),
     ...(isQuiet && { color: QUIET }),

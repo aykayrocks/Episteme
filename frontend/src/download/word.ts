@@ -110,7 +110,12 @@ function writeBlock(block: Block): Paragraph | Table {
         border: { left: { style: BorderStyle.SINGLE, size: 12, color: '9FC3D1', space: 10 } },
         children: [
           // The words of the papers have their own letters, as on the page.
-          new TextRun({ text: `“${clean(block.text)}”  `, font: 'Georgia', size: 19 }),
+          new TextRun({
+            text: `“${clean(block.text)}”  `,
+            font: 'Georgia',
+            size: 19,
+            italics: true,
+          }),
           writePiece(holdTogether(block.from), { size: 18, color: QUIET }),
         ],
       })

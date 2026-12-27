@@ -175,8 +175,12 @@ const has = (path: string) => {
 
 test('the PDF fonts have the letters of the samples, and we notice those they lack', () => {
   const roboto = has('pdfmake/fonts/Roboto/Roboto-Regular.ttf')
+  const italic = has('pdfmake/fonts/Roboto/Roboto-Italic.ttf')
   const dejaVu = has('dejavu-fonts-ttf/ttf/DejaVuSans.ttf')
   expect(findImpossible(clean(JSON.stringify(samples)), [roboto, dejaVu])).toEqual([])
+  // The PDF looks for a letter in the upright font only, so the quotes need the same ones.
+  const all = Array.from({ length: 0xffff }, (_, letter) => letter)
+  expect(all.filter((letter) => roboto(letter) && !italic(letter))).toEqual([])
   expect(findImpossible('PM₂.₅ μg 你好 你 שלום', [roboto, dejaVu])).toEqual(['你', '好', ...'שלום'])
   expect(chooseFonts('a ⇓ b', roboto)).toEqual([
     { text: 'a ', isUsual: true },

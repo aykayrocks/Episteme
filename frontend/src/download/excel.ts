@@ -61,7 +61,7 @@ function listQuotes(columns: Column[]): SheetData {
         (profile?.answers[part].quotes ?? []).map((quote) => [
           cell(title),
           cell(name),
-          cell(quote.text),
+          { ...cell(quote.text), fontStyle: 'italic' as const },
           cell(quote.page),
           cell(paper && addressOf(paper)),
         ]),
