@@ -46,6 +46,13 @@ labels are wrong. The column `source` says how each label was found:
 | `wording` | The heading was vague, so the words decided, such as "we hypothesized" |
 | `human` | A person chose it. Only in the sentences from CSAbstruct |
 
+## Training
+
+`train_sentence_sorter.ipynb` trains the model step by step, with an explanation above each step. Open
+it in [Google Colab](https://colab.research.google.com), which is free, or in Jupyter with
+scikit-learn, pandas and matplotlib. It asks for `training-data.zip`: train.csv, validation.csv and
+test.csv in one zip file.
+
 ## What to know before training
 
 - **Only `text` goes into the model.** `heading` gives the answer away, and it is there for checking.

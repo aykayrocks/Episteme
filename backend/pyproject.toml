@@ -47,6 +47,8 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 [tool.ruff.lint.per-file-ignores]
 # Lists of names, with one thing on each line.
 "trends_words.py" = ["E501"]
+# In a notebook, each step imports what it needs, and the settings stand above the code.
+"*.ipynb" = ["E402", "E501"]
 
 [tool.mypy]
 strict = true
