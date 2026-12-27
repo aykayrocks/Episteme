@@ -91,7 +91,7 @@ test('shows the papers it finds, with a warning on a withdrawn one', async () =>
 
   const title = await screen.findByRole('link', { name: 'Clean air' })
   expect(title.getAttribute('href')).toBe('#paper/1')
-  expect(screen.getByText('Website of the paper').getAttribute('href')).toBe(paper.url)
+  expect(screen.getByText('Link to the paper').getAttribute('href')).toBe(paper.url)
   expect(screen.getByText('A. One, B. Two, C. Three and 1 more · 2020 · Air Journal')).toBeTruthy()
   expect(screen.getByText(/Retracted/)).toBeTruthy()
   expect(searches).toEqual(['/api/search?q=air+%26+noise&page=1'])
@@ -320,7 +320,6 @@ test('does not ask for a key that the user already has', async () => {
   const detail = { code: 'limit_reached', message: 'It starts again at midnight.' }
   answers = [Response.json({ detail }, { status: 429 })]
   show()
-  await screen.findByRole('button', { name: 'Change OpenAlex key' })
 
   search('air')
 
@@ -337,18 +336,23 @@ test('opens the paper behind a link', async () => {
   expect(await screen.findByText('This is the paper your link points to.')).toBeTruthy()
 })
 
-test('lets people search without a key, and add one when they want', async () => {
-  hasKey = false
-  answers = [Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] })]
+test('clears the filters, and keeps the words', async () => {
+  const reply = { found_by: 'words', total: 1, has_more: false, papers: [paper] }
+  answers = [Response.json(reply), Response.json(reply)]
   show()
-  const addKey = await screen.findByRole('button', { name: /Add a free key/ })
-  expect(screen.queryByLabelText('OpenAlex key')).toBeNull()
+  fireEvent.click(box('arXiv'))
+  fireEvent.click(box('OpenAlex'))
+  fireEvent.change(screen.getByLabelText('Author'), { target: { value: 'Lee' } })
+  fireEvent.click(screen.getByLabelText('Free PDF'))
   search('air')
   await screen.findByText('Clean air')
 
-  fireEvent.click(addKey)
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
 
-  expect(screen.getByLabelText('OpenAlex key')).toBeTruthy()
+  await screen.findByText('Clean air')
+  expect(ticked()).toHaveLength(5)
+  expect(screen.getByLabelText<HTMLInputElement>('Author').value).toBe('')
+  expect(searches.at(-1)).toBe('/api/search?q=air&page=1')
 })
 
 function choosePdf(name: string) {

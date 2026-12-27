@@ -420,6 +420,12 @@ export async function saveKey(service: Service, key: string): Promise<void> {
 export const forgetKey = (service: Service) =>
   ask<{ saved: boolean }>(`/api/keys/${service}`, { method: 'DELETE' })
 
+/** Whether short texts may go to Groq when Gemini is slow. */
+export const isGroqUsed = async () => (await ask<{ on: boolean }>('/api/settings/groq')).on
+
+export const allowGroq = async (on: boolean) =>
+  (await ask<{ on: boolean }>('/api/settings/groq', withJson('PUT', { on }))).on
+
 function withJson(method: string, body: unknown): RequestInit {
   return {
     method,

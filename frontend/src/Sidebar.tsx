@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react'
+import { CROSS, Icon } from './Icon.tsx'
 import { Logo } from './Logo.tsx'
 import { Shelves } from './Shelves.tsx'
 
@@ -38,7 +39,7 @@ export function Sidebar({ page, closer, onClose, onChosen }: Props) {
           <Logo />
         </a>
         <button ref={closer} type="button" aria-label="Close the sidebar" onClick={onClose}>
-          <Icon shape="M5 5l14 14M19 5 5 19" />
+          <Icon shape={CROSS} />
         </button>
       </div>
       {link('#')}
@@ -46,13 +47,5 @@ export function Sidebar({ page, closer, onClose, onChosen }: Props) {
       {page === '#my-papers' && <Shelves onChosen={onChosen} />}
       <div className="sidebar-bottom">{link('#settings')}</div>
     </nav>
-  )
-}
-
-function Icon({ shape }: { shape: string }) {
-  return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={shape} />
-    </svg>
   )
 }

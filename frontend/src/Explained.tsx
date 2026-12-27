@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 type Props = {
   /** Unique on the page. The control in it uses it as aria-describedby. */
   id: string
-  /** What the "?" asks, for a screen reader. */
+  /** What the "(?)" asks, for a screen reader. */
   question: string
   explanation: ReactNode
   children: ReactNode
@@ -11,7 +11,7 @@ type Props = {
 
 /**
  * A choice that explains itself. The explanation opens for a mouse that points at the choice, and for
- * a keyboard that reaches it. A finger cannot point, so there is a "?" to tap.
+ * a keyboard that reaches it. A finger cannot point, so there is a "(?)" to tap.
  */
 export function Explained({ id, question, explanation, children }: Props) {
   const [isOpen, setIsOpen] = useState(false)
@@ -52,7 +52,7 @@ export function Explained({ id, question, explanation, children }: Props) {
         aria-describedby={id}
         onClick={() => setIsOpen(true)}
       >
-        ?
+        (?)
       </button>
       <div id={id} role="tooltip" className="explanation" hidden={!isOpen}>
         <p>{explanation}</p>

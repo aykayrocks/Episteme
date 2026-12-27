@@ -1,31 +1,45 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { Paper } from './api.ts'
 import { listAuthors } from './authors.ts'
 import { useLibrary } from './library.ts'
-import { PaperActions } from './PaperActions.tsx'
+import { PaperActions, type OpenPart } from './PaperActions.tsx'
 import { PaperPick } from './PaperPick.tsx'
 import { nameSources } from './sources.ts'
+import { TagLine } from './Tags.tsx'
 
 type Props = {
   paper: Paper
-  /** True in the paper's own panel, which needs no link to itself. */
+  /** True in the paper's own window, which needs no link to itself. */
   isOpen?: boolean
   /** True where the user came to organise papers, so that nobody has to unfold the buttons. */
   showsActions?: boolean
   onRemoved?: () => void
 }
 
-export function PaperCard({ paper: given, isOpen, showsActions = isOpen, onRemoved }: Props) {
+export function PaperCard({ paper: given, isOpen, showsActions = !!isOpen, onRemoved }: Props) {
   const paper = useLibrary().withLatest(given)
   // A screen reader says the title after the name of each button: "Save, Clean air".
   const title = useId()
+  const [open, setOpen] = useState<OpenPart>(null)
   const facts = [listAuthors(paper.authors), paper.year, paper.venue].filter(Boolean)
   const sources = nameSources(paper.indexed_in)
+
+  const canChangeTags = showsActions && paper.is_saved
+  const hasTagLine: boolean =
+    canChangeTags && open !== 'tags' && (paper.tags.length > 0 || open === 'tag line')
 
   const actions = (
     <>
       <PaperLinks paper={paper} isOpen={isOpen} />
-      <PaperActions paper={paper} titleId={title} canCompare={isOpen} onRemoved={onRemoved} />
+      <PaperActions
+        paper={paper}
+        titleId={title}
+        isOpen={isOpen}
+        open={open}
+        setOpen={setOpen}
+        hasTagLine={hasTagLine}
+        onRemoved={onRemoved}
+      />
     </>
   )
   return (
@@ -53,16 +67,15 @@ export function PaperCard({ paper: given, isOpen, showsActions = isOpen, onRemov
             </span>
           )}
           {sources && <span>Listed in {sources}</span>}
+          {!isOpen && paper.has_profile && <span className="ready">Answers ready</span>}
         </p>
-        {paper.abstract ? (
-          <details>
-            <summary>Abstract{paper.abstract_from && `, from ${paper.abstract_from}`}</summary>
-            <p>{paper.abstract}</p>
-          </details>
-        ) : (
-          <p className="facts">No abstract available.</p>
-        )}
-        {paper.tags.length > 0 && <p className="facts">Tags: {paper.tags.join(', ')}</p>}
+        <Abstract paper={paper} isOpen={isOpen} />
+        <TagLine
+          paper={paper}
+          canChange={hasTagLine}
+          isOpen={hasTagLine && open === 'tag line'}
+          onToggle={() => setOpen(open === 'tag line' ? null : 'tag line')}
+        />
         {paper.note && <p className="note">{paper.note}</p>}
         {showsActions ? (
           actions
@@ -75,10 +88,33 @@ export function PaperCard({ paper: given, isOpen, showsActions = isOpen, onRemov
       </div>
       {!isOpen && (
         <a className="button" href={`#paper/${paper.id}`} aria-describedby={title}>
-          {paper.has_profile ? 'Open profile' : 'Understand it'}
+          Open paper
         </a>
       )}
     </article>
+  )
+}
+
+/** In a list the abstract is folded, so that the next paper is not far away. */
+function Abstract({ paper, isOpen }: { paper: Paper; isOpen?: boolean }) {
+  if (!paper.abstract) {
+    return (
+      <p className="facts">
+        <i>(No abstract provided in the study)</i>
+      </p>
+    )
+  }
+  const name = `Abstract${paper.abstract_from ? `, from ${paper.abstract_from}` : ''}`
+  return isOpen ? (
+    <div className="abstract">
+      <h3>{name}</h3>
+      <p>{paper.abstract}</p>
+    </div>
+  ) : (
+    <details>
+      <summary>{name}</summary>
+      <p>{paper.abstract}</p>
+    </details>
   )
 }
 
@@ -95,8 +131,8 @@ function PaperLinks({ paper, isOpen }: { paper: Paper; isOpen?: boolean }) {
         </>
       )}
       {paper.pdf_url && <PaperLink href={`#free-pdf/${paper.id}`}>Free PDF</PaperLink>}
-      {/* In the paper's own panel, the title is this link. */}
-      {!isOpen && paper.url && <PaperLink href={paper.url}>Website of the paper</PaperLink>}
+      {/* In the paper's own window, the title is this link. */}
+      {!isOpen && paper.url && <PaperLink href={paper.url}>Link to the paper</PaperLink>}
     </p>
   )
 }

@@ -213,8 +213,8 @@ Gemini, and you still need a Gemini key. Before you make a Groq key:
 
 1. Open [your Groq key page](https://console.groq.com/keys) and sign in, or create a free account.
 2. Create a key and copy it.
-3. In Episteme, open a paper without a profile, or your comparison list. Click **Optional: let Groq help
-   when Gemini is slow**, paste the key and press **Save**.
+3. In Episteme, open **Settings**. Next to Groq, press **Add key**, paste the key and press **Save**.
+4. Tick **Send short texts to Groq when Gemini is slow**. Until you tick it, nothing goes to Groq.
 
 ## Update Episteme
 

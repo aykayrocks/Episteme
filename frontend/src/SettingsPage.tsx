@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { forgetKey, isKeySaved, Problem, type Service } from './api.ts'
+import { allowGroq, forgetKey, isGroqUsed, isKeySaved, Problem, type Service } from './api.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { setLook, useLook, type Look } from './look.ts'
 
@@ -13,7 +13,7 @@ const KEYS: { service: Service; name: string; why: string }[] = [
   {
     service: 'groq',
     name: 'Groq',
-    why: 'A second AI that helps with short texts when Gemini is slow.',
+    why: 'A second AI that is faster with short texts.',
   },
 ]
 
@@ -110,6 +110,7 @@ function KeySetting({ service, name, why }: (typeof KEYS)[number]) {
           )}
         </div>
       </div>
+      {service === 'groq' && <GroqChoice hasKey={isSaved === true} />}
       {message && (
         <p className="problem" role="alert">
           {message}
@@ -127,5 +128,50 @@ function KeySetting({ service, name, why }: (typeof KEYS)[number]) {
         />
       )}
     </div>
+  )
+}
+
+/** A key alone sends nothing to Groq. The user decides that here. */
+function GroqChoice({ hasKey }: { hasKey: boolean }) {
+  // null means that we do not know yet.
+  const [isOn, setIsOn] = useState<boolean | null>(null)
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    let isHere = true
+    isGroqUsed().then(
+      (on) => isHere && setIsOn(on),
+      () => undefined,
+    )
+    return () => {
+      isHere = false
+    }
+  }, [])
+
+  function change(on: boolean) {
+    setMessage('')
+    allowGroq(on).then(setIsOn, (error: unknown) =>
+      setMessage(error instanceof Problem ? error.message : 'Something went wrong.'),
+    )
+  }
+
+  return (
+    <>
+      <label className="use">
+        <input
+          type="checkbox"
+          checked={isOn === true}
+          disabled={isOn === null}
+          onChange={(event) => change(event.target.checked)}
+        />
+        Send short texts to Groq when Gemini is slow
+      </label>
+      {!hasKey && <p className="facts">It needs a Groq key.</p>}
+      {message && (
+        <p className="problem" role="alert">
+          {message}
+        </p>
+      )}
+    </>
   )
 }

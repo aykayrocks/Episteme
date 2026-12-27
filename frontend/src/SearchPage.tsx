@@ -49,7 +49,6 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
   const [busyWith, setBusyWith] = useState<'search' | 'upload' | null>(null)
   // null means that we do not know yet.
   const [hasKey, setHasKey] = useState<boolean | null>(null)
-  const [isKeyFormOpen, setIsKeyFormOpen] = useState(false)
   const library = useLibrary()
   const latest = useRef(0)
   // The last search, also while it is still running. null when the page shows something else.
@@ -165,15 +164,14 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
 
   // With no box ticked there is nothing to show. The papers come back when a box is ticked again.
   const shown = hasSource ? results : null
-  // Someone who has a key already can only wait when the allowance is used up.
+  // Searching works without a key, so we ask for one only when the free searches run out. Someone who
+  // has a key already can only wait.
   const needsKey = problem?.code === 'key_refused' || (problem?.code === 'limit_reached' && !hasKey)
   // The other way to search may do better, or still work when this one does not.
   const canSwitch =
     shown?.foundBy === 'words' ||
     (form.by === 'meaning' && ['source_problem', 'not_in_demo'].includes(problem?.code ?? ''))
   const other = !isBusy && canSwitch ? (form.by === 'words' ? 'meaning' : 'words') : null
-  // Searching works without a key, so we ask for one only when the free searches run out.
-  const showKeyForm = isKeyFormOpen || needsKey
 
   return (
     <>
@@ -228,7 +226,6 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
 
         <div className="search-results">
           <p className="upload">
-            {isHome && 'Already have a paper? Paste its link above, or '}
             <input
               ref={filePicker}
               type="file"
@@ -239,11 +236,11 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
             />
             <button
               type="button"
-              className="link"
+              className="link or-upload"
               disabled={isBusy}
               onClick={() => filePicker.current?.click()}
             >
-              {isHome ? 'upload a PDF' : 'Upload a PDF'}
+              Or upload a PDF
             </button>
           </p>
 
@@ -276,21 +273,15 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
                       : 'Search by words instead'}
                   </button>
                 )}
-                {!showKeyForm && hasKey !== null && (
-                  <button type="button" className="link" onClick={() => setIsKeyFormOpen(true)}>
-                    {hasKey ? 'Change OpenAlex key' : 'Want more searches? Add a free key'}
-                  </button>
-                )}
               </p>
 
-              {showKeyForm && (
+              {needsKey && (
                 <KeyForm
                   service="openalex"
                   takesFocus
                   onSaved={() => {
                     setHasKey(true)
                     setProblem(null)
-                    setIsKeyFormOpen(false)
                   }}
                 />
               )}
@@ -318,12 +309,6 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
                       Show more
                     </button>
                   )}
-                  <p className="source">
-                    Paper details come from <a href="https://openalex.org">OpenAlex</a>. Some abstracts come
-                    from <a href="https://europepmc.org">Europe PMC</a>, and some full papers from{' '}
-                    <a href="https://pmc.ncbi.nlm.nih.gov">PubMed Central</a> at the U.S. National Library of
-                    Medicine.
-                  </p>
                 </>
               )}
             </>
