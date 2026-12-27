@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Comparison, SavedGap, SharedItem } from './api.ts'
 import { collectProof, findGaps, meet } from './findGaps.ts'
-import { GapMap } from './GapMap.tsx'
 import { GapsPage } from './GapsPage.tsx'
 
 const item = (name: string, ...paperIds: number[]): SharedItem => ({
@@ -113,29 +112,6 @@ test('puts the quotes that name the thing first, and leaves out its other quotes
     { name: 'Mice', mentions: [{ ...mention, words: 'mice', quotes: named }] },
   ])
   expect(paper.quotes.map((one) => one.text)).toEqual(['We used Mice.', 'We compared them.'])
-})
-
-test('shows the proof behind a box of the map', () => {
-  render(<GapMap result={comparison.result} />)
-  // It starts with a possible gap.
-  expect(screen.getByRole('heading', { name: 'ANOVA and Students' })).toBeTruthy()
-  expect(screen.getByText(/none was found with both/)).toBeTruthy()
-
-  fireEvent.click(screen.getByRole('button', { name: 'ANOVA and Mice: 2 papers' }))
-
-  expect(screen.getByRole('heading', { name: 'ANOVA and Mice' })).toBeTruthy()
-  expect(screen.getByText('Paper 1 has Mice.')).toBeTruthy()
-  expect(screen.getAllByRole('link', { name: 'Page 2 of the PDF' })[0].getAttribute('href')).toBe(
-    '/api/uploads/1/pdf#page=2',
-  )
-  expect(screen.getByRole('button', { name: 'Interview and Mice: not clear' })).toBeTruthy()
-
-  fireEvent.change(screen.getByLabelText('Rows'), { target: { value: 'datasets' } })
-  expect(screen.getAllByRole('columnheader').map((one) => one.textContent)).toEqual([
-    'ANOVA',
-    'Survey',
-    'Interview',
-  ])
 })
 
 test('saves a gap, forgets it, and looks in OpenAlex only when asked', async () => {

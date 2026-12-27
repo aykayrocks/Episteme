@@ -4,14 +4,15 @@ import type { Gap } from './api.ts'
 // More quotes would push the next gap out of sight. The others open with a click.
 const AT_FIRST = 2
 
-type Props = { proof: Gap['proof']; withPdf?: Set<number> }
+type Papers = { proof: Gap['proof']; withPdf?: Set<number> }
+type Props = Papers & { showsAll?: boolean }
 
 /** What each paper says, in its own words. Without the paper's PDF, a page number is not a link. */
-export function Proof({ proof, withPdf }: Props) {
-  const rest = proof.slice(AT_FIRST)
+export function Proof({ proof, withPdf, showsAll = false }: Props) {
+  const rest = showsAll ? [] : proof.slice(AT_FIRST)
   return (
     <>
-      <Papers proof={proof.slice(0, AT_FIRST)} withPdf={withPdf} />
+      <Papers proof={showsAll ? proof : proof.slice(0, AT_FIRST)} withPdf={withPdf} />
       {rest.length > 0 && (
         <details className="more-proof">
           <summary>
@@ -24,7 +25,7 @@ export function Proof({ proof, withPdf }: Props) {
   )
 }
 
-function Papers({ proof, withPdf }: Props) {
+function Papers({ proof, withPdf }: Papers) {
   return (
     <ul className="proof">
       {proof.map((one) => (

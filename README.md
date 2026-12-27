@@ -78,12 +78,12 @@ When you compare papers:
    "ANOVA" and "analysis of variance".
 5. `compare.py` looks up those words in each paper and does the counting. Click a bar in the chart to
    see the papers and quotes behind it.
-6. `GapMap.tsx` draws a map: two kinds of things, such as methods and measures, and how many papers
-   have both. A box is a possible gap only when every paper with one of the two is clear about the
-   other. If a paper says nothing about it, the box shows "?".
-7. Under **Side by side**, `SideBySide.tsx` puts the profiles in a table: a column for each paper and a row
-   for each part, with its quotes. It uses the profiles as they are now, so it costs no request. If
-   you remove a paper from My papers, its profile goes too, and its column says so.
+6. `SideBySide.tsx` puts the profiles in a table: a column for each paper and a row for each part, with
+   its quotes. It starts with what each paper found. It uses the profiles as they are now, so it costs
+   no request. If you remove a paper from My papers, its profile goes too, and its column says so.
+7. Below the table, `sayInWords.ts` turns the counts into plain sentences: what is the same, what is
+   different and what is missing. A click shows the quotes. It calls something missing only if every
+   paper is clear about it. The charts open with a button.
 
 A count is only about the papers you picked, never about a whole field.
 
@@ -273,8 +273,10 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/CitedPapersPage.tsx` | Pick from the papers that a paper cites |
 | `frontend/src/MorePapers.tsx`, `KeyForm.tsx` | Ask for the user's own free keys |
 | `frontend/src/FieldWarning.tsx`, `fields.ts` | Warn when papers are from different fields |
-| `frontend/src/ComparisonPage.tsx` | One comparison: the map, side by side, and what the papers share |
-| `frontend/src/GapMap.tsx`, `findGaps.ts` | The map of gaps, and the rules for what counts as one |
+| `frontend/src/ComparisonPage.tsx` | One comparison, and the charts of what the papers share |
+| `frontend/src/SideBySide.tsx`, `useProfiles.ts` | The table with a column for each paper |
+| `frontend/src/Overall.tsx`, `sayInWords.ts` | The plain sentences about all the papers |
+| `frontend/src/findGaps.ts` | The rules for what counts as a possible gap |
 | `frontend/src/GapsPage.tsx`, `Proof.tsx` | Possible gaps, each with its quotes |
 | `frontend/src/SavedGaps.tsx` | The saved gaps in My papers |
 | `frontend/src/TrendsPage.tsx`, `TrendReportPage.tsx` | Choose a topic, and the report about it |

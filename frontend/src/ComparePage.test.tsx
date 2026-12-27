@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Answer, Comparison, Paper, Profile } from './api.ts'
+import { getProfile, type Answer, type Comparison, type Paper, type Profile } from './api.ts'
 import { CitedPapersPage } from './CitedPapersPage.tsx'
 import { ComparePage } from './ComparePage.tsx'
 import { ComparisonPage } from './ComparisonPage.tsx'
@@ -267,7 +267,7 @@ test('shows the papers and quotes behind each bar', async () => {
     </LibraryProvider>,
   )
 
-  fireEvent.click(await screen.findByRole('button', { name: 'What they share' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Show the counts as charts' }))
   const bar = screen.getByText('ANOVA').closest('details')
   if (!bar) throw new Error('The bar does not open.')
   expect(within(bar).getByTitle('2 of 2 papers')).toBeTruthy()
@@ -283,7 +283,6 @@ test('puts the profiles side by side, each answer with its quote', async () => {
   })
   profiles[2] = makeProfile('abstract', {})
   show(<ComparisonPage id={4} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Side by side' }))
 
   const table = await screen.findByRole('table')
   const cells = (part: string) =>
@@ -292,12 +291,15 @@ test('puts the profiles side by side, each answer with its quote', async () => {
     'Sleep2020',
     'Memory2020 (abstract only)',
   ])
-  const [first, second] = cells('Methodology')
+  const [first, second] = cells('How they did it')
   expect(within(first).getByText('Students kept a diary.')).toBeTruthy()
   expect(within(first).getByText('We used ANOVA.')).toBeTruthy()
   expect(within(first).getByRole('link', { name: 'Page 3 of the PDF' })).toBeTruthy()
   expect(second.textContent).toBe('Not stated in the abstract.')
-  expect(cells('Findings')[0].textContent).toContain('Not confirmed.')
+  expect(cells('What they found')[0].textContent).toContain('Not confirmed.')
+  expect(within(table).queryByText('What to study next')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Show all 11 rows' }))
+  expect(within(table).getByText('What to study next')).toBeTruthy()
   expect(sent).toEqual([])
 })
 
@@ -309,7 +311,8 @@ test('shows only the chosen papers, but never fewer than two', async () => {
     id,
     title: ['Sleep', 'Memory', 'Dreams'][id - 1],
   }))
-  render(<SideBySide papers={three} />)
+  const profiles3 = new Map([[1, await getProfile(1)]])
+  render(<SideBySide papers={three} profiles={profiles3} hasOwnScores={false} />)
 
   // Papers 2 and 3 have lost their profile.
   expect(await screen.findAllByText(/No profile any more/)).toHaveLength(2)

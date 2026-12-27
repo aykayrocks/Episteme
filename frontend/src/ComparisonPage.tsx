@@ -2,41 +2,26 @@ import { useState } from 'react'
 import { Quotes } from './AnswerText.tsx'
 import { makerOf, type Comparison, type SharedItem } from './api.ts'
 import { FieldWarning } from './FieldWarning.tsx'
-import { GapMap } from './GapMap.tsx'
+import { Overall } from './Overall.tsx'
+import { areFromDifferentPlaces } from './sayInWords.ts'
 import { SideBySide } from './SideBySide.tsx'
-import { Tabs } from './Tabs.tsx'
 import { TOPICS, type Topic as TopicName } from './topics.ts'
 import { useComparison } from './useComparison.ts'
+import { useProfiles } from './useProfiles.ts'
 
 type ComparedPaper = Comparison['result']['papers'][number]
 
-const VIEWS = { map: 'Map of gaps', side: 'Side by side', shared: 'What they share' }
-type View = keyof typeof VIEWS
-
-/** One finished comparison, seen in three ways. None of them uses a Gemini request. */
+/** One finished comparison. Nothing here uses a Gemini request. */
 export function ComparisonPage({ id }: { id: number }) {
   const { comparison, problem } = useComparison(id)
-  const [view, setView] = useState<View>('map')
-
   if (!comparison) return problem ? <p className="problem">{problem}</p> : <p role="status">Loading…</p>
-
-  const { papers } = comparison.result
   return (
     <>
       <p>
         <a href="#compare">All comparisons</a>
       </p>
-      <Tabs label="How to see this comparison" names={VIEWS} value={view} onChoose={setView} />
-      <FieldWarning papers={papers} />
-      {view === 'map' && (
-        <section>
-          <h2 className="page-title">Where your papers are, and where they aren’t</h2>
-          <p>Click any box to see the proof.</p>
-          <GapMap result={comparison.result} />
-        </section>
-      )}
-      {view === 'side' && <SideBySide papers={papers} />}
-      {view === 'shared' && <Shared result={comparison.result} />}
+      <FieldWarning papers={comparison.result.papers} />
+      <Results result={comparison.result} />
       <p className="row next">
         <a className="button primary" href={`#gaps/${id}`}>
           Next: possible gaps
@@ -49,10 +34,38 @@ export function ComparisonPage({ id }: { id: number }) {
   )
 }
 
+/** The papers side by side, what that adds up to, and the counts for those who want them. */
+function Results({ result }: { result: Comparison['result'] }) {
+  const { profiles, problem } = useProfiles(result.papers.map((paper) => paper.id))
+  const [hasCharts, setHasCharts] = useState(false)
+  if (problem) {
+    return (
+      <p className="problem" role="alert">
+        {problem}
+      </p>
+    )
+  }
+  if (!profiles) return <p role="status">Loading…</p>
+  return (
+    <>
+      <SideBySide
+        papers={result.papers}
+        profiles={profiles}
+        hasOwnScores={areFromDifferentPlaces(result)}
+      />
+      <Overall result={result} profiles={profiles} />
+      <button type="button" aria-expanded={hasCharts} onClick={() => setHasCharts(!hasCharts)}>
+        {hasCharts ? 'Hide the charts' : 'Show the counts as charts'}
+      </button>
+      {hasCharts && <Shared result={result} />}
+    </>
+  )
+}
+
 /** A chart for each topic. Each bar opens, to show its papers and quotes. */
 function Shared({ result: { papers, topics, model } }: { result: Comparison['result'] }) {
   return (
-    <section>
+    <section className="counts">
       <h2 className="page-title">What these {papers.length} papers share</h2>
       <p>
         Each bar shows how many of the {papers.length} papers have something. Click a bar to see
