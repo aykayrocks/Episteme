@@ -317,7 +317,8 @@ button:disabled {
 /* Starts right below the choices, so that a mouse can move into it without closing it. */
 .explanation {
   position: absolute;
-  z-index: 1;
+  /* Above the bar with the picked papers. */
+  z-index: 4;
   top: 100%;
   left: 0;
   max-width: 27rem;
@@ -1628,6 +1629,11 @@ main .story {
   background: var(--raised);
   border: 1px solid var(--edge);
   box-shadow: 0 0.75rem 2.5rem rgb(0 0 0 / 35%);
+}
+
+/* The bar must not cover what has the focus. */
+:root:has(.picked) {
+  scroll-padding-bottom: 8rem;
 }
 
 .picked .facts {

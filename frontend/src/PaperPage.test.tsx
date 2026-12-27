@@ -206,6 +206,23 @@ test('saves the methodology and a note', async () => {
   )
 })
 
+test('Escape answers the question about removing, and does not close the window', async () => {
+  current = { ...current, paper: { ...paper, note: 'Good.' }, profile }
+  const close = vi.fn()
+  render(
+    <LibraryProvider>
+      <div onKeyDown={close}>
+        <PaperPage paperId={7} />
+      </div>
+    </LibraryProvider>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Saved' }))
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Keep it' }), { key: 'Escape' })
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(close).not.toHaveBeenCalled()
+  expect(sent).toEqual([])
+})
+
 test('empties the page when the user removes the paper', async () => {
   current = { ...current, paper: { ...paper, note: 'Good.' }, profile }
   show()

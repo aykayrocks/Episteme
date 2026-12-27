@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import {
   addToCollection,
   addToComparison,
@@ -18,6 +18,12 @@ import { ReadingProgress } from './ReadingProgress.tsx'
 import { TagChoices } from './Tags.tsx'
 import { useWork } from './useWork.ts'
 
+/**
+ * The part of a paper that is unfolded, only one at a time. The tags unfold under the line that lists
+ * them, or under the buttons when there is no such line yet. They stay where the user opened them.
+ */
+export type OpenPart = 'collections' | 'tags' | 'tag line' | 'citation' | null
+
 type Props = {
   paper: Paper
   titleId: string
@@ -26,21 +32,30 @@ type Props = {
    * Reading progress is for the lists.
    */
   isOpen?: boolean
+  open: OpenPart
+  setOpen: (part: OpenPart) => void
   /** True if the tags above have their own button to change them. */
   hasTagLine?: boolean
   onRemoved?: () => void
 }
 
 /** The buttons under a paper: save it, remove it, organise it and cite it. */
-export function PaperActions({ paper, titleId, isOpen, hasTagLine, onRemoved }: Props) {
+export function PaperActions({
+  paper,
+  titleId,
+  isOpen,
+  open,
+  setOpen,
+  hasTagLine,
+  onRemoved,
+}: Props) {
   const { collections } = useLibrary()
   const { run, isBusy, message } = useWork()
-  const [open, setOpen] = useState<'collections' | 'tags' | 'citation' | null>(null)
   // True while we ask whether the user really wants to remove the paper.
   const [isAsking, setIsAsking] = useState(false)
   const save = useRef<HTMLButtonElement>(null)
 
-  const toggle = (part: typeof open) => setOpen(open === part ? null : part)
+  const toggle = (part: OpenPart) => setOpen(open === part ? null : part)
 
   // What the user would lose for good. The rest can be done again with a click.
   const losses = [
@@ -113,7 +128,7 @@ export function PaperActions({ paper, titleId, isOpen, hasTagLine, onRemoved }: 
         >
           Collections
         </button>
-        {paper.is_saved && (!hasTagLine || open === 'tags') && (
+        {paper.is_saved && !hasTagLine && (
           <button
             type="button"
             className="small"
@@ -182,7 +197,7 @@ export function PaperActions({ paper, titleId, isOpen, hasTagLine, onRemoved }: 
           }
         />
       )}
-      {open === 'tags' && <TagChoices paper={paper} />}
+      {paper.is_saved && open === 'tags' && <TagChoices paper={paper} />}
       {open === 'citation' && <Citations paperIds={[paper.id]} />}
       {message && (
         <p className="problem" role="alert">
@@ -200,8 +215,16 @@ function AskFirst({ losses, onRemove, onKeep }: AskProps) {
   const question = useId()
   const keep = useRef<HTMLButtonElement>(null)
   useEffect(() => keep.current?.focus(), [])
+
+  function press(event: KeyboardEvent) {
+    if (event.key !== 'Escape') return
+    // Only answers the question. The window around the paper would close as well.
+    event.stopPropagation()
+    onKeep()
+  }
+
   return (
-    <div className="sure" role="alertdialog" aria-labelledby={question}>
+    <div className="sure" role="alertdialog" aria-labelledby={question} onKeyDown={press}>
       <p id={question}>This also deletes {new Intl.ListFormat('en-GB').format(losses)}.</p>
       <div className="row">
         <button type="button" className="small" onClick={onRemove}>

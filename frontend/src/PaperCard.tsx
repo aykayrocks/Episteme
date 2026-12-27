@@ -1,8 +1,8 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { Paper } from './api.ts'
 import { listAuthors } from './authors.ts'
 import { useLibrary } from './library.ts'
-import { PaperActions } from './PaperActions.tsx'
+import { PaperActions, type OpenPart } from './PaperActions.tsx'
 import { PaperPick } from './PaperPick.tsx'
 import { nameSources } from './sources.ts'
 import { TagLine } from './Tags.tsx'
@@ -16,12 +16,17 @@ type Props = {
   onRemoved?: () => void
 }
 
-export function PaperCard({ paper: given, isOpen, showsActions = isOpen, onRemoved }: Props) {
+export function PaperCard({ paper: given, isOpen, showsActions = !!isOpen, onRemoved }: Props) {
   const paper = useLibrary().withLatest(given)
   // A screen reader says the title after the name of each button: "Save, Clean air".
   const title = useId()
+  const [open, setOpen] = useState<OpenPart>(null)
   const facts = [listAuthors(paper.authors), paper.year, paper.venue].filter(Boolean)
   const sources = nameSources(paper.indexed_in)
+
+  const canChangeTags = showsActions && paper.is_saved
+  const hasTagLine: boolean =
+    canChangeTags && open !== 'tags' && (paper.tags.length > 0 || open === 'tag line')
 
   const actions = (
     <>
@@ -30,7 +35,9 @@ export function PaperCard({ paper: given, isOpen, showsActions = isOpen, onRemov
         paper={paper}
         titleId={title}
         isOpen={isOpen}
-        hasTagLine={showsActions && paper.tags.length > 0}
+        open={open}
+        setOpen={setOpen}
+        hasTagLine={hasTagLine}
         onRemoved={onRemoved}
       />
     </>
@@ -63,7 +70,12 @@ export function PaperCard({ paper: given, isOpen, showsActions = isOpen, onRemov
           {!isOpen && paper.has_profile && <span className="ready">Answers ready</span>}
         </p>
         <Abstract paper={paper} isOpen={isOpen} />
-        <TagLine paper={paper} canChange={showsActions && paper.is_saved} />
+        <TagLine
+          paper={paper}
+          canChange={hasTagLine}
+          isOpen={hasTagLine && open === 'tag line'}
+          onToggle={() => setOpen(open === 'tag line' ? null : 'tag line')}
+        />
         {paper.note && <p className="note">{paper.note}</p>}
         {showsActions ? (
           actions

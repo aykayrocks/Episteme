@@ -1,12 +1,18 @@
-import { useState } from 'react'
 import { setTags, type Paper } from './api.ts'
 import { Choices } from './Choices.tsx'
 import { listTags, useLibrary } from './library.ts'
 import { useWork } from './useWork.ts'
 
+type Props = {
+  paper: Paper
+  canChange?: boolean
+  /** True while the boxes for changing the tags are open under this line. */
+  isOpen: boolean
+  onToggle: () => void
+}
+
 /** The tags of a paper, with a button to change them. */
-export function TagLine({ paper, canChange }: { paper: Paper; canChange?: boolean }) {
-  const [isOpen, setIsOpen] = useState(false)
+export function TagLine({ paper, canChange, isOpen, onToggle }: Props) {
   // While the boxes are open the line stays, even when the last tag is unticked.
   if (paper.tags.length === 0 && !isOpen) return null
   return (
@@ -18,7 +24,7 @@ export function TagLine({ paper, canChange }: { paper: Paper; canChange?: boolea
             type="button"
             className="link"
             aria-expanded={isOpen}
-            onClick={() => setIsOpen(!isOpen)}
+            onClick={onToggle}
           >
             Change tags
           </button>

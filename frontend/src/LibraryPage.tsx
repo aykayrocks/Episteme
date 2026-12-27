@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { changeCollection, deleteCollection, Problem, type Collection, type Paper } from './api.ts'
 import { AnswerText } from './AnswerText.tsx'
 import { Citations } from './Citations.tsx'
@@ -21,6 +21,7 @@ export function LibraryPage() {
   const choices = useChoices()
   const [isCiting, setIsCiting] = useState(false)
   const [isDownloading, setIsDownloading] = useState(false)
+  const list = useRef<HTMLOListElement>(null)
   const { order, words, most } = choices
 
   // The backend may have started after the page did.
@@ -145,10 +146,14 @@ export function LibraryPage() {
       ) : shown.length === 0 ? (
         <p>{tag ? `No paper here has the tag “${tag}”.` : explainEmpty(view)}</p>
       ) : (
-        <ol className="papers">
-          {shown.slice(0, most).map((paper) => (
+        <ol ref={list} className="papers">
+          {shown.slice(0, most).map((paper, index) => (
             <li key={paper.id}>
-              <PaperCard paper={paper} showsActions />
+              <PaperCard
+                paper={paper}
+                showsActions
+                onRemoved={() => focusNextTo(list.current?.children[index])}
+              />
               {view === 'methods' && paper.saved_method && (
                 <div className="choices">
                   <AnswerText answer={paper.saved_method} paper={paper} />
@@ -179,6 +184,16 @@ export function LibraryPage() {
       {view === 'gaps' ? <SavedGaps /> : shelf}
     </>
   )
+}
+
+/** Keeps the keyboard user's place in the list when a paper is about to leave it. */
+function focusNextTo(item?: Element) {
+  const now = document.activeElement
+  // If the user has moved on to something else in the meantime, leave them there.
+  if (!item || (now !== document.body && !item.contains(now))) return
+  const neighbour = item.nextElementSibling ?? item.previousElementSibling
+  const place = neighbour?.querySelector<HTMLElement>('h2 a') ?? document.querySelector('main')
+  place?.focus({ preventScroll: true })
 }
 
 function nameUsualOrder(view: View): string {
