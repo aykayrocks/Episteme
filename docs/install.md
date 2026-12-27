@@ -175,7 +175,7 @@ a free one about 1,000. You don't need a payment card.
 ### Gemini, to understand and compare papers
 
 Gemini is Google's AI. Episteme uses it to write the short answers about a paper. **Searching, saving
-papers, taking notes and Quick look all work without it.** Read this before you make a key:
+papers and taking notes all work without it.** Read this before you make a key:
 
 - **You must be 18 or older.**
 - **Don't use a free key in the EEA (the EU, Iceland, Liechtenstein and Norway), Switzerland or the

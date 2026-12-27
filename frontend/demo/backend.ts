@@ -220,10 +220,6 @@ export function createBackend() {
       if (params.get('save') !== 'false') keep(id)
       return showProfile(id)
     },
-    'POST /api/papers/:id/quick-look': () => {
-      const message = 'The demo cannot read papers, so it has no Quick look. Episteme itself has.'
-      throw new Refusal(409, 'not_in_demo', message)
-    },
     'PUT /api/papers/:id/pdf': () => {
       const message = 'The demo cannot read PDFs. Yours was not saved or sent. Episteme itself can.'
       throw new Refusal(409, 'not_in_demo', message)

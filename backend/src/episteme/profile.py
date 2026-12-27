@@ -96,12 +96,12 @@ class Word(BaseModel):
 
 
 class Source(BaseModel):
-    """What the AI or Quick look read."""
+    """What the AI read."""
 
     kind: str  # "pdf", "text" (from PubMed Central, without pages) or "abstract"
     # The fingerprint of the PDF the paper had at that moment, if any.
     file_hash: str | None
-    # True if it read only a part, because the text was too long or a page was damaged.
+    # True if the AI read only a part, because the text was too long or a page was damaged.
     is_partial: bool
 
 
@@ -227,14 +227,6 @@ def _reply(paper: Paper) -> ProfileReply:
 
 
 def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]:
-    """Read a paper, and leave out what is too much for the AI."""
-    sentences, source = read_all(request, paper_id)
-    chosen = find_sentences(sentences)
-    is_partial = source.is_partial or len(chosen) < len(sentences)
-    return chosen, source.model_copy(update={"is_partial": is_partial})
-
-
-def read_all(request: Request, paper_id: int) -> tuple[list[Sentence], Source]:
     """Read the full text of a paper. Without one, or if it is a scan, the abstract has to do."""
     folder: Path = request.app.state.pdf_folder
     with Session(request.app.state.engine) as session:
@@ -259,7 +251,9 @@ def read_all(request: Request, paper_id: int) -> tuple[list[Sentence], Source]:
         raise refuse(
             409, "no_text", "Episteme has no text of this paper to read. Add its PDF first."
         )
-    return sentences, Source(kind=kind, file_hash=file_hash, is_partial=is_partial)
+    chosen = find_sentences(sentences)
+    is_partial = is_partial or len(chosen) < len(sentences)
+    return chosen, Source(kind=kind, file_hash=file_hash, is_partial=is_partial)
 
 
 def _ask(
