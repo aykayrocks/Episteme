@@ -24,7 +24,9 @@ should they get, and which part of Episteme should make them?
 | Excel | write-excel-file | exceljs is about ten times larger and has had no new version since 2024. A CSV file has no second sheet for the quotes |
 | Letters in a PDF | Roboto, and DejaVu Sans for signs that Roboto lacks | A font with every letter in the world is far too large |
 
-All of them are free, and none has a program of its own that Windows Smart App Control could block.
+All of them are free. They run inside the browser, where Windows Smart App Control has nothing to block.
+npm also installs a few ready-made programs (`bare-fs` and others) that write-excel-file needs only
+outside a browser. Episteme never starts them.
 
 ## What we give up
 
