@@ -29,9 +29,13 @@ log = logging.getLogger(__name__)
 
 class Groq:
     def __init__(
-        self, read_key: Callable[[], str | None], transport: httpx2.BaseTransport | None = None
+        self,
+        read_key: Callable[[], str | None],
+        transport: httpx2.BaseTransport | None = None,
+        is_on: Callable[[], bool] = lambda: True,
     ) -> None:
         self._read_key = read_key
+        self._is_on = is_on
         self._client = httpx2.Client(
             timeout=TIMES, headers={"User-Agent": "Episteme"}, transport=transport
         )
@@ -41,11 +45,11 @@ class Groq:
         self._ask("GET", "/models", key)
 
     def can_take(self, task: str, text: str, form: dict[str, Any]) -> bool:
-        """True if the user has a Groq key and the job is small enough for the free plan."""
+        """True if the user allows it and has a key, and the job is small enough."""
         # Bytes, because letters outside English take more tokens, and more bytes too.
         size = len((task + text + json.dumps(_translate(form))).encode())
         fits = size / BYTES_PER_TOKEN + ANSWER_TOKENS <= MOST_TOKENS
-        return fits and self._read_key() is not None
+        return fits and self._is_on() and self._read_key() is not None
 
     def write(self, task: str, text: str, form: dict[str, Any]) -> Any:
         """Let Groq do a task with a text, and return the filled-in form."""

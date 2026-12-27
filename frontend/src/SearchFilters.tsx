@@ -1,6 +1,7 @@
 import type { SearchForm } from './api.ts'
 import { Explained } from './Explained.tsx'
 import { FIELDS } from './fields.ts'
+import { EMPTY_FORM } from './searchForm.ts'
 import { ALL_SOURCES, SOURCES } from './sources.ts'
 
 // The names on the left must match KINDS in the backend's openalex.py.
@@ -29,6 +30,13 @@ export function SearchFilters({ form, onType, onChoose }: Props) {
   return (
     <div className="filters search-filters" role="group" aria-labelledby="filters-title">
       <h2 id="filters-title">Filters</h2>
+      <button
+        type="button"
+        className="link clear-filters"
+        onClick={() => onChoose({ ...EMPTY_FORM, words: form.words, by: form.by })}
+      >
+        Clear filters
+      </button>
       <SourceChoice ticked={form.sources} onChoose={(sources) => onChoose({ sources })} />
       <label>
         Sort by

@@ -57,7 +57,6 @@ const profile: Profile = {
 let current: ProfileReply
 let hasKey: boolean
 let sent: string[]
-let hasGroqKey: boolean
 // Whether the backend finds the title of the paper in a PDF.
 let isRightPdf: boolean
 
@@ -65,7 +64,6 @@ beforeEach(() => {
   current = { paper, profile: null, questions: [], is_outdated: false }
   hasKey = true
   sent = []
-  hasGroqKey = false
   isRightPdf = true
   vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
     const method_ = options?.method ?? 'GET'
@@ -73,10 +71,6 @@ beforeEach(() => {
     if (address === '/api/comparison-list') return Promise.resolve(Response.json([]))
     if (address === '/api/papers') return Promise.resolve(Response.json([current.paper]))
     if (address === '/api/collections') return Promise.resolve(Response.json([]))
-    if (address === '/api/keys/groq') {
-      if (method_ !== 'GET') hasGroqKey = method_ === 'PUT'
-      return Promise.resolve(Response.json({ saved: hasGroqKey }))
-    }
     if (address === '/api/keys/gemini') {
       hasKey = true
       return Promise.resolve(Response.json({ saved: true }))
@@ -213,16 +207,22 @@ test('saves the methodology and a note', async () => {
 })
 
 test('empties the page when the user removes the paper', async () => {
-  vi.stubGlobal('confirm', () => true)
   current = { ...current, paper: { ...paper, note: 'Good.' }, profile }
   show()
   await screen.findByText('Students kept a diary.')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
+  expect(screen.getByText(/^This also deletes your note and Episteme’s copy of your PDF/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Keep it' }))
+  expect(sent).toEqual([])
+
+  fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove it' }))
 
   await waitFor(() => expect(screen.queryByText('Students kept a diary.')).toBeNull())
-  const note = await screen.findByLabelText<HTMLTextAreaElement>('Your note')
-  expect(note.value).toBe('')
+  // A note is only for a saved paper.
+  expect(await screen.findByText('Save this paper to add notes')).toBeTruthy()
+  expect(screen.queryByRole('textbox', { name: 'Your note' })).toBeNull()
 })
 
 test('keeps a note that is not saved yet when the user visits another page', async () => {
@@ -297,16 +297,26 @@ test('asks before it adds a PDF that looks like another paper', async () => {
   expect(screen.queryByText('This PDF may be another paper.')).toBeNull()
 })
 
-test('lets the user add Groq as a helper, and remove it again', async () => {
+test('shows the abstract, and says so when there is none', async () => {
+  current = { ...current, paper: { ...paper, abstract: 'We asked forty students.' } }
+  show()
+  expect((await screen.findByText('We asked forty students.')).closest('details')).toBeNull()
+  cleanup()
+
+  current = { ...current, paper: { ...paper, abstract: null } }
+  show()
+  expect(await screen.findByText('(No abstract provided in the study)')).toBeTruthy()
+})
+
+test.each([
+  ['the full paper', { kind: 'pdf' as const, is_partial: false }],
+  ['part of the paper', { kind: 'text' as const, is_partial: true }],
+  ['the abstract only', { kind: 'abstract' as const, is_partial: false }],
+])('says that an AI wrote the answers from %s', async (read, source) => {
+  current = { ...current, profile: { ...profile, source } }
   show()
 
-  fireEvent.click(await screen.findByText('Optional: let Groq help when Gemini is slow'))
-  fireEvent.change(screen.getByLabelText('Groq key'), { target: { value: 'gsk_1' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-
-  expect(await screen.findByText(/Short texts, such as an abstract, then go to Groq/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Remove the Groq key' }))
-
-  expect(await screen.findByText('Optional: let Groq help when Gemini is slow')).toBeTruthy()
-  expect(sent).toEqual(['PUT /api/keys/groq', 'DELETE /api/keys/groq'])
+  expect(await screen.findByText(new RegExp(`An AI wrote these answers from ${read}`))).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Make it again' }))
+  expect(screen.getByRole('button', { name: /ake the profile/ })).toBeTruthy()
 })

@@ -158,9 +158,10 @@ export function createBackend() {
 
   const handlers: Record<string, Handler> = {
     'GET /api/health': () => ({ status: 'healthy', database: 'connected', schema_version: null }),
-    // The demo asks no AI, so it does not offer a second one.
-    'GET /api/keys/groq': () => {
-      throw new Refusal(409, 'not_in_demo', 'The demo needs no key.')
+    'GET /api/keys/groq': () => ({ saved: false }),
+    'GET /api/settings/groq': () => ({ on: false }),
+    'PUT /api/settings/groq': () => {
+      throw new Refusal(409, 'not_in_demo', 'The demo asks no AI, so this does nothing here.')
     },
     'GET /api/keys/:name': () => ({ saved: true }),
     'PUT /api/keys/:name': () => {

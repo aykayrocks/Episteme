@@ -1,6 +1,7 @@
 @import '@fontsource-variable/caveat';
 @import '@fontsource-variable/hanken-grotesk';
 @import '@fontsource-variable/literata';
+@import '@fontsource-variable/literata/wght-italic.css';
 
 :root {
   color-scheme: light dark;
@@ -69,7 +70,6 @@ select,
 textarea,
 .steps a,
 .place,
-.search-by label,
 .explanation p,
 .choices,
 .panel,
@@ -262,11 +262,16 @@ button:disabled {
   gap: 0.4rem;
 }
 
-/* The round marks are hidden. The chosen name has a background instead. */
+/* The round marks are hidden. The chosen name and its "(?)" have a background instead. */
+.search-by .explained {
+  gap: 0;
+  background: var(--raised);
+  border-radius: var(--soft);
+}
+
 .search-by label {
   display: block;
-  padding: 0.4rem 1rem;
-  background: var(--raised);
+  padding: 0.4rem 0 0.4rem 1rem;
   cursor: pointer;
 }
 
@@ -275,26 +280,38 @@ button:disabled {
   opacity: 0;
 }
 
-.search-by label:has(:checked) {
+.search-by .explained:has(:checked) {
   color: var(--on-accent);
   background: var(--accent);
   font-weight: 600;
 }
 
-.search-by label:has(:focus-visible) {
+.search-by .explained:has([type='radio']:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 .about {
-  display: grid;
-  place-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  padding: 0;
+  padding: 0.2rem 0.35rem;
+  background: none;
+  border: none;
+}
+
+.about:hover {
+  text-decoration: underline;
+}
+
+.search-by .about {
+  padding: 0.4rem 1rem 0.4rem 0.25rem;
+}
+
+.sources .explained {
+  gap: 0;
+}
+
+.sources .about {
   color: var(--quiet);
-  font-size: 0.85rem;
-  line-height: 1;
+  font-size: 0.9rem;
 }
 
 /* Starts right below the choices, so that a mouse can move into it without closing it. */
@@ -305,6 +322,8 @@ button:disabled {
   left: 0;
   max-width: 27rem;
   padding-top: 0.4rem;
+  color: var(--text);
+  font-weight: 400;
 }
 
 .explanation p {
@@ -372,6 +391,13 @@ button:disabled {
   display: none;
 }
 
+/* On a phone it stands below the last filter. */
+.clear-filters {
+  order: 1;
+  flex-basis: 100%;
+  text-align: left;
+}
+
 .sources {
   display: flex;
   flex-wrap: wrap;
@@ -414,9 +440,13 @@ button:disabled {
 
   .search-filters h2 {
     display: block;
-    grid-column: 1 / -1;
     margin: 0;
     font-size: 1rem;
+  }
+
+  .clear-filters {
+    order: 0;
+    place-self: center end;
   }
 
   .search-filters label {
@@ -477,6 +507,14 @@ button:disabled {
   margin-top: 0.75rem;
   font-size: 0.9rem;
   text-decoration: underline;
+}
+
+.link.or-upload {
+  font-size: 1.25rem;
+}
+
+.filters .link {
+  margin: 0;
 }
 
 .chip {
@@ -726,12 +764,14 @@ h2 {
 blockquote {
   max-width: 46rem;
   font-family: var(--quote-font);
+  font-style: italic;
   margin: 0.6rem 0;
   padding-left: 0.75rem;
   border-left: 3px solid var(--accent);
 }
 
 blockquote :is(footer, .facts) {
+  font-style: normal;
   font-family: 'Hanken Grotesk Variable', system-ui, sans-serif;
 }
 
@@ -749,8 +789,17 @@ blockquote footer {
   white-space: pre-wrap;
 }
 
-section > .row .chip {
+.suggestion {
+  padding: 0.2rem 0;
+  color: var(--accent);
   text-align: left;
+  background: none;
+  border: none;
+  border-radius: 0;
+}
+
+.suggestion:is(:hover, :focus-visible):not(:disabled) {
+  text-decoration: underline;
 }
 
 .good {
@@ -814,7 +863,7 @@ legend {
   overflow-wrap: anywhere;
 }
 
-.small[aria-pressed='true'] {
+.small[aria-pressed='true']:not(.actions *) {
   color: var(--on-accent);
   background: var(--accent);
   border-color: var(--accent);
@@ -1585,7 +1634,7 @@ main .story {
   display: block;
 }
 
-/* A paper, at the side of the page that the user came from */
+/* A paper, in a window over the page that the user came from */
 .has-panel {
   overflow: hidden;
 }
@@ -1595,19 +1644,25 @@ main .story {
   z-index: 5;
   inset: 0;
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 1.5rem;
   background: rgb(0 0 0 / 60%);
 }
 
 .side-panel {
   position: relative;
   box-sizing: border-box;
-  width: min(44rem, 100%);
+  width: min(54rem, 100%);
   height: 100%;
-  padding: 1.5rem clamp(1rem, 3vw, 2.25rem) 4rem;
-  overflow-y: auto;
+  /* The cross stays in the space on the right. */
+  padding: 1.5rem 5.5rem 4rem clamp(1rem, 3vw, 2.25rem);
+  overflow: hidden auto;
   overscroll-behavior: contain;
   background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--softer);
 }
 
 .side-panel:focus-visible {
@@ -1615,8 +1670,60 @@ main .story {
 }
 
 .side-panel .close {
+  position: sticky;
+  z-index: 1;
+  top: 0;
   float: right;
-  margin: 0 0 0.5rem 1rem;
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-right: -3.75rem;
+  padding: 0;
+}
+
+.side-panel .handwritten {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 2.4rem;
+}
+
+.abstract {
+  margin: 1rem 0;
+}
+
+.abstract h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1rem;
+}
+
+.abstract p {
+  margin: 0;
+}
+
+/* Who wrote the answers, below the last one */
+.by-ai {
+  margin: 1.5rem 0 2rem;
+  color: var(--quiet);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.by-ai .link {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.sure {
+  margin: 0.75rem 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--soft);
+}
+
+.sure p {
+  margin: 0 0 0.6rem;
 }
 
 .side-panel article h2 {
@@ -1625,6 +1732,31 @@ main .story {
 
 .side-panel .panel {
   background: var(--page);
+}
+
+@media (max-width: 40rem) {
+  .shade {
+    padding: 0;
+  }
+
+  .side-panel {
+    padding: 0 1rem 4rem;
+    border: none;
+    border-radius: 0;
+  }
+
+  /* A bar over the whole width, so that the cross never covers a word. */
+  .side-panel .close {
+    float: none;
+    justify-content: end;
+    width: calc(100% + 2rem);
+    height: 3rem;
+    margin: 0 -1rem;
+    padding-right: 1.4rem;
+    background: var(--surface);
+    border: none;
+    border-radius: 0;
+  }
 }
 
 /* A difficult word. A click shows its meaning. */
@@ -1860,6 +1992,13 @@ h2.handwritten {
   gap: 1rem 3rem;
   padding: 1.75rem 0;
   border-top: 1px solid var(--line);
+}
+
+.use {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
 }
 
 .setting h3 {
@@ -2186,7 +2325,7 @@ h2.handwritten {
 
   [aria-pressed='true'],
   :is(.steps, .sidebar) [aria-current],
-  .search-by label:has(:checked) {
+  .search-by .explained:has(:checked) {
     color: HighlightText;
     background: Highlight;
     forced-color-adjust: none;

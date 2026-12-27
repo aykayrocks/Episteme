@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { AddPdfButton } from './AddPdfButton.tsx'
 import { AnswerText } from './AnswerText.tsx'
-import { BackupAI } from './BackupAI.tsx'
 import {
   addPdf,
   addToComparison,
@@ -10,7 +9,6 @@ import {
   forgetQuestion,
   getProfile,
   makeProfile,
-  makerOf,
   Problem,
   saveMethod,
   writeNote,
@@ -26,7 +24,7 @@ import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { MorePapers } from './MorePapers.tsx'
 import { PaperCard } from './PaperCard.tsx'
-import { PART_TITLES, READ_FROM } from './profileParts.ts'
+import { PART_TITLES } from './profileParts.ts'
 import { scholarLink } from './scholar.ts'
 
 // Notes that are not saved yet, by paper, so that visiting another page does not lose them.
@@ -216,7 +214,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
                 <button
                   key={text}
                   type="button"
-                  className="chip"
+                  className="suggestion"
                   disabled={waitingFor !== ''}
                   onClick={() => void ask(text)}
                 >
@@ -226,8 +224,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
           </div>
           <QuestionForm isBusy={waitingFor !== ''} onAsk={ask} />
           <p className="facts">
-            Each question sends the text that Episteme has of this paper to Google again. If you added a
-            Groq key and the text is short, it may go to Groq too.
+            <i>Each question sends the text that Episteme has of this paper to Google again.</i>
           </p>
           {questions.map((question) => (
             <article key={question.text} className="answer">
@@ -248,7 +245,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
           ))}
         </section>
       )}
-      <NoteForm paper={paper} />
+      <YourNote paper={paper} />
     </>
   )
 }
@@ -305,7 +302,6 @@ function MakeProfile({ paper, isOutdated, onMake, onChoosePdf }: MakeProps) {
           summary at the start of a paper, so many parts will say “Not stated in the abstract”.
         </p>
       )}
-      <BackupAI />
       <button type="button" className="primary" onClick={onMake}>
         {paper.full_text === 'yours' ? 'Send it and make the profile' : 'Make the profile'}
       </button>
@@ -388,17 +384,7 @@ function ProfileParts({ paper: given, profile, questions, onRemake, onChoosePdf 
 
   return (
     <section aria-labelledby="profile">
-      <h2 id="profile">Profile</h2>
-      <p className="facts">
-        Written by {makerOf(profile.model)} AI ({profile.model}) from {READ_FROM[profile.source.kind]}
-        {profile.source.is_partial && ', of which it read only a part'}. An AI can misunderstand a
-        paper, and in some PDFs a symbol such as μ still comes out wrong. Check the paper before you use a number.{' '}
-        {profile.model.includes('lite') &&
-          'This is Google’s simpler AI, because the better ones were busy or used up for today. '}
-        <button type="button" className="link" onClick={onRemake}>
-          Make it again
-        </button>
-      </p>
+      <h2 id="profile" className="handwritten">Profile</h2>
       <DownloadButton title={paper.title} describe={describe} />
       {isAbstract && !hasFullText(paper) && (
         <details>
@@ -448,6 +434,13 @@ function ProfileParts({ paper: given, profile, questions, onRemake, onChoosePdf 
           ))}
         </article>
       )}
+      <p className="by-ai">
+        An AI wrote these answers from {isAbstract ? 'the abstract only' : profile.source.is_partial ? 'part of the paper' : 'the full paper'}. Check
+        the quotes before you use them.{' '}
+        <button type="button" className="link" onClick={onRemake}>
+          Make it again
+        </button>
+      </p>
     </section>
   )
 }
@@ -477,6 +470,18 @@ function QuestionForm({ isBusy, onAsk }: QuestionProps) {
         Ask
       </button>
     </form>
+  )
+}
+
+/** A note is only for a paper in My papers, where the user finds it again. */
+function YourNote({ paper: given }: { paper: Paper }) {
+  const paper = useLibrary().withLatest(given)
+  if (paper.is_saved) return <NoteForm paper={paper} />
+  return (
+    <section className="answer" aria-labelledby="note-title">
+      <h2 id="note-title">Your note</h2>
+      <p className="facts">Save this paper to add notes</p>
+    </section>
   )
 }
 

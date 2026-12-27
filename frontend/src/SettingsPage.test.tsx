@@ -4,13 +4,19 @@ import { SettingsPage } from './SettingsPage.tsx'
 
 let saved: Record<string, boolean>
 let sent: string[]
+let isGroqOn: boolean
 
 beforeEach(() => {
   saved = { gemini: true, openalex: false, groq: false }
   sent = []
+  isGroqOn = false
   vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
     const service = address.replace('/api/keys/', '')
     const method = options?.method ?? 'GET'
+    if (address === '/api/settings/groq') {
+      if (method === 'PUT') isGroqOn = (JSON.parse(String(options?.body)) as { on: boolean }).on
+      return Promise.resolve(Response.json({ on: isGroqOn }))
+    }
     if (method !== 'GET') {
       saved[service] = method === 'PUT'
       sent.push(`${method} ${service} ${options?.body ?? ''}`.trim())
@@ -60,4 +66,16 @@ test('changes the look, and keeps it', async () => {
   fireEvent.change(look, { target: { value: 'device' } })
   expect(document.documentElement.dataset.look).toBeUndefined()
   await screen.findByRole('button', { name: 'Change Gemini key' })
+})
+
+test('sends nothing to Groq until the user ticks the box', async () => {
+  render(<SettingsPage />)
+  const box = screen.getByRole<HTMLInputElement>('checkbox', { name: /Send short texts to Groq/ })
+  await vi.waitFor(() => expect(box.disabled).toBe(false))
+  expect(box.checked).toBe(false)
+
+  fireEvent.click(box)
+
+  await vi.waitFor(() => expect(box.checked).toBe(true))
+  expect(isGroqOn).toBe(true)
 })

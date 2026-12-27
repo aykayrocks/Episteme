@@ -19,6 +19,7 @@ from episteme import (
     library,
     profile,
     search,
+    settings,
     trends,
     uploads,
     user_keys,
@@ -59,7 +60,9 @@ def create_app(
     app.state.engine = engine
     app.state.pdf_folder = pdf_folder
     app.state.openalex = openalex or OpenAlex(lambda: keys.read_key(keys.OPENALEX))
-    app.state.groq = groq or Groq(lambda: keys.read_key(keys.GROQ))
+    app.state.groq = groq or Groq(
+        lambda: keys.read_key(keys.GROQ), is_on=lambda: settings.is_groq_on(engine)
+    )
     app.state.europepmc = europepmc or EuropePMC()
     app.state.gemini = gemini or Gemini(lambda: keys.read_key(keys.GEMINI), groq=app.state.groq)
     app.state.full_text = paper_finder or FullText(app.state.openalex)
@@ -81,4 +84,5 @@ def create_app(
     app.include_router(gaps.router)
     app.include_router(trends.router)
     app.include_router(user_keys.router)
+    app.include_router(settings.router)
     return app

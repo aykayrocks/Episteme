@@ -74,7 +74,7 @@ When you compare papers:
    same time, because most of the time goes into waiting for Gemini. The backend's log says how long
    each step took. If a Gemini model gives no answer in 75 seconds (`PATIENCE` in `gemini.py`),
    Episteme asks the next one too, and uses the first good answer. If you add a free
-   [Groq](https://groq.com) key, Groq is the first to help, but only with short texts: its free plan
+   [Groq](https://groq.com) key and tick the box in Settings, Groq is the first to help, but only with short texts: its free plan
    takes 8,000 tokens a minute, and a whole paper is often longer.
 4. In one request, Gemini reads the profiles and says which words mean the same thing, such as
    "ANOVA" and "analysis of variance".
@@ -117,7 +117,7 @@ When you explore a topic under **Gaps**, **In the whole field** (the code calls 
 
 This uses no Gemini requests. It takes about 10 to 30 OpenAlex requests, and the report is kept.
 
-**What goes to Groq:** nothing, unless you add a Groq key. Then short texts, such as an abstract or the
+**What goes to Groq:** nothing, unless you add a Groq key and tick the box for it in Settings. Then short texts, such as an abstract or the
 profiles of a few papers, go there when Gemini is slow or refuses.
 
 **What goes to Google:** the text of the paper, and the profiles when you compare, only after you press the button. On a free key,
@@ -260,6 +260,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/src/episteme/openalex.py` | Talks to OpenAlex |
 | `backend/src/episteme/europepmc.py` | Finds abstracts that OpenAlex does not have |
 | `backend/src/episteme/user_keys.py`, `keys.py` | Save the user's own keys safely |
+| `backend/src/episteme/settings.py` | Remembers whether short texts may go to Groq |
 | `backend/src/episteme/database.py` | Opens the database and applies migrations |
 | `backend/src/episteme/models.py` | Describes the tables |
 | `backend/src/episteme/migrations/` | Numbered changes to the table structure |

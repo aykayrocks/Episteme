@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react'
+import { CROSS, Icon } from './Icon.tsx'
 import { PaperPage } from './PaperPage.tsx'
 
 type Props = {
@@ -7,7 +8,7 @@ type Props = {
   closeTo: string
 }
 
-/** One paper, at the side of the page that the user came from. */
+/** One paper, in a window over the page that the user came from. */
 export function PaperPanel({ paperId, closeTo }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const close = () => window.location.assign(closeTo)
@@ -33,15 +34,15 @@ export function PaperPanel({ paperId, closeTo }: Props) {
   }
 
   function click(event: MouseEvent) {
-    // Only a click beside the panel, not one inside it.
+    // Only a click beside the window, not one inside it.
     if (event.target === event.currentTarget) close()
   }
 
   return (
     <div className="shade" onClick={click} onKeyDown={press}>
       <div ref={panel} className="side-panel" role="dialog" aria-modal="true" aria-label="One paper" tabIndex={-1}>
-        <a className="button close" href={closeTo}>
-          Close
+        <a className="button close" href={closeTo} aria-label="Close">
+          <Icon shape={CROSS} />
         </a>
         <PaperPage paperId={paperId} />
       </div>
