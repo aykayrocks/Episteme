@@ -1215,16 +1215,17 @@ legend {
   }
 
   .top {
-    gap: 0.5rem 1rem;
+    gap: 0.5rem;
   }
 
+  /* The longest name gets the most room. */
   .steps li {
-    flex: 1;
+    flex: 1 1 auto;
   }
 
   .steps a {
     padding: 0.5rem 0.2rem;
-    font-size: 0.9rem;
+    font-size: 0.85rem;
   }
 }
 
@@ -1290,7 +1291,7 @@ main h2 + p {
 .floating {
   position: relative;
   min-width: 0;
-  animation: float 7s ease-in-out infinite alternate;
+  animation: float 7s infinite alternate;
 }
 
 .story > :nth-child(even) .floating {
@@ -1322,12 +1323,35 @@ main h2 + p {
     0 34px 50px -18px light-dark(rgb(20 60 80 / 28%), rgb(0 0 0 / 55%));
 }
 
+/* Slow at both ends. The many small steps look smooth, but give the computer far fewer pictures to
+   draw than the usual 60 a second. */
 @keyframes float {
-  from {
+  0% {
     transform: translateY(-6px);
+    animation-timing-function: steps(14);
   }
 
-  to {
+  20% {
+    transform: translateY(-5px);
+    animation-timing-function: steps(14);
+  }
+
+  40% {
+    transform: translateY(-2px);
+    animation-timing-function: steps(14);
+  }
+
+  60% {
+    transform: translateY(2px);
+    animation-timing-function: steps(14);
+  }
+
+  80% {
+    transform: translateY(5px);
+    animation-timing-function: steps(14);
+  }
+
+  100% {
     transform: translateY(6px);
   }
 }
@@ -2090,6 +2114,20 @@ h2.handwritten {
 }
 
 @media (max-width: 40rem) {
+  /* A shadow at the side shows that there is more to scroll to. It goes away at the end. */
+  .trend-scroll {
+    background:
+      linear-gradient(to left, var(--page) 40%, transparent) right / 3rem 100% no-repeat local,
+      linear-gradient(to left, color-mix(in srgb, var(--text) 35%, transparent), transparent) right /
+        1rem 100% no-repeat scroll;
+  }
+
+  /* Seven narrow columns fit on most phones. */
+  .trend-grid .trend-cell {
+    width: 2.1rem;
+    padding-inline: 0;
+  }
+
   .trend-row {
     grid-template-columns: repeat(5, minmax(0, 1fr)) 3.6rem;
   }

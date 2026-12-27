@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { useLook } from './look.ts'
 
-const WIDTH = 160
-const HEIGHT = 90
+// Few points and few pictures a second, because this runs all the time, also on old laptops.
+const WIDTH = 80
+const HEIGHT = 45
+const PAUSE = 100
 
 type Colour = [number, number, number]
 type Colours = { page: Colour; first: Colour; second: Colour; strength: number }
@@ -33,8 +35,7 @@ export function Background() {
     const isDark = window.matchMedia('(prefers-color-scheme: dark)')
     const image = context.createImageData(WIDTH, HEIGHT)
     let time = 20
-    let last = 0
-    let frame = 0
+    let timer = 0
 
     function draw() {
       const dark = look === 'device' ? isDark.matches : look === 'dark'
@@ -42,29 +43,27 @@ export function Background() {
       context!.putImageData(image, 0, 0)
     }
 
-    function move(now: number) {
-      // 20 pictures a second are enough for something this slow.
-      if (now - last > 50) {
-        time += Math.min(0.1, (now - last) / 1000) * 0.35
-        last = now
-        draw()
-      }
-      frame = requestAnimationFrame(move)
+    function move() {
+      time += (PAUSE / 1000) * 0.35
+      draw()
     }
 
+    /** Stands still while the user looks at another tab. */
     function start() {
-      cancelAnimationFrame(frame)
+      clearInterval(timer)
       draw()
-      if (!isStill.matches) frame = requestAnimationFrame(move)
+      if (!isStill.matches && !document.hidden) timer = window.setInterval(move, PAUSE)
     }
 
     start()
     isStill.addEventListener('change', start)
     isDark.addEventListener('change', start)
+    document.addEventListener('visibilitychange', start)
     return () => {
-      cancelAnimationFrame(frame)
+      clearInterval(timer)
       isStill.removeEventListener('change', start)
       isDark.removeEventListener('change', start)
+      document.removeEventListener('visibilitychange', start)
     }
   }, [look])
 

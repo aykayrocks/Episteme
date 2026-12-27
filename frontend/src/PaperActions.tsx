@@ -177,7 +177,7 @@ export function PaperActions({ paper, titleId, canCompare, onRemoved }: Props) {
           })}
           isBusy={isBusy}
           label="Name of a new collection"
-          example="New collection, such as Thesis"
+          example="Such as Thesis"
           longest={100}
           onAdd={(name) =>
             run(async () => {
