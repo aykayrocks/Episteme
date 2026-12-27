@@ -84,11 +84,13 @@ type Props = {
   service: Service
   /** True if the form appears as the answer to a press, so that a screen reader goes to it. */
   takesFocus?: boolean
+  /** True if the new key takes the place of an old one. */
+  isChange?: boolean
   onSaved: () => void
 }
 
 /** Asks for the user's own free key, only when they need it. */
-export function KeyForm({ service, takesFocus = false, onSaved }: Props) {
+export function KeyForm({ service, takesFocus = false, isChange = false, onSaved }: Props) {
   const [key, setKey] = useState('')
   const [message, setMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
@@ -115,7 +117,7 @@ export function KeyForm({ service, takesFocus = false, onSaved }: Props) {
   return (
     <section className="panel" aria-labelledby={`${service}-key`}>
       <h2 ref={heading} id={`${service}-key`} tabIndex={-1}>
-        Add your free {name} key
+        {isChange ? `Change your ${name} key` : `Add your free ${name} key`}
       </h2>
       {why}
       <ol>

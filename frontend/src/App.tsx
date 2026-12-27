@@ -1,10 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type Ref,
+  type RefObject,
+} from 'react'
+import { flushSync } from 'react-dom'
+import { Background } from './Background.tsx'
 import { CitedPapersPage } from './CitedPapersPage.tsx'
 import { ComparePage } from './ComparePage.tsx'
 import { ComparisonPage } from './ComparisonPage.tsx'
 import { FreePdfPage } from './FreePdfPage.tsx'
 import { GapsPage, GapTabs } from './GapsPage.tsx'
-import { fetchHealth, type Health } from './health.ts'
 import { useLibrary } from './library.ts'
 import { LibraryPage } from './LibraryPage.tsx'
 import { LibraryProvider } from './LibraryProvider.tsx'
@@ -12,23 +22,31 @@ import { Logo } from './Logo.tsx'
 import { PaperPanel } from './PaperPanel.tsx'
 import { PickedPapers } from './PickedPapers.tsx'
 import { SearchPage } from './SearchPage.tsx'
+import { SettingsPage } from './SettingsPage.tsx'
+import { Sidebar } from './Sidebar.tsx'
+import { SystemStatus } from './SystemStatus.tsx'
 import { TextPage } from './TextPage.tsx'
 import { TrendReportPage } from './TrendReportPage.tsx'
 import { TrendsPage } from './TrendsPage.tsx'
 
 const MY_PAPERS = '#my-papers'
-const PAPERS = '#papers'
+const QUESTION = '#question'
 const COMPARE = '#compare'
 const GAPS = '#gaps'
 const TRENDS = '#trends'
+const SETTINGS = '#settings'
 
-// What the browser tab and a screen reader call each page. The first page is "Find papers".
+// Below this width the sidebar lies over the page. It must match index.css.
+const SMALL = '(max-width: 55rem)'
+
+// What the browser tab and a screen reader call each page. The first page is "Home".
 const NAMES: Record<string, string> = {
-  [PAPERS]: 'Pick papers',
+  [QUESTION]: 'Question',
   [MY_PAPERS]: 'My papers',
   [COMPARE]: 'Compare papers',
   [GAPS]: 'Possible gaps',
   [TRENDS]: 'Trends',
+  [SETTINGS]: 'Settings',
   '#paper': 'One paper',
   '#text': 'Text of a PDF',
   '#free-pdf': 'Free PDF',
@@ -39,16 +57,11 @@ const NAMES: Record<string, string> = {
 // Where the user was in the long lists, so that Back returns to the same paper.
 type Spot = { scroll: number; focus: Element | null }
 const spots = new Map<string, Spot>()
-const isLongList = (place: string) => ['', '#', PAPERS, MY_PAPERS].includes(place)
+const isLongList = (place: string) => ['', '#', QUESTION, MY_PAPERS].includes(place)
 
 const PAPER = /^#paper\/(\d+)$/
 
-/** Everything the page can be doing. Exactly one of these is true at any moment. */
-type State = { step: 'checking' } | { step: 'answered'; health: Health } | { step: 'unreachable' }
-
 export function App() {
-  const [state, setState] = useState<State>({ step: 'checking' })
-  const [attempt, setAttempt] = useState(1)
   const { place, under } = usePlace()
   const paper = place.match(PAPER)?.[1]
   // The page to draw. A paper opens in a panel on top of it, so the user keeps their place.
@@ -62,46 +75,47 @@ export function App() {
   const trendReport = page.match(/^#trends\/(\d+)$/)?.[1]
   const isTrends = page === TRENDS || Boolean(trendReport)
   const isCompare = page === COMPARE || Boolean(citedBy ?? comparison)
-  const isOther = page === MY_PAPERS || Boolean(textOf ?? freePdfOf)
-  const isPapers = page === PAPERS
-  const isQuestion = !isPapers && !isCompare && !isGaps && !isTrends && !isOther
-  const step = isQuestion ? '#' : isCompare ? COMPARE : isGaps || isTrends ? GAPS : page
+  const isOther = page === MY_PAPERS || page === SETTINGS || Boolean(textOf ?? freePdfOf)
+  const isQuestion = page === QUESTION
+  const isHome = !isQuestion && !isCompare && !isGaps && !isTrends && !isOther
+  const step = isHome ? '#' : isCompare ? COMPARE : isGaps || isTrends ? GAPS : page
 
+  const sidebar = useSidebar()
   const main = useRef<HTMLElement>(null)
-  const pageName = isQuestion ? 'Find papers' : (NAMES[page.split('/')[0]] ?? '')
+  const pageName = isHome ? 'Home' : (NAMES[page.split('/')[0]] ?? '')
   useNewPage(main, page, paper ? NAMES['#paper'] : pageName)
 
-  // React runs this after drawing the page, and again whenever `attempt` changes.
-  useEffect(() => {
-    const controller = new AbortController()
-
-    fetchHealth(controller.signal)
-      .then((health) => setState({ step: 'answered', health }))
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ step: 'unreachable' })
-      })
-
-    // Cancel the request if the page closes or a new check starts first.
-    return () => controller.abort()
-  }, [attempt])
-
-  function checkAgain() {
-    setState({ step: 'checking' })
-    setAttempt(attempt + 1)
-  }
-
   return (
-    <div className="app">
-      <LibraryProvider>
-        {/* While a paper is open, only its panel can be used. */}
-        <div inert={Boolean(paper)}>
-          <Header step={step} />
+    <LibraryProvider>
+      <Background />
+      {/* While a paper is open, only its panel can be used. */}
+      <div
+        className="frame"
+        data-sidebar={sidebar.isOpen ? 'open' : 'closed'}
+        inert={Boolean(paper)}
+        onKeyDown={sidebar.press}
+      >
+        <Sidebar
+          page={step}
+          closer={sidebar.closer}
+          onClose={sidebar.close}
+          onChosen={sidebar.leave}
+        />
+        {sidebar.isOnTop && <div className="veil" onClick={sidebar.close} />}
+        <div className="app" inert={sidebar.isOnTop}>
+          <Header
+            step={step}
+            isSidebarOpen={sidebar.isOpen}
+            opener={sidebar.opener}
+            onOpen={sidebar.open}
+          />
           <main ref={main} tabIndex={-1} aria-label={pageName}>
             {/* Hidden, not removed, so the user's search is still there when they come back. */}
-            <div hidden={!isQuestion && !isPapers}>
-              <SearchPage isQuestion={!isPapers} />
+            <div hidden={!isHome && !isQuestion}>
+              <SearchPage isHome={!isQuestion} />
             </div>
             {page === MY_PAPERS && <LibraryPage />}
+            {page === SETTINGS && <SettingsPage />}
             {page === COMPARE && <ComparePage />}
             {citedBy && <CitedPapersPage key={citedBy} paperId={Number(citedBy)} />}
             {comparison && <ComparisonPage key={comparison} id={Number(comparison)} />}
@@ -112,45 +126,52 @@ export function App() {
             {freePdfOf && <FreePdfPage key={freePdfOf} paperId={Number(freePdfOf)} />}
             {textOf && <TextPage key={textOf} paperId={Number(textOf)} />}
           </main>
-          {(isPapers || page === MY_PAPERS) && <PickedPapers />}
+          {(isQuestion || page === MY_PAPERS) && <PickedPapers />}
+          <SystemStatus />
         </div>
-        {paper && <PaperPanel key={paper} paperId={Number(paper)} closeTo={under || '#'} />}
-      </LibraryProvider>
-      <footer>
-        <div role="status" aria-label="System status">
-          <StatusMessage state={state} />
-        </div>
-        <button type="button" onClick={checkAgain} disabled={state.step === 'checking'}>
-          Check again
-        </button>
-      </footer>
-    </div>
+      </div>
+      {paper && <PaperPanel key={paper} paperId={Number(paper)} closeTo={under || '#'} />}
+    </LibraryProvider>
   )
 }
 
 const STEPS = [
-  ['#', 'Question'],
-  [PAPERS, 'Papers'],
+  [QUESTION, 'Question'],
   [COMPARE, 'Compare'],
   [GAPS, 'Gaps'],
 ]
 
-/** The name of the app, the four steps from a question to a gap, and what the user keeps. */
-function Header({ step }: { step: string }) {
+type HeaderProps = {
+  step: string
+  isSidebarOpen: boolean
+  opener: Ref<HTMLButtonElement>
+  onOpen: () => void
+}
+
+/** The three steps from a question to a gap, and the way back to a closed sidebar. */
+function Header({ step, isSidebarOpen, opener, onOpen }: HeaderProps) {
   const picked = useLibrary().listed?.length ?? 0
   return (
     <header className="top">
-      <h1>
-        <a href="#">
-          <Logo />
-        </a>
-      </h1>
+      <h1 className="for-screen-readers">Episteme</h1>
+      <button
+        ref={opener}
+        type="button"
+        className="menu"
+        aria-expanded={isSidebarOpen}
+        aria-controls="sidebar"
+        onClick={onOpen}
+      >
+        Menu
+      </button>
+      <a className="brand" href="#" aria-label="Episteme, home">
+        <Logo />
+      </a>
       <nav className="steps" aria-label="Steps">
         <ol>
-          {STEPS.map(([address, name], place) => (
+          {STEPS.map(([address, name]) => (
             <li key={address}>
               <a href={address} aria-current={step === address ? 'page' : undefined}>
-                <span className="step-number">{place + 1}</span>
                 {name}
                 {address === COMPARE && picked > 0 && ` (${picked})`}
               </a>
@@ -158,15 +179,46 @@ function Header({ step }: { step: string }) {
           ))}
         </ol>
       </nav>
-      <a
-        className="button"
-        href={MY_PAPERS}
-        aria-current={step === MY_PAPERS ? 'page' : undefined}
-      >
-        My papers
-      </a>
     </header>
   )
+}
+
+/**
+ * On a laptop the sidebar is open until the user closes it. On a phone it is closed until the user
+ * opens it, and then lies over the page.
+ */
+function useSidebar() {
+  const isSmall = useSyncExternalStore(followSize, () => window.matchMedia(SMALL).matches)
+  const [isClosed, setIsClosed] = useState(false)
+  const [isOver, setIsOver] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+  const closer = useRef<HTMLButtonElement>(null)
+  const isOpen = isSmall ? isOver : !isClosed
+  const isOnTop = isSmall && isOver
+
+  // The button that was pressed is gone, so the focus goes to the one that undoes it.
+  function change(willBeOpen: boolean) {
+    flushSync(() => (isSmall ? setIsOver(willBeOpen) : setIsClosed(!willBeOpen)))
+    ;(willBeOpen ? closer : opener).current?.focus()
+  }
+
+  return {
+    isOpen,
+    isOnTop,
+    opener,
+    closer,
+    open: () => change(true),
+    close: () => change(false),
+    /** The user chose something in the sidebar. */
+    leave: () => isOnTop && change(false),
+    press: (event: KeyboardEvent) => event.key === 'Escape' && isOnTop && change(false),
+  }
+}
+
+function followSize(onChange: () => void) {
+  const size = window.matchMedia(SMALL)
+  size.addEventListener('change', onChange)
+  return () => size.removeEventListener('change', onChange)
 }
 
 // The page that was open before a paper. After a reload in a paper, that is the first page.
@@ -222,23 +274,4 @@ function useNewPage(main: RefObject<HTMLElement | null>, place: string, name: st
     const canReturn = link instanceof HTMLElement && main.current?.contains(link)
     ;(canReturn ? link : main.current)?.focus({ preventScroll: true })
   }, [main, place])
-}
-
-function StatusMessage({ state }: { state: State }) {
-  if (state.step === 'checking') return <p>Checking…</p>
-
-  if (state.step === 'unreachable') {
-    return <p className="problem">Episteme has stopped. Start it again, then press “Check again”.</p>
-  }
-
-  if (state.health.status === 'unhealthy') {
-    return (
-      <p className="problem">
-        Episteme is running, but it cannot open its database, where your papers are. The window that
-        Episteme runs in shows the reason.
-      </p>
-    )
-  }
-
-  return <p className="good">Episteme is running.</p>
 }

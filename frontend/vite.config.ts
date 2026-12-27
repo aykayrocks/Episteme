@@ -12,5 +12,6 @@ export default defineConfig({
   test: {
     // jsdom imitates a browser page, so component tests run without opening one.
     environment: 'jsdom',
+    setupFiles: ['src/testSetup.ts'],
   },
 })

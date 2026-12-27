@@ -2,8 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Collection, Paper } from './api.ts'
 import { LibraryPage } from './LibraryPage.tsx'
-import { FIRST_CHOICES, remembered } from './libraryChoices.ts'
+import { choose, FIRST_CHOICES } from './libraryChoices.ts'
 import { LibraryProvider } from './LibraryProvider.tsx'
+import { Shelves } from './Shelves.tsx'
 
 const air: Paper = {
   id: 1,
@@ -50,7 +51,7 @@ let changes: string[]
 let sentBodies: unknown[]
 
 beforeEach(() => {
-  remembered.choices = FIRST_CHOICES
+  choose(FIRST_CHOICES)
   papers = [draft, air]
   collections = [thesis]
   changes = []
@@ -87,6 +88,7 @@ afterEach(() => {
 function show() {
   render(
     <LibraryProvider>
+      <Shelves />
       <LibraryPage />
     </LibraryProvider>,
   )
@@ -103,12 +105,12 @@ test('lists saved papers, PDFs and one collection', async () => {
   expect(shownTitles()).toEqual(['My draft', 'Clean air'])
   expect(screen.getByText('Saved in Thesis')).toBeTruthy()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Your PDFs (1)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Your PDFs 1' }))
   expect(shownTitles()).toEqual(['My draft'])
   const link = screen.getByRole('link', { name: 'Your PDF' })
   expect(link.getAttribute('href')).toBe('/api/uploads/2/pdf')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Thesis (1)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Thesis 1' }))
   expect(shownTitles()).toEqual(['Clean air'])
   expect(screen.getByText('Chapter 2')).toBeTruthy()
 })
@@ -147,10 +149,25 @@ test('puts a paper in a new collection', async () => {
   expect(changes).toEqual(['POST /api/collections', 'PUT /api/collections/6/papers/2'])
 })
 
+test('makes a new collection in the sidebar', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: '+ New collection' }))
+  const create = () => fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+  create()
+  expect(screen.getByText('Type a name first.')).toBeTruthy()
+
+  fireEvent.change(screen.getByLabelText('Name of the collection'), { target: { value: 'Later ' } })
+  create()
+
+  expect(await screen.findByRole('button', { name: 'Later 0' })).toBeTruthy()
+  expect(sentBodies).toEqual([{ name: 'Later' }])
+  expect(screen.queryByLabelText('Name of the collection')).toBeNull()
+})
+
 test('goes back to all papers when a collection is deleted', async () => {
   vi.stubGlobal('confirm', () => true)
   show()
-  fireEvent.click(await screen.findByRole('button', { name: 'Thesis (1)' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Thesis 1' }))
 
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
@@ -180,11 +197,11 @@ test('shows the reading list with the current paper first', async () => {
     { ...air, id: 4, title: 'Done', reading_status: 'finished', reading_since: '2026-01-01T00:00' },
   ]
   show()
-  fireEvent.click(await screen.findByRole('button', { name: 'Reading list (3)' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Reading list 3' }))
   expect(shownTitles()).toEqual(['My draft', 'Clean air', 'Later'])
   expect((screen.getByLabelText('I am on page') as HTMLInputElement).value).toBe('4')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Finished (1)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Finished 1' }))
   expect(shownTitles()).toEqual(['Done'])
 })
 
@@ -217,7 +234,7 @@ test('filters by tag, and offers the tags of other papers', async () => {
 
 test('exports the citations of the papers that are shown', async () => {
   show()
-  fireEvent.click(await screen.findByRole('button', { name: 'Thesis (1)' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Thesis 1' }))
   fireEvent.click(screen.getByRole('button', { name: 'Export citations (1)' }))
   expect(await screen.findByDisplayValue('Citations as apa')).toBeTruthy()
   expect(screen.getByText(/does not know the authors or the year of: Clean air/)).toBeTruthy()
@@ -242,10 +259,10 @@ test('shows a big library 50 papers at a time', async () => {
 
   cleanup() // The user opens a paper and comes back.
   show()
-  await screen.findByRole('button', { name: 'Thesis (120)' })
+  await screen.findByRole('button', { name: 'Thesis 120' })
   expect(count()).toBe(120)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Thesis (120)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Thesis 120' }))
   expect(count()).toBe(50)
 })
 
@@ -275,7 +292,7 @@ test('finds papers by title, author, tag and note', async () => {
 test('searches inside a collection, and is still there after another page', async () => {
   papers = [draft, air, { ...air, id: 3, title: 'Clean water' }]
   show()
-  fireEvent.click(await screen.findByRole('button', { name: 'Thesis (2)' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Thesis 2' }))
   fireEvent.change(screen.getByLabelText('Find in My papers'), { target: { value: 'water' } })
   expect(shownTitles()).toEqual(['Clean water'])
 

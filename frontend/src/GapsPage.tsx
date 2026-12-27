@@ -62,7 +62,7 @@ export function GapsPage({ id }: { id: number | null }) {
         <h3>Compare some papers first</h3>
         <p>
           Episteme looks for gaps in papers that you have compared. Tick at least two papers in{' '}
-          <a href="#papers">Papers</a>, then go to <a href="#compare">Compare</a>. To look at a whole
+          <a href="#question">Question</a>, then go to <a href="#compare">Compare</a>. To look at a whole
           topic instead, choose “In the whole field” above. That needs no Gemini key.
         </p>
       </section>

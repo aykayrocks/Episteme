@@ -12,7 +12,7 @@ test('goes to the new page and names the tab, then returns to where the user was
   vi.stubGlobal('scrollTo', vi.fn())
   vi.stubGlobal('fetch', () => Promise.resolve(Response.json([])))
   render(<App />)
-  expect(document.title).toBe('Find papers · Episteme')
+  expect(document.title).toBe('Home · Episteme')
   const box = screen.getByRole('searchbox')
   box.focus()
 
@@ -24,6 +24,25 @@ test('goes to the new page and names the tab, then returns to where the user was
   window.location.hash = ''
 
   await waitFor(() => expect(document.activeElement).toBe(box))
+})
+
+test('a search on the first page leads to the page with the papers', async () => {
+  vi.stubGlobal('scrollTo', vi.fn())
+  vi.stubGlobal('fetch', (address: string) =>
+    Promise.resolve(
+      address.startsWith('/api/search')
+        ? Response.json({ found_by: 'words', total: 0, has_more: false, papers: [] })
+        : Response.json([]),
+    ),
+  )
+  render(<App />)
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'tea' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Find papers' }))
+
+  await waitFor(() => expect(document.title).toBe('Question · Episteme'))
+  expect(window.location.hash).toBe('#question')
+  expect(await screen.findByText(/No papers found/)).toBeTruthy()
+  expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('tea')
 })
 
 test('opens a paper on top of the page, and closes it again', async () => {

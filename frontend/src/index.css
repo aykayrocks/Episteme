@@ -1,3 +1,4 @@
+@import '@fontsource-variable/caveat';
 @import '@fontsource-variable/hanken-grotesk';
 @import '@fontsource-variable/literata';
 
@@ -14,6 +15,12 @@
   --raised: light-dark(#e6ecef, #273034);
   --accent: light-dark(#0b5c78, #7cc7e2);
   --on-accent: light-dark(#ffffff, #10212a);
+  /* The light behind the pictures on the first page */
+  --glow: light-dark(#0b86b0, #4fd3ff);
+  /* Round corners, for buttons and for bigger boxes */
+  --soft: 0.6rem;
+  --softer: 1rem;
+  --sidebar: 14.5rem;
   /* The words of the papers have their own letters, so that nobody takes them for ours. */
   --quote-font: 'Literata Variable', Georgia, serif;
   font-family: 'Hanken Grotesk Variable', system-ui, sans-serif;
@@ -22,20 +29,103 @@
   background: var(--page);
 }
 
+/* The choice under Look in Settings */
+:root[data-look='light'] {
+  color-scheme: light;
+}
+
+:root[data-look='dark'] {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+}
+
+::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+
+.background {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.handwritten {
+  font-family: 'Caveat Variable', cursive;
+  font-weight: 700;
+  line-height: 1.08;
+}
+
+/* Soft corners. The pictures and the table of papers keep sharp ones. */
+button,
+.button,
+input:not([type='checkbox'], [type='radio']),
+select,
+textarea,
+.steps a,
+.place,
+.search-by label,
+.explanation p,
+.choices,
+.panel,
+.picks,
+.name ul,
+.bar ul,
+.warning,
+.tabs,
+.tabs a,
+.meaning,
+.trend-idea,
+.trend-evidence {
+  border-radius: var(--soft);
+}
+
+[type='checkbox'],
+.trend-grid .trend-cell {
+  border-radius: 0.3rem;
+}
+
+/* Its dotted line would bend up at the ends. */
+.term {
+  border-radius: 0;
+}
+
+.step-number {
+  border-radius: 0.45rem;
+}
+
+.picked {
+  border-radius: var(--softer);
+}
+
 /* The focus goes here when another page opens. A line around the whole page would say nothing. */
 main:focus-visible,
 h2:focus-visible {
   outline: none;
 }
 
+.frame {
+  display: flex;
+}
+
 .app {
-  max-width: 72.5rem;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  max-width: 79rem;
   margin: 0 auto;
   padding: 0 clamp(1rem, 3vw, 2.5rem) 2.5rem;
+  /* The light behind the pictures may be wider than the page. */
+  overflow-x: clip;
 }
 
 /* Long lines are hard to read. Tables, maps and charts may be wider. */
-main :is(p, ul:not(.picks, .proof), ol:not(.papers), .find),
+main :is(p, ul:not(.picks, .proof), ol:not(.papers, .story), .find),
 main > .panel,
 main > details,
 .topic {
@@ -296,8 +386,8 @@ button:disabled {
   font-size: 0.9rem;
 }
 
-/* Where there is room, the filters of the search page are a sidebar on the left. */
-@media (min-width: 50rem) {
+/* Where there is room, the filters of the search page are a column on the left. */
+@media (min-width: 62rem) {
   .search-page {
     display: grid;
     grid-template-columns: 13.5rem minmax(0, 1fr);
@@ -907,52 +997,388 @@ legend {
   overflow-wrap: anywhere;
 }
 
-/* The top of every page: the name, the four steps and My papers. */
-.top {
+/* Home, My papers and Settings, on the left of every page */
+.sidebar {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  box-sizing: border-box;
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: var(--sidebar);
+  height: 100dvh;
+  padding: 1.1rem 1rem;
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--page) 72%, transparent);
+  border-right: 1px solid var(--line);
+}
+
+[data-sidebar='closed'] > .sidebar,
+[data-sidebar='open'] :is(.menu, .top > .brand) {
+  display: none;
+}
+
+.sidebar-top {
+  display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.sidebar-top button {
+  display: grid;
+  padding: 0.45rem;
+  color: var(--quiet);
+}
+
+.logo {
+  display: block;
+  width: 9.25rem;
+}
+
+.brand {
+  color: inherit;
+}
+
+.top .logo {
+  width: 7.75rem;
+}
+
+.icon {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.6rem 0.7rem;
+  color: var(--quiet);
+  text-decoration: none;
+}
+
+.place:hover {
+  color: var(--text);
+}
+
+.place[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+  background: var(--raised);
+}
+
+.sidebar-bottom {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+/* The lists of My papers */
+.shelves {
+  margin: 0 0 1rem 1.25rem;
+  border-left: 1px solid var(--line);
+}
+
+.shelves ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelves li button {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.35rem 0.7rem;
+  color: var(--quiet);
+  font-size: 0.95rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: none;
+  border: none;
+  border-radius: 0 var(--soft) var(--soft) 0;
+}
+
+.shelves li button:hover {
+  color: var(--text);
+}
+
+.shelves li [aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 600;
+  background: var(--line);
+}
+
+.shelves h2 {
+  margin: 0.6rem 0 0.1rem;
+  padding: 0 0.7rem;
+  font-size: 0.85rem;
+}
+
+.shelves > button {
+  margin: 0.35rem 0 0 0.7rem;
+}
+
+.shelves form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  margin: 0.6rem 0 0 0.7rem;
+}
+
+.shelves label {
+  color: var(--quiet);
+  font-size: 0.85rem;
+}
+
+.shelves form p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* The top of every page: the three steps. */
+.top {
+  display: flex;
+  align-items: center;
   gap: 0.5rem 1.5rem;
   margin: 0 0 2.25rem;
   padding: 0.85rem 0;
   border-bottom: 1px solid var(--line);
 }
 
-.top h1 {
-  margin: 0;
-}
-
-.logo {
-  display: block;
-  height: 2.9rem;
-}
-
-.top h1 a {
-  color: inherit;
-  text-decoration: none;
+.steps {
+  margin-left: auto;
 }
 
 .steps ol {
   display: flex;
-  gap: 0.25rem;
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .steps a {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.45rem 0.85rem 0.45rem 0.5rem;
-  color: var(--quiet);
-  white-space: nowrap;
+  display: block;
+  padding: 0.5rem 1rem;
+  color: var(--text);
+  text-align: center;
   text-decoration: none;
+  white-space: nowrap;
+  background: var(--surface);
+  border: 1px solid var(--edge);
 }
 
 .steps a:hover {
-  color: var(--text);
+  border-color: var(--accent);
+}
+
+.steps [aria-current] {
+  color: var(--on-accent);
+  font-weight: 600;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* On a phone, the sidebar lies over the page. The width must match App.tsx. */
+@media (max-width: 55rem) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    background: var(--page);
+  }
+
+  .veil {
+    position: fixed;
+    z-index: 3;
+    inset: 0;
+    background: rgb(0 0 0 / 50%);
+  }
+
+  .top > .brand {
+    display: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .steps {
+    flex: 1;
+  }
+
+  .top {
+    gap: 0.5rem 1rem;
+  }
+
+  .steps li {
+    flex: 1;
+  }
+
+  .steps a {
+    padding: 0.5rem 0.2rem;
+    font-size: 0.9rem;
+  }
+}
+
+@media (max-width: 22rem) {
+  .steps ol {
+    gap: 0.3rem;
+  }
+
+  .steps a {
+    font-size: 0.8rem;
+  }
+}
+
+main h2 + p {
+  margin-top: 0;
+}
+
+/* Home */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-content: center;
+  gap: 0 clamp(2rem, 4vw, 4rem);
+  box-sizing: border-box;
+  min-height: calc(100svh - 4.6rem);
+  margin-top: -2.25rem;
+  padding: 2.5rem 0 4rem;
+}
+
+.hero > .search-results {
+  grid-column: 1;
+}
+
+.hero > figure {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  margin: 0;
+}
+
+.hero figcaption {
+  margin-top: 1.75rem;
+}
+
+.big-logo .logo {
+  width: min(23rem, 85%);
+  margin: 0 0 1.5rem -0.25rem;
+}
+
+.hero h2 {
+  margin: 0 0 1rem;
+  font-size: clamp(1.9rem, 3.2vw, 2.6rem);
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+}
+
+.lead {
+  margin: 0 0 1.75rem;
+  color: var(--quiet);
+  font-size: 1.1rem;
+}
+
+/* A picture that floats, with neon behind it */
+.floating {
+  position: relative;
+  min-width: 0;
+  animation: float 7s ease-in-out infinite alternate;
+}
+
+.story > :nth-child(even) .floating {
+  animation-delay: -3.5s;
+}
+
+.floating::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -14%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--glow) 34%, transparent),
+    color-mix(in srgb, var(--glow) 12%, transparent) 60%,
+    transparent
+  );
+}
+
+.floating img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--glow);
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--glow) 65%, transparent),
+    0 0 48px color-mix(in srgb, var(--glow) 38%, transparent),
+    0 34px 50px -18px light-dark(rgb(20 60 80 / 28%), rgb(0 0 0 / 55%));
+}
+
+@keyframes float {
+  from {
+    transform: translateY(-6px);
+  }
+
+  to {
+    transform: translateY(6px);
+  }
+}
+
+/* The picture has the look of the page. */
+.on-light,
+[data-look='light'] .on-dark {
+  display: none;
+}
+
+[data-look='light'] .on-light {
+  display: block;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-look]) .on-light {
+    display: block;
+  }
+
+  :root:not([data-look]) .on-dark {
+    display: none;
+  }
+}
+
+main .story {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
+  align-items: center;
+  gap: 2rem clamp(2rem, 5vw, 4.5rem);
+  padding: clamp(3.5rem, 8vw, 6.5rem) 0;
+}
+
+.story p,
+.band p {
+  margin: 0.6rem 0;
+  font-size: 1.1rem;
+}
+
+.story-name {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0 0 0.6rem;
+  font-size: clamp(2.8rem, 4.4vw, 3.5rem);
+  line-height: 1;
 }
 
 .step-number {
@@ -960,94 +1386,105 @@ legend {
   place-items: center;
   width: 1.75rem;
   height: 1.75rem;
-  box-sizing: border-box;
-  border: 1px solid var(--edge);
+  color: var(--on-accent);
   font-size: 0.875rem;
   font-weight: 600;
-}
-
-.steps [aria-current] {
-  color: var(--text);
-  font-weight: 600;
-  background: var(--raised);
-}
-
-.steps [aria-current] .step-number {
-  color: var(--on-accent);
   background: var(--accent);
-  border-color: var(--accent);
 }
 
-main h2 + p {
-  margin-top: 0;
-}
-
-/* Step 1 */
-.question-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  gap: 0 clamp(2rem, 5vw, 5rem);
-  padding-top: clamp(0.5rem, 4vw, 3rem);
-}
-
-.question-page > :is(form, .search-results) {
-  grid-column: 1;
-}
-
-.question-page .big-question {
-  margin: 0 0 1rem;
-  font-size: clamp(2.2rem, 5vw, 3.4rem);
+.story .story-title {
+  margin: 0 0 0.75rem;
+  font-size: 1.4rem;
   font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: -0.015em;
+  line-height: 1.25;
   text-wrap: balance;
 }
 
-.lead {
-  margin: 0 0 1.25rem;
-  color: var(--quiet);
+.band {
+  padding: clamp(4.5rem, 10vw, 8rem) 0;
+}
+
+.band h3 {
+  margin: 0 0 1rem;
+  font-size: clamp(2.4rem, 4.4vw, 3.3rem);
+}
+
+.band h4 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.band > button {
+  padding: 0.7rem 1.4rem;
   font-size: 1.1rem;
 }
 
-.preview {
-  grid-area: 1 / 2 / span 2;
-  align-self: start;
-  padding: 1.5rem;
-  background: var(--surface);
+.needs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem clamp(2rem, 5vw, 4.5rem);
+  margin: 2rem 0;
 }
 
-.preview dl {
-  margin: 1rem 0;
+.comes-in {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.8s ease,
+    transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.preview dl > div {
-  padding: 0.8rem 0;
-  border-top: 1px solid var(--line);
+.comes-in.is-in {
+  opacity: 1;
+  transform: none;
 }
 
-.preview dt {
-  color: var(--quiet);
-  font-size: 0.9rem;
-}
-
-.preview dd {
-  margin: 0.15rem 0 0;
-  font-size: 1.1rem;
-}
-
-@media (max-width: 55rem) {
-  .question-page {
-    display: block;
+@media (prefers-reduced-motion: reduce) {
+  .floating {
+    animation: none;
   }
 
-  .preview {
+  .comes-in {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+@media (max-width: 62rem) {
+  .story > li,
+  .needs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 70rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .hero > figure {
+    grid-area: auto;
     margin-top: 2rem;
-    padding: 1rem;
   }
 }
 
-/* Step 2 */
+@media (max-width: 40rem) {
+  .hero .search-row {
+    flex-wrap: wrap;
+  }
+
+  .hero .search-row > * {
+    flex: 1 1 100%;
+  }
+
+  .floating::before {
+    inset: -6%;
+  }
+}
+
+/* Question */
 .paper {
   display: grid;
   grid-template-columns: 1.25rem minmax(0, 1fr) auto;
@@ -1161,7 +1598,7 @@ main h2 + p {
   background: var(--raised);
 }
 
-/* Steps 3 and 4 */
+/* Compare and Gaps */
 .tabs {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1368,31 +1805,60 @@ main h2 + p {
   }
 }
 
-/* My papers */
-.library {
+/* Settings */
+h2.handwritten {
+  font-size: clamp(2.4rem, 4.4vw, 3.3rem);
+}
+
+.setting {
   display: grid;
-  grid-template-columns: 13.5rem minmax(0, 1fr);
-  gap: 1.5rem clamp(1.5rem, 4vw, 3.5rem);
-  align-items: start;
+  grid-template-columns: 14rem minmax(0, 40rem);
+  gap: 1rem 3rem;
+  padding: 1.75rem 0;
+  border-top: 1px solid var(--line);
 }
 
-.shelves {
+.setting h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.setting p {
+  margin: 0.3rem 0;
+}
+
+.key {
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.key:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.key-row {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
 }
 
-.shelves button {
-  text-align: left;
-  background: none;
-  border-color: transparent;
-  overflow-wrap: anywhere;
+.key-row > .row {
+  flex: none;
 }
 
-.shelves [aria-pressed='true'] {
-  font-weight: 600;
-  background: var(--raised);
-  border-color: var(--edge);
+@media (max-width: 55rem) {
+  .setting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 40rem) {
+  .key-row {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
 }
 
 .saved-gap {
@@ -1405,20 +1871,9 @@ main h2 + p {
   border-top: none;
 }
 
-@media (max-width: 55rem) {
-  .gap,
-  .library {
+@media (max-width: 62rem) {
+  .gap {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .shelves {
-    flex-flow: row wrap;
-  }
-
-  /* The steps get a line of their own. */
-  .steps {
-    order: 3;
-    width: 100%;
   }
 }
 
@@ -1431,18 +1886,6 @@ main h2 + p {
     grid-column: 2;
     grid-row: 2;
     justify-self: start;
-  }
-
-  /* Four equal boxes, so that all steps fit on a phone. */
-  .steps li {
-    flex: 1;
-  }
-
-  .steps a {
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.4rem 0.1rem;
-    font-size: 0.85rem;
   }
 }
 
@@ -1684,7 +2127,7 @@ main h2 + p {
   }
 
   [aria-pressed='true'],
-  .steps [aria-current],
+  :is(.steps, .sidebar) [aria-current],
   .search-by label:has(:checked) {
     color: HighlightText;
     background: Highlight;

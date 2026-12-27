@@ -26,7 +26,7 @@ export function ComparisonPage({ id }: { id: number }) {
         <a className="button primary" href={`#gaps/${id}`}>
           Next: possible gaps
         </a>
-        <a className="button" href="#papers">
+        <a className="button" href="#question">
           Find more papers
         </a>
       </p>
