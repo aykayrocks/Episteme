@@ -25,6 +25,7 @@ import { useLibrary } from './library.ts'
 import { MorePapers } from './MorePapers.tsx'
 import { PaperCard } from './PaperCard.tsx'
 import { PART_TITLES } from './profileParts.ts'
+import { QuickLook } from './QuickLook.tsx'
 import { scholarLink } from './scholar.ts'
 
 // Notes that are not saved yet, by paper, so that visiting another page does not lose them.
@@ -49,6 +50,8 @@ export function PaperPage({ paperId }: { paperId: number }) {
   const [doubtful, setDoubtful] = useState<File | null>(null)
   // Goes up when the user removes the paper, to start again with an empty page.
   const [removals, setRemovals] = useState(0)
+  // Goes up when the user adds a PDF.
+  const [newPdfs, setNewPdfs] = useState(0)
 
   useEffect(() => {
     let isOpen = true
@@ -105,6 +108,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
         if (error instanceof Problem && error.code === 'unsure') setDoubtful(file)
         throw error
       }
+      setNewPdfs((before) => before + 1)
       return getProfile(paperId)
     }
     void run('Reading your PDF…', work, 'Your PDF is added. This paper is in My papers now.')
@@ -194,6 +198,14 @@ export function PaperPage({ paperId }: { paperId: number }) {
         </p>
       )}
       {needsKey && <KeyForm service="gemini" takesFocus onSaved={needsKey.retry} />}
+      {!profile && (hasFullText(paper) || paper.abstract) && (
+        <QuickLook
+          // A new PDF has more to say than what was read before it.
+          key={newPdfs}
+          paper={paper}
+          onRead={() => void getProfile(paperId).then(setReply, () => undefined)}
+        />
+      )}
 
       {profile && (
         <ProfileParts

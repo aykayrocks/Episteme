@@ -48,6 +48,11 @@ nobody. It only checks that the title is at the start of the PDF, and warns you 
 When you click **Free PDF**, the backend first checks that the website answers. If it is down, as even
 large publishers are at times, Episteme opens another free copy, or tells you that there is none.
 
+**Quick look** needs no key and no AI. `quick_look.py` shows the paper's own sentences that probably say
+its aim and its future work, by looking for wording such as "this study aimed to". The page marks them
+as a guess, because about 1 in 4 was wrong in our test.
+[Decision 6](docs/decisions/0006-quick-look-without-ai.md) has that test, and why our own model did not win it.
+
 When you ask for a profile:
 
 1. If you have not added a PDF, `full_text.py` downloads the free copy, if there is one. It tries
@@ -240,6 +245,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/src/episteme/groq.py` | Talks to Groq, the optional helper for small jobs |
 | `backend/src/episteme/answers.py` | Looks up every quote in the paper |
 | `backend/src/episteme/profile.py` | Makes profiles and answers questions |
+| `backend/src/episteme/quick_look.py` | Finds the aim and the future work of a paper without AI |
 | `backend/src/episteme/compare.py` | Compares papers and counts what they share |
 | `backend/src/episteme/compare_list.py` | The comparison list |
 | `backend/src/episteme/gaps.py` | Keeps the gaps that the user saved |
@@ -269,6 +275,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/LibraryPage.tsx` | My papers: everything the user saved |
 | `frontend/src/libraryChoices.ts` | The search inside My papers, and what the user chose to see there |
 | `frontend/src/PaperPage.tsx`, `AnswerText.tsx` | The profile, questions and note of one paper |
+| `frontend/src/QuickLook.tsx` | The probable aim and future work, for users without a key |
 | `frontend/src/ComparePage.tsx` | The comparison list, and the button that starts a comparison |
 | `frontend/src/CitedPapersPage.tsx` | Pick from the papers that a paper cites |
 | `frontend/src/MorePapers.tsx`, `KeyForm.tsx` | Ask for the user's own free keys |

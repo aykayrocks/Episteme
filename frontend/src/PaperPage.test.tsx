@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Answer, Paper, Profile, ProfileReply } from './api.ts'
+import type { Answer, Paper, Profile, ProfileReply, QuickLookReply } from './api.ts'
 import { LibraryProvider } from './LibraryProvider.tsx'
 import { PaperPage } from './PaperPage.tsx'
 
@@ -60,6 +60,7 @@ let sent: string[]
 let hasGroqKey: boolean
 // Whether the backend finds the title of the paper in a PDF.
 let isRightPdf: boolean
+let quickLook: QuickLookReply
 
 beforeEach(() => {
   current = { paper, profile: null, questions: [], is_outdated: false }
@@ -67,6 +68,7 @@ beforeEach(() => {
   sent = []
   hasGroqKey = false
   isRightPdf = true
+  quickLook = { aim: [], future_work: [], source: profile.source }
   vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
     const method_ = options?.method ?? 'GET'
     if (method_ !== 'GET') sent.push(`${method_} ${address}`)
@@ -81,6 +83,7 @@ beforeEach(() => {
       hasKey = true
       return Promise.resolve(Response.json({ saved: true }))
     }
+    if (address.endsWith('/quick-look')) return Promise.resolve(Response.json(quickLook))
     if (method_ === 'POST' && !hasKey) {
       const detail = { code: 'key_missing', message: 'Add your free Gemini key first.' }
       return Promise.resolve(Response.json({ detail }, { status: 400 }))
@@ -309,4 +312,40 @@ test('lets the user add Groq as a helper, and remove it again', async () => {
 
   expect(await screen.findByText('Optional: let Groq help when Gemini is slow')).toBeTruthy()
   expect(sent).toEqual(['PUT /api/keys/groq', 'DELETE /api/keys/groq'])
+})
+
+test('shows a quick look without a key, marked as a guess', async () => {
+  hasKey = false
+  quickLook.aim = [{ text: 'This study aimed to test sleep.', page: 2, section: 'introduction' }]
+  show()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Take a quick look' }))
+
+  expect(await screen.findByText('This study aimed to test sleep.')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Page 2 of the PDF' })).toBeTruthy()
+  expect(screen.getByText('This is a guess.')).toBeTruthy()
+  // Nothing was found about future work.
+  expect(screen.getAllByText(/^Nothing found/)).toHaveLength(1)
+  expect(sent).toEqual(['POST /api/papers/7/quick-look'])
+  // The profile is still there to make.
+  expect(screen.getByRole('button', { name: 'Send it and make the profile' })).toBeTruthy()
+})
+
+test('forgets the quick look when the user adds another PDF', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Take a quick look' }))
+  await screen.findByText('This is a guess.')
+
+  const file = new File(['%PDF-'], 'other.pdf')
+  fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } })
+
+  expect(await screen.findByRole('button', { name: 'Take a quick look' })).toBeTruthy()
+})
+
+test('leaves the quick look out when there is a profile', async () => {
+  current = { ...current, profile }
+  show()
+
+  await screen.findByRole('heading', { name: 'Profile' })
+  expect(screen.queryByText('Quick look, without a key')).toBeNull()
 })

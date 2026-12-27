@@ -18,6 +18,7 @@ from episteme import (
     keys,
     library,
     profile,
+    quick_look,
     search,
     trends,
     uploads,
@@ -76,6 +77,7 @@ def create_app(
     app.include_router(library.router)
     app.include_router(citations.router)
     app.include_router(profile.router)
+    app.include_router(quick_look.router)
     app.include_router(compare.router)
     app.include_router(compare_list.router)
     app.include_router(gaps.router)

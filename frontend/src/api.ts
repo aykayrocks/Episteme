@@ -65,7 +65,7 @@ export type Answer = {
   quotes: Quote[]
 }
 
-/** What the AI read. It must match the Source class in the backend's profile.py. */
+/** What the AI or Quick look read. It must match the Source class in the backend's profile.py. */
 type Source = { kind: 'pdf' | 'text' | 'abstract'; is_partial: boolean }
 
 export type Question = { text: string; answer: Answer; source: Source }
@@ -84,6 +84,9 @@ export type ProfileReply = {
   questions: Question[]
   is_outdated: boolean
 }
+
+/** The paper's own sentences, found without AI. It must match the class in quick_look.py. */
+export type QuickLookReply = { aim: Quote[]; future_work: Quote[]; source: Source }
 
 /** One thing, such as "ANOVA", and every paper that has it. */
 export type SharedItem = {
@@ -333,6 +336,10 @@ export const getProfile = (paperId: number) => ask<ProfileReply>(`/api/papers/${
 
 export const makeProfile = (paperId: number) =>
   ask<ProfileReply>(`/api/papers/${paperId}/profile`, { method: 'POST' })
+
+/** This can take a while, because Episteme first downloads a free paper. */
+export const takeQuickLook = (paperId: number) =>
+  ask<QuickLookReply>(`/api/papers/${paperId}/quick-look`, { method: 'POST' })
 
 /** Make a profile for a comparison. It does not put the paper in My papers. */
 export const makeUnsavedProfile = (paperId: number) =>

@@ -43,7 +43,7 @@ const ABOUT: Record<Service, { name: string; page: string; why: ReactNode }> = {
             subscription unless the library allows it.
           </li>
         </ul>
-        <p>Searching, saving papers and taking notes work without this key.</p>
+        <p>Searching, saving papers, taking notes and Quick look work without this key.</p>
       </>
     ),
   },
