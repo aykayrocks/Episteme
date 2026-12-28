@@ -1,5 +1,6 @@
 """Putting the parts of the backend together."""
 
+from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
@@ -28,7 +29,9 @@ from episteme.europepmc import EuropePMC
 from episteme.full_text import FullText
 from episteme.gemini import Gemini
 from episteme.groq import Groq
+from episteme.models import LOCAL_USER
 from episteme.openalex import OpenAlex
+from episteme.people import Person
 
 
 async def refuse_other_websites(request: Request, call_next: RequestResponseEndpoint) -> Response:
@@ -54,14 +57,22 @@ def create_app(
     paper_finder: FullText | None = None,
     groq: Groq | None = None,
     europepmc: EuropePMC | None = None,
+    who: Callable[[Request], int] = lambda _: LOCAL_USER,
 ) -> FastAPI:
-    """Build the app around the parts it is given, so tests can pass in stand-ins."""
+    """Build the app around the parts it is given, so tests can pass in stand-ins.
+
+    who tells which user sent a request. On your own computer, that is always the same one. The
+    website will look at who has signed in.
+    """
     app = FastAPI(title="Episteme")
     app.state.engine = engine
     app.state.pdf_folder = pdf_folder
+    app.state.who = who
     app.state.openalex = openalex or OpenAlex(lambda: keys.read_key(keys.OPENALEX))
+    # The keys, and so this switch, still belong to the computer and not to a person.
+    local_user = Person(LOCAL_USER, engine, pdf_folder)
     app.state.groq = groq or Groq(
-        lambda: keys.read_key(keys.GROQ), is_on=lambda: settings.is_groq_on(engine)
+        lambda: keys.read_key(keys.GROQ), is_on=lambda: settings.is_groq_on(local_user)
     )
     app.state.europepmc = europepmc or EuropePMC()
     app.state.gemini = gemini or Gemini(lambda: keys.read_key(keys.GEMINI), groq=app.state.groq)

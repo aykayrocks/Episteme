@@ -3,6 +3,7 @@
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from my_library import me
 from sqlalchemy import Engine
 
 from episteme.groq import Groq
@@ -14,10 +15,10 @@ def test_groq_is_off_until_the_user_turns_it_on(client: TestClient, engine: Engi
 
     assert client.put("/api/settings/groq", json={"on": True}).json() == {"on": True}
     assert client.get("/api/settings/groq").json() == {"on": True}
-    assert is_groq_on(engine)
+    assert is_groq_on(me(engine))
 
     client.put("/api/settings/groq", json={"on": False})
-    assert not is_groq_on(engine)
+    assert not is_groq_on(me(engine))
 
 
 @pytest.mark.parametrize("on", [True, False])

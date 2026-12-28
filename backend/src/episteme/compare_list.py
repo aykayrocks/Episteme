@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from episteme.errors import refuse
 from episteme.models import Paper, now
+from episteme.people import person_of
 from episteme.search import PaperReply, remove_unused_papers
 
 MOST_PAPERS = 15
@@ -20,7 +21,7 @@ router = APIRouter()
 
 @router.get("/api/comparison-list")
 def list_papers(request: Request) -> list[PaperReply]:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         papers = session.scalars(
             select(Paper).where(Paper.listed_at.is_not(None)).order_by(Paper.listed_at, Paper.id)
         )
@@ -29,7 +30,7 @@ def list_papers(request: Request) -> list[PaperReply]:
 
 @router.put("/api/comparison-list/{paper_id}")
 def add_paper(paper_id: int, request: Request) -> PaperReply:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = session.get(Paper, paper_id)
         if paper is None:
             raise refuse(404, "not_found", "This paper no longer exists. Search for it again.")
@@ -40,8 +41,8 @@ def add_paper(paper_id: int, request: Request) -> PaperReply:
 
 @router.delete("/api/comparison-list/{paper_id}", status_code=204)
 def take_off(paper_id: int, request: Request) -> None:
-    folder: Path = request.app.state.pdf_folder
-    with Session(request.app.state.engine) as session:
+    folder: Path = person_of(request).pdf_folder
+    with person_of(request).session() as session:
         if paper := session.get(Paper, paper_id):
             paper.listed_at = None
             remove_unused_papers(session, folder)
@@ -49,8 +50,8 @@ def take_off(paper_id: int, request: Request) -> None:
 
 @router.delete("/api/comparison-list", status_code=204)
 def empty(request: Request) -> None:
-    folder: Path = request.app.state.pdf_folder
-    with Session(request.app.state.engine) as session:
+    folder: Path = person_of(request).pdf_folder
+    with person_of(request).session() as session:
         for paper in session.scalars(select(Paper).where(Paper.listed_at.is_not(None))):
             paper.listed_at = None
         remove_unused_papers(session, folder)

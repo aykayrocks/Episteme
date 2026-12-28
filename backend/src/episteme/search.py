@@ -34,6 +34,7 @@ from episteme.openalex import (
     standard_words,
 )
 from episteme.pdf import delete_pdf
+from episteme.people import person_of
 
 KEEP_SEARCHES_FOR = timedelta(days=1)
 # OpenAlex does not go further than its first 10,000 results.
@@ -120,10 +121,10 @@ def search(
 
     openalex: OpenAlex = request.app.state.openalex
     europepmc: EuropePMC = request.app.state.europepmc
-    folder: Path = request.app.state.pdf_folder
+    folder: Path = person_of(request).pdf_folder
     # In a fixed order, so that the same choice is the same search.
     sources = tuple(sorted(set(source or [])))
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         if isinstance(wanted, Identifier):
             total, papers = _remember(
                 session,
@@ -190,8 +191,8 @@ def list_references(paper_id: int, request: Request) -> list[PaperReply]:
     """List the papers that this paper cites, as far as OpenAlex knows them."""
     openalex: OpenAlex = request.app.state.openalex
     europepmc: EuropePMC = request.app.state.europepmc
-    folder: Path = request.app.state.pdf_folder
-    with Session(request.app.state.engine) as session:
+    folder: Path = person_of(request).pdf_folder
+    with person_of(request).session() as session:
         paper = session.get(Paper, paper_id)
         if paper is None:
             raise refuse(404, "not_found", "This paper no longer exists. Reload the page.")
@@ -209,7 +210,7 @@ def list_references(paper_id: int, request: Request) -> list[PaperReply]:
 def find_missing_fields(request: Request) -> None:
     """Ask OpenAlex for the fields of papers that were stored before Episteme kept them."""
     openalex: OpenAlex = request.app.state.openalex
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         missing = session.scalars(
             select(Paper)
             .where(or_(Paper.bookmarked_at.is_not(None), Paper.listed_at.is_not(None)))

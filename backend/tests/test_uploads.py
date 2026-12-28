@@ -7,9 +7,9 @@ import httpx2
 import pytest
 from fake_openalex import RECORDED, FakeOpenAlex
 from fastapi.testclient import TestClient
+from my_library import open_library
 from pypdf import PdfWriter
 from sqlalchemy import Engine, func, select
-from sqlalchemy.orm import Session
 
 from episteme.models import Collection, Paper
 from episteme.pdf import read_clues, read_pdf
@@ -105,7 +105,7 @@ def test_the_same_pdf_is_stored_once(
 
     assert first == second
     assert len(list((tmp_path / "pdfs").iterdir())) == 1
-    with Session(engine) as session:
+    with open_library(engine) as session:
         assert session.scalar(select(func.count()).select_from(Paper)) == 1
 
 
@@ -123,7 +123,7 @@ def test_a_paper_from_a_search_gets_the_pdf(
     assert found["id"] == first["id"] == second["id"]
     [stored] = (tmp_path / "pdfs").iterdir()
     assert stored.read_bytes() == newer
-    with Session(engine) as session:
+    with open_library(engine) as session:
         assert session.scalar(select(func.count()).select_from(Paper)) == 3
 
 
@@ -143,7 +143,7 @@ def test_finds_the_paper_by_the_title_the_user_gives(
 ) -> None:
     client.get("/api/search", params={"q": "protein"})
     uploaded = send(client, make_pdf("No DOI here"), "scan.pdf").json()["paper"]
-    with Session(engine) as session:
+    with open_library(engine) as session:
         paper = session.get_one(Paper, uploaded["id"])
         session.add(Collection(name="Thesis", papers=[paper]))
         session.commit()
@@ -154,7 +154,7 @@ def test_finds_the_paper_by_the_title_the_user_gives(
     assert reply["recognised"] is True
     assert reply["paper"]["title"] == WORK["title"]
     assert reply["paper"]["file_name"] == "scan.pdf"
-    with Session(engine) as session:
+    with open_library(engine) as session:
         assert session.scalar(select(func.count()).select_from(Paper)) == 3
         paper = session.get_one(Paper, reply["paper"]["id"])
         assert [collection.name for collection in paper.collections] == ["Thesis"]
@@ -305,7 +305,7 @@ def test_adding_a_pdf_that_episteme_did_not_recognise_before_joins_the_two(
     assert (paper["id"], paper["notes"][0]["text"]) == (found["id"], "Read again.")
     [stored] = (tmp_path / "pdfs").iterdir()
     assert stored.read_bytes() == content
-    with Session(engine) as session:
+    with open_library(engine) as session:
         assert session.get(Paper, unknown["id"]) is None
 
 

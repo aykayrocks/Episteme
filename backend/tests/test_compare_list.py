@@ -7,8 +7,8 @@ import httpx2
 from fake_gemini import FakeGemini
 from fake_openalex import RECORDED, FakeOpenAlex
 from fastapi.testclient import TestClient
+from my_library import open_library
 from sqlalchemy import Engine
-from sqlalchemy.orm import Session
 from test_compare import add_paper, written
 from test_uploads import make_pdf
 
@@ -25,7 +25,7 @@ def search(client: TestClient) -> list[dict[str, Any]]:
 
 
 def forget_searches(engine: Engine) -> None:
-    with Session(engine) as session:
+    with open_library(engine) as session:
         session.query(SavedSearch).delete()
         session.commit()
 
@@ -92,7 +92,7 @@ def test_a_pdf_stays_as_long_as_a_comparison_needs_it(
     website.answer = lambda: httpx2.Response(404)
     paper = upload(client, make_pdf("Draft")).json()["paper"]
     other = add_paper(engine, "Sleep", "ANOVA")
-    with Session(engine) as session:
+    with open_library(engine) as session:
         source = session.get_one(Paper, other).profile or {}
         mine = session.get_one(Paper, paper["id"])
         mine.profile = source | {"source": source["source"] | {"file_hash": mine.file_hash}}

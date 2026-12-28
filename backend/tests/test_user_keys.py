@@ -8,6 +8,7 @@ import keyring
 import pytest
 from fastapi.testclient import TestClient
 from keyring.backend import KeyringBackend
+from my_library import me
 from sqlalchemy import Engine
 
 from episteme import keys
@@ -87,10 +88,10 @@ def test_does_not_save_a_bad_key(client: TestClient, store: MemoryStore, key: st
 def test_a_groq_key_is_used_from_when_it_is_added_until_it_is_removed(
     client: TestClient, engine: Engine
 ) -> None:
-    assert not is_groq_on(engine)
+    assert not is_groq_on(me(engine))
 
     client.put("/api/keys/groq", json={"key": "good-key"})
-    assert is_groq_on(engine)
+    assert is_groq_on(me(engine))
 
     client.delete("/api/keys/groq")
-    assert not is_groq_on(engine)
+    assert not is_groq_on(me(engine))

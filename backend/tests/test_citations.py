@@ -4,8 +4,8 @@ import httpx2
 import pytest
 from fake_openalex import RECORDED, FakeOpenAlex
 from fastapi.testclient import TestClient
+from my_library import open_library
 from sqlalchemy import Engine, update
-from sqlalchemy.orm import Session
 from test_uploads import make_pdf, send
 
 from episteme.citations import split_name, write_apa, write_bibtex, write_ris
@@ -103,7 +103,7 @@ def test_asks_for_missing_details_once(
     client: TestClient, engine: Engine, website: FakeOpenAlex
 ) -> None:
     [first, *_] = client.get("/api/search", params={"q": "protein"}).json()["papers"]
-    with Session(engine) as session:
+    with open_library(engine) as session:
         session.execute(update(Paper).values(publication=None))
         session.commit()
     work = RECORDED["results"][0] | {"type": "article", "biblio": {"volume": "383", "issue": None}}
@@ -123,7 +123,7 @@ def test_still_cites_when_openalex_is_down(
     client: TestClient, engine: Engine, website: FakeOpenAlex
 ) -> None:
     [first, *_] = client.get("/api/search", params={"q": "protein"}).json()["papers"]
-    with Session(engine) as session:
+    with open_library(engine) as session:
         session.execute(update(Paper).values(publication=None))
         session.commit()
     website.answer = lambda: httpx2.Response(500)

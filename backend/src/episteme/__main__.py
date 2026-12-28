@@ -3,6 +3,7 @@
 import copy
 import os
 import sys
+from pathlib import Path
 from typing import Any
 
 import uvicorn
@@ -10,7 +11,7 @@ from sqlalchemy.exc import DatabaseError
 from uvicorn.config import LOGGING_CONFIG
 
 from episteme.app import create_app
-from episteme.config import get_database_path, get_pdf_folder
+from episteme.config import get_database_place, get_pdf_folder
 from episteme.database import create_database_engine, upgrade_database
 
 # 127.0.0.1 means "this computer only". Other devices on the network cannot connect.
@@ -31,16 +32,17 @@ def log_settings() -> dict[str, Any]:
 
 
 def main() -> None:
-    path = get_database_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    engine = create_database_engine(path)
+    place = get_database_place()
+    if isinstance(place, Path):
+        place.parent.mkdir(parents=True, exist_ok=True)
+    engine = create_database_engine(place)
 
     try:
         upgrade_database(engine)
     except DatabaseError as error:
-        sys.exit(f"Episteme could not open its database at {path}\nReason: {error.orig}")
+        sys.exit(f"Episteme could not open its database at {place}\nReason: {error.orig}")
 
-    print(f"Database: {path}")
+    print(f"Database: {place}")
     uvicorn.run(
         create_app(engine, get_pdf_folder()),
         host=HOST,

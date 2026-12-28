@@ -12,7 +12,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
-from sqlalchemy import Engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from episteme.compare_list import check_room, put_on_list
@@ -32,6 +32,7 @@ from episteme.pdf import (
     read_pdf,
     text_path,
 )
+from episteme.people import Person, person_of
 from episteme.search import PaperReply, save_papers
 
 LARGEST_PDF = 50 * 1024 * 1024
@@ -77,9 +78,7 @@ async def upload(
     content = await _receive(request)
     # Reading a PDF takes a moment. A separate thread keeps the backend free to answer others.
     state = request.app.state
-    return await run_in_threadpool(
-        _keep, state.engine, state.pdf_folder, state.openalex, content, name, to
-    )
+    return await run_in_threadpool(_keep, person_of(request), state.openalex, content, name, to)
 
 
 @router.put("/api/papers/{paper_id}/pdf")
@@ -94,23 +93,20 @@ async def add_to_paper(
     is_sure means that the user has seen the warning that this looks like another paper.
     """
     content = await _receive(request)
-    state = request.app.state
-    return await run_in_threadpool(
-        _attach, state.engine, state.pdf_folder, paper_id, content, name, is_sure
-    )
+    return await run_in_threadpool(_attach, person_of(request), paper_id, content, name, is_sure)
 
 
 @router.put("/api/uploads/{paper_id}/paper")
 def correct(paper_id: int, correction: Correction, request: Request) -> UploadReply:
     """Let the user say which paper their PDF is, with its title or a link to it."""
-    state = request.app.state
-    record = _find(state.openalex, correction.text)
-    with Session(state.engine) as session:
+    person = person_of(request)
+    record = _find(request.app.state.openalex, correction.text)
+    with person.session() as session:
         paper = _get_paper(session, paper_id)
         if paper.openalex_id and not (record and record.openalex_id == paper.openalex_id):
             paper = _take_out(session, paper)
         if record:
-            paper = _join(session, state.pdf_folder, paper, record)
+            paper = _join(session, person.pdf_folder, paper, record)
         else:
             paper.title = correction.text
         session.commit()
@@ -119,7 +115,7 @@ def correct(paper_id: int, correction: Correction, request: Request) -> UploadRe
 
 @router.get("/api/uploads/{paper_id}/pdf")
 def open_pdf(paper_id: int, request: Request) -> FileResponse:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)
         return FileResponse(
             _find_file(request, paper),
@@ -137,7 +133,7 @@ def open_pdf(paper_id: int, request: Request) -> FileResponse:
 @router.get("/api/uploads/{paper_id}/text")
 def read_text(paper_id: int, request: Request) -> TextReply:
     """Give the text of a PDF page by page, before and after cleaning."""
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)
         title, path = paper.title, _find_file(request, paper)
     file = read_pdf(path.read_bytes(), MOST_PAGES)
@@ -180,19 +176,17 @@ def _get_paper(session: Session, paper_id: int) -> Paper:
 
 
 def _find_file(request: Request, paper: Paper) -> Path:
-    path = pdf_path(request.app.state.pdf_folder, paper.file_hash)
+    path = pdf_path(person_of(request).pdf_folder, paper.file_hash)
     if path is None or not path.is_file():
         raise refuse(404, "not_found", "Episteme does not have this PDF.")
     return path
 
 
-def _keep(
-    engine: Engine, folder: Path, openalex: OpenAlex, content: bytes, name: str, to: Place
-) -> UploadReply:
+def _keep(person: Person, openalex: OpenAlex, content: bytes, name: str, to: Place) -> UploadReply:
     # The same file always has the same fingerprint, so uploading it twice stores it once.
     file_hash = hashlib.sha256(content).hexdigest()
     has_this_file = select(Paper).where(Paper.file_hash == file_hash)
-    with Session(engine) as session:
+    with person.session() as session:
         paper = session.scalar(has_this_file)
         if to == "comparison_list" and not (paper and paper.is_listed):
             check_room(session)
@@ -208,7 +202,7 @@ def _keep(
         except SourceError as error:
             problem = str(error)
 
-    with Session(engine) as session:
+    with person.session() as session:
         # The same file may have been uploaded or removed while we waited.
         paper = session.scalar(has_this_file)
         if paper is None:
@@ -220,19 +214,17 @@ def _keep(
             paper.is_file_found = False
             paper.file_name = name
         _put(session, paper, to)
-        save_file(folder, file_hash, content)
+        save_file(person.pdf_folder, file_hash, content)
         if record and paper.openalex_id is None:
-            paper = _join(session, folder, paper, record)
+            paper = _join(session, person.pdf_folder, paper, record)
         session.commit()
         return _reply(paper, problem)
 
 
-def _attach(
-    engine: Engine, folder: Path, paper_id: int, content: bytes, name: str, is_sure: bool
-) -> PaperReply:
+def _attach(person: Person, paper_id: int, content: bytes, name: str, is_sure: bool) -> PaperReply:
     file_hash = hashlib.sha256(content).hexdigest()
     clues = read_clues(content, name)
-    with Session(engine) as session:
+    with person.session() as session:
         paper = session.get(Paper, paper_id)
         if paper is None:
             raise refuse(404, "not_found", "This paper no longer exists. Search for it again.")
@@ -248,15 +240,15 @@ def _attach(
         old_hash = paper.file_hash
         if twin:
             # The user uploaded this file before, and Episteme could not tell which paper it was.
-            _merge(session, folder, twin, paper)
+            _merge(session, person.pdf_folder, twin, paper)
         else:
             paper.file_hash, paper.file_name = file_hash, name
             paper.is_file_found = False
         paper.keep()
-        save_file(folder, file_hash, content)
+        save_file(person.pdf_folder, file_hash, content)
         session.commit()
         if old_hash != file_hash:
-            delete_pdf(folder, old_hash)
+            delete_pdf(person.pdf_folder, old_hash)
         return PaperReply.model_validate(paper)
 
 

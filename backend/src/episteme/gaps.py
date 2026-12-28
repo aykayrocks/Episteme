@@ -9,11 +9,11 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from episteme.answers import Quote
 from episteme.compare_list import MOST_PAPERS
 from episteme.models import SavedGap
+from episteme.people import person_of
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 
@@ -45,7 +45,7 @@ class GapReply(Gap):
 @router.get("")
 def list_gaps(request: Request) -> list[GapReply]:
     """List the saved gaps, newest first."""
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         return [
             _reply(gap) for gap in session.scalars(select(SavedGap).order_by(SavedGap.id.desc()))
         ]
@@ -54,7 +54,7 @@ def list_gaps(request: Request) -> list[GapReply]:
 @router.post("", status_code=201)
 def save_gap(new: Gap, request: Request) -> GapReply:
     """Save a gap. Saving the same gap of the same comparison again changes nothing."""
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         for old in map(_reply, session.scalars(select(SavedGap))):
             if (old.title, old.comparison_id) == (new.title, new.comparison_id):
                 return old
@@ -66,7 +66,7 @@ def save_gap(new: Gap, request: Request) -> GapReply:
 
 @router.delete("/{gap_id}", status_code=204)
 def forget_gap(gap_id: int, request: Request) -> None:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         if gap := session.get(SavedGap, gap_id):
             session.delete(gap)
             session.commit()

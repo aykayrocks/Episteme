@@ -6,8 +6,8 @@ import httpx2
 from fake_europepmc import FakeEuropePMC
 from fake_openalex import RECORDED, FakeOpenAlex
 from fastapi.testclient import TestClient
+from my_library import open_library
 from sqlalchemy import Engine, update
-from sqlalchemy.orm import Session
 
 from episteme.europepmc import EuropePMC
 from episteme.models import SavedSearch, now
@@ -23,7 +23,7 @@ def _search(client: TestClient) -> list[tuple[str | None, str | None]]:
 
 
 def _forget_searches(engine: Engine) -> None:
-    with Session(engine) as session:
+    with open_library(engine) as session:
         session.execute(update(SavedSearch).values(fetched_at=now() - timedelta(days=2)))
         session.commit()
 

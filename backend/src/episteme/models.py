@@ -3,7 +3,18 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, Text
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    Dialect,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    TypeDecorator,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -11,11 +22,44 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
+class Moment(TypeDecorator[datetime]):
+    """A moment in UTC. SQLite forgets the time zone, and then a browser shows the wrong day."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        return value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
+
+
 class Base(DeclarativeBase):
     """SQLAlchemy collects every table that inherits from this class."""
 
+    type_annotation_map = {datetime: Moment()}
 
-class Setting(Base):
+
+# The one user of a copy of Episteme that runs on someone's own computer.
+LOCAL_USER = 1
+
+
+class User(Base):
+    """Someone with a library. Deleting the row deletes everything that they own."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    joined_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class Owned:
+    """A row that belongs to one person. people.py makes sure that nobody else sees it."""
+
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+
+
+class Setting(Owned, Base):
     """One preference of the user, such as which AI provider to use.
 
     API keys do not belong here. They go in the operating system's password store (see keys.py).
@@ -23,6 +67,9 @@ class Setting(Base):
 
     __tablename__ = "settings"
 
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
     value: Mapped[str] = mapped_column(Text)
 
@@ -38,21 +85,26 @@ class CollectionPaper(Base):
     paper_id: Mapped[int] = mapped_column(
         ForeignKey("papers.id", ondelete="CASCADE"), primary_key=True, index=True
     )
-    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    added_at: Mapped[datetime] = mapped_column(default=now)
 
 
-class Paper(Base):
+class Paper(Owned, Base):
     """One paper. We give it our own ID, so it survives a change of source.
 
     A paper comes from an online source, from a PDF the user uploaded, or from both.
     """
 
     __tablename__ = "papers"
+    # Two people can keep the same paper. Each has a row of their own, with their own notes.
+    __table_args__ = (
+        UniqueConstraint("owner_id", "openalex_id", name="uq_papers_openalex_id"),
+        UniqueConstraint("owner_id", "file_hash", name="uq_papers_file_hash"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # Other sources will recognise a paper by its DOI, its permanent public identifier.
     doi: Mapped[str | None] = mapped_column(String(300), index=True)
-    openalex_id: Mapped[str | None] = mapped_column(String(20), unique=True)
+    openalex_id: Mapped[str | None] = mapped_column(String(20))
 
     title: Mapped[str] = mapped_column(Text)
     authors: Mapped[list[str]] = mapped_column(JSON)
@@ -77,7 +129,7 @@ class Paper(Base):
 
     # The PDF or text of the paper, if we have it, stored under its fingerprint (SHA-256). Only a
     # PDF has a name.
-    file_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    file_hash: Mapped[str | None] = mapped_column(String(64))
     file_name: Mapped[str | None] = mapped_column(Text)
     # True if Episteme downloaded the PDF, and False if the user uploaded it.
     is_file_found: Mapped[bool] = mapped_column(default=False)
@@ -95,17 +147,19 @@ class Paper(Base):
     # "to_read", "reading" or "finished". None means that the user did not plan to read it.
     reading_status: Mapped[str | None] = mapped_column(String(20))
     # When the status last changed. It decides the order of the reading list.
-    reading_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reading_since: Mapped[datetime | None]
 
     # Set for every paper in My papers. Adding a PDF, except for a comparison, or adding the paper
     # to a collection, also sets it. Papers without it are cleared out when nothing needs them.
-    bookmarked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    bookmarked_at: Mapped[datetime | None]
     # Set while the paper is on the comparison list (see compare_list.py), saved or not.
-    listed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    listed_at: Mapped[datetime | None]
+    added_at: Mapped[datetime] = mapped_column(default=now)
 
     collections: Mapped[list["Collection"]] = relationship(
-        secondary="collection_papers", back_populates="papers", order_by="Collection.name"
+        secondary="collection_papers",
+        back_populates="papers",
+        order_by="func.lower(Collection.name)",
     )
 
     @property
@@ -171,15 +225,15 @@ class Paper(Base):
         self.reading_status = self.reading_since = None
 
 
-class Collection(Base):
+class Collection(Owned, Base):
     """A folder of papers, such as "Air pollution project"."""
 
     __tablename__ = "collections"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100, collation="NOCASE"), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(default=now)
 
     papers: Mapped[list[Paper]] = relationship(
         secondary="collection_papers",
@@ -187,29 +241,35 @@ class Collection(Base):
         order_by=CollectionPaper.added_at.desc(),
     )
 
+    # "Thesis" and "THESIS" are the same name.
+    __table_args__ = (Index("uq_collections_name", "owner_id", func.lower(name), unique=True),)
 
-class Comparison(Base):
+
+class Comparison(Owned, Base):
     """A finished comparison of several papers. compare.py describes the result."""
 
     __tablename__ = "comparisons"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     result: Mapped[dict[str, Any]] = mapped_column(JSON)
-    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    made_at: Mapped[datetime] = mapped_column(default=now)
 
 
-class SavedSearch(Base):
+class SavedSearch(Owned, Base):
     """The answer to a recent search, kept so that repeating it costs nothing."""
 
     __tablename__ = "saved_searches"
 
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
     request: Mapped[str] = mapped_column(Text, primary_key=True)
     total: Mapped[int]
     paper_ids: Mapped[list[int]] = mapped_column(JSON)
-    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    fetched_at: Mapped[datetime] = mapped_column(default=now)
 
 
-class TrendReport(Base):
+class TrendReport(Owned, Base):
     """What Episteme found about one topic. trends.py describes the result."""
 
     __tablename__ = "trend_reports"
@@ -219,14 +279,14 @@ class TrendReport(Base):
     field: Mapped[int | None]
     years: Mapped[int]
     result: Mapped[dict[str, Any]] = mapped_column(JSON)
-    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    made_at: Mapped[datetime] = mapped_column(default=now)
 
 
-class SavedGap(Base):
+class SavedGap(Owned, Base):
     """A possible gap that the user saved for later. gaps.py describes the content."""
 
     __tablename__ = "saved_gaps"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     content: Mapped[dict[str, Any]] = mapped_column(JSON)
-    saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    saved_at: Mapped[datetime] = mapped_column(default=now)

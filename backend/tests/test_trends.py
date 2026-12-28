@@ -8,8 +8,8 @@ import httpx2
 import pytest
 from fake_openalex import FakeOpenAlex
 from fastapi.testclient import TestClient
+from my_library import open_library
 from sqlalchemy import Engine
-from sqlalchemy.orm import Session
 
 from episteme.models import TrendReport
 from episteme.openalex import OpenAlex, Topic, TopicPaper
@@ -259,7 +259,7 @@ def test_a_report_from_before_the_check_is_made_again(
     client: TestClient, engine: Engine, topic: FakeTopic
 ) -> None:
     id_ = client.post("/api/trends", json={"words": "clean air"}).json()["id"]
-    with Session(engine) as session:
+    with open_library(engine) as session:
         report = session.get_one(TrendReport, id_)
         new = ("ideas_dropped", "ideas_unchecked")
         report.result = {name: value for name, value in report.result.items() if name not in new}

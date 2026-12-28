@@ -14,6 +14,10 @@ dependencies = [
     "uvicorn>=0.58",
 ]
 
+# Only the website needs this. Windows Smart App Control would block it on a laptop.
+[project.optional-dependencies]
+online = ["psycopg[binary]>=3.2"]
+
 [project.scripts]
 episteme = "episteme.__main__:main"
 
