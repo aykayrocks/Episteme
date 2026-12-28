@@ -319,8 +319,18 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/health.ts` | Asks the backend for its health |
 | `frontend/demo/` | The demo website: the same pages, with recorded answers instead of a backend |
 | `backend/demo/record.py` | Records those answers by running Episteme. Not part of the program |
+| `LICENSE` | What others may do with the code |
 | `docs/install.md` | The install guide for users |
 | `docs/decisions/` | Why we chose what we chose |
 
 Your data is kept outside the project. On Windows it is in `%LOCALAPPDATA%\Episteme`: the database is `episteme.db`,
 and your PDFs are in the `pdfs` folder.
+
+## Licence
+
+The code of Episteme is under the [MIT licence](LICENSE). Anyone may use, change and share it, as long
+as they keep the copyright notice.
+
+The licence does not cover what other people made. The sample papers in the demo and the pictures of
+them keep their own licences (CC BY or CC0), and the demo names their authors. The packages, fonts and
+training data that Episteme uses keep their own licences too.
