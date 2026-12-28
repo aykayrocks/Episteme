@@ -15,6 +15,7 @@ import { ComparePage } from './ComparePage.tsx'
 import { ComparisonPage } from './ComparisonPage.tsx'
 import { FreePdfPage } from './FreePdfPage.tsx'
 import { GapsPage, GapTabs } from './GapsPage.tsx'
+import { HistoryPage } from './History.tsx'
 import { useLibrary } from './library.ts'
 import { LibraryPage } from './LibraryPage.tsx'
 import { LibraryProvider } from './LibraryProvider.tsx'
@@ -32,6 +33,7 @@ import { TrendsPage } from './TrendsPage.tsx'
 const MY_PAPERS = '#my-papers'
 const QUESTION = '#question'
 const COMPARE = '#compare'
+const HISTORY = '#history'
 const GAPS = '#gaps'
 const TRENDS = '#trends'
 const SETTINGS = '#settings'
@@ -44,6 +46,7 @@ const NAMES: Record<string, string> = {
   [QUESTION]: 'Question',
   [MY_PAPERS]: 'My papers',
   [COMPARE]: 'Compare papers',
+  [HISTORY]: 'History',
   [GAPS]: 'Possible gaps',
   [TRENDS]: 'Trends',
   [SETTINGS]: 'Settings',
@@ -74,7 +77,7 @@ export function App() {
   const isGaps = page === GAPS || Boolean(gapsOf)
   const trendReport = page.match(/^#trends\/(\d+)$/)?.[1]
   const isTrends = page === TRENDS || Boolean(trendReport)
-  const isCompare = page === COMPARE || Boolean(citedBy ?? comparison)
+  const isCompare = page === COMPARE || page === HISTORY || Boolean(citedBy ?? comparison)
   const isOther = page === MY_PAPERS || page === SETTINGS || Boolean(textOf ?? freePdfOf)
   const isQuestion = page === QUESTION
   const isHome = !isQuestion && !isCompare && !isGaps && !isTrends && !isOther
@@ -117,6 +120,7 @@ export function App() {
             {page === MY_PAPERS && <LibraryPage />}
             {page === SETTINGS && <SettingsPage />}
             {page === COMPARE && <ComparePage />}
+            {page === HISTORY && <HistoryPage />}
             {citedBy && <CitedPapersPage key={citedBy} paperId={Number(citedBy)} />}
             {comparison && <ComparisonPage key={comparison} id={Number(comparison)} />}
             {(isGaps || isTrends) && <GapTabs page={isGaps ? 'mine' : 'field'} />}

@@ -3,6 +3,7 @@ import { changeCollection, deleteCollection, Problem, type Collection, type Pape
 import { AnswerText } from './AnswerText.tsx'
 import { Citations } from './Citations.tsx'
 import { DownloadChoices } from './DownloadButton.tsx'
+import { focusNextTo } from './focusNextTo.ts'
 import { listTags, useLibrary } from './library.ts'
 import {
   AT_ONCE,
@@ -152,7 +153,7 @@ export function LibraryPage() {
               <PaperCard
                 paper={paper}
                 showsActions
-                onRemoved={() => focusNextTo(list.current?.children[index])}
+                onRemoved={() => focusNextTo(list.current?.children[index], 'h2 a')}
               />
               {view === 'methods' && paper.saved_method && (
                 <div className="choices">
@@ -178,22 +179,12 @@ export function LibraryPage() {
 
   return (
     <>
-      <h2 className="page-title">
+      <h2 className="page-title handwritten">
         My papers{isOneList && `: ${listName}`}
       </h2>
       {view === 'gaps' ? <SavedGaps /> : shelf}
     </>
   )
-}
-
-/** Keeps the keyboard user's place in the list when a paper is about to leave it. */
-function focusNextTo(item?: Element) {
-  const now = document.activeElement
-  // If the user has moved on to something else in the meantime, leave them there.
-  if (!item || (now !== document.body && !item.contains(now))) return
-  const neighbour = item.nextElementSibling ?? item.previousElementSibling
-  const place = neighbour?.querySelector<HTMLElement>('h2 a') ?? document.querySelector('main')
-  place?.focus({ preventScroll: true })
 }
 
 function nameUsualOrder(view: View): string {

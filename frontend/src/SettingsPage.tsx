@@ -3,8 +3,14 @@ import { allowGroq, forgetKey, isGroqUsed, isKeySaved, Problem, type Service } f
 import { KeyForm } from './KeyForm.tsx'
 import { setLook, useLook, type Look } from './look.ts'
 
-const KEYS: { service: Service; name: string; why: string }[] = [
-  { service: 'gemini', name: 'Gemini', why: 'Google’s AI. It explains papers and compares them.' },
+const KEYS: { service: Service; name: string; why: string; limits?: string }[] = [
+  {
+    service: 'gemini',
+    name: 'Gemini',
+    why: 'Google’s AI. It explains papers and compares them.',
+    limits:
+      'A free key allows about 20 requests a day for each of Google’s models. A slow model can take an extra one. Google may use what it receives to improve its products.',
+  },
   {
     service: 'openalex',
     name: 'OpenAlex',
@@ -56,7 +62,7 @@ export function SettingsPage() {
   )
 }
 
-function KeySetting({ service, name, why }: (typeof KEYS)[number]) {
+function KeySetting({ service, name, why, limits }: (typeof KEYS)[number]) {
   // null means that we do not know yet.
   const [isSaved, setIsSaved] = useState<boolean | null>(null)
   const [isOpen, setIsOpen] = useState(false)
@@ -93,6 +99,7 @@ function KeySetting({ service, name, why }: (typeof KEYS)[number]) {
             {isSaved !== null && (isSaved ? 'Added' : 'Not added')}
           </span>
           <p className="facts">{why}</p>
+          {limits && <p className="facts">{limits}</p>}
         </div>
         <div className="row">
           <button
