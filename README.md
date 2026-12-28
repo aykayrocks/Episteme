@@ -9,8 +9,8 @@ each with a quote that Episteme has looked up in the paper, plus your questions,
 methodologies. You can also compare up to 15 papers, saved or not: side by side in a
 table, and with charts of the methods, datasets, measures, regions and assumptions they share. My
 papers also has tags, a reading list with your progress, and citation export for Word, Zotero and
-LaTeX. The last step, Gaps, shows what never meets in the papers you compared, what their authors call
-unknown, and how a whole topic changes over the years.
+LaTeX. The last step, Gaps, shows what the authors of the papers you compared call unknown, what none of
+those papers did, and how a whole topic changes over the years.
 
 **Home** explains what Episteme does and has a search box. A search leads to the first of three steps:
 **Question**, **Compare** and **Gaps**. The sidebar has **My papers**, with what you keep, and
@@ -74,7 +74,7 @@ When you compare papers:
    same time, because most of the time goes into waiting for Gemini. The backend's log says how long
    each step took. If a Gemini model gives no answer in 75 seconds (`PATIENCE` in `gemini.py`),
    Episteme asks the next one too, and uses the first good answer. If you add a free
-   [Groq](https://groq.com) key and tick the box in Settings, Groq is the first to help, but only with short texts: its free plan
+   [Groq](https://groq.com) key, Groq is the first to help, but only with short texts: its free plan
    takes 8,000 tokens a minute, and a whole paper is often longer.
 4. In one request, Gemini reads the profiles and says which words mean the same thing, such as
    "ANOVA" and "analysis of variance".
@@ -89,10 +89,12 @@ When you compare papers:
 
 A count is only about the papers you picked, never about a whole field.
 
-**Gaps** starts from your newest comparison. `findGaps.ts` lists things that several papers have, but
-never together, with quotes. Below them are the limits and next steps that the authors name themselves.
-This uses no request. A click looks for a gap in all of OpenAlex, and that takes one search. You can save
-a gap, and find it again in My papers.
+**Gaps** starts from your newest comparison, and a menu lets you choose another. First come the next
+steps and limits that the authors name themselves. Below them, `findGaps.ts` says what none of the
+papers did, with quotes: countries and continents that are missing, and things that several papers have
+but never together. It says a place is missing only if it knows the country of every paper. This uses no
+request. A click looks for a gap in all of OpenAlex, and that takes one search. You can save a gap, and
+find it again in My papers.
 
 When you export citations, `citations.py` writes them from what OpenAlex says about each paper. The
 AI has no part in it, because it could make up a page number.
@@ -117,7 +119,7 @@ When you explore a topic under **Gaps**, **In the whole field** (the code calls 
 
 This uses no Gemini requests. It takes about 10 to 30 OpenAlex requests, and the report is kept.
 
-**What goes to Groq:** nothing, unless you add a Groq key and tick the box for it in Settings. Then short texts, such as an abstract or the
+**What goes to Groq:** nothing, unless you add a Groq key. Then short texts, such as an abstract or the
 profiles of a few papers, go there when Gemini is slow or refuses.
 
 **What goes to Google:** the text of the paper, and the profiles when you compare, only after you press the button. On a free key,
@@ -290,7 +292,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/ComparisonPage.tsx` | One comparison, and the charts of what the papers share |
 | `frontend/src/SideBySide.tsx`, `useProfiles.ts` | The table with a column for each paper |
 | `frontend/src/Overall.tsx`, `sayInWords.ts` | The plain sentences about all the papers |
-| `frontend/src/findGaps.ts` | The rules for what counts as a possible gap |
+| `frontend/src/findGaps.ts`, `countries.ts` | The rules for what counts as a possible gap |
 | `frontend/src/GapsPage.tsx`, `Proof.tsx` | Possible gaps, each with its quotes |
 | `frontend/src/SavedGaps.tsx` | The saved gaps in My papers |
 | `frontend/src/TrendsPage.tsx`, `TrendReportPage.tsx` | Choose a topic, and the report about it |

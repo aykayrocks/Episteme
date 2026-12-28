@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { deleteComparison, listComparisons, Problem, type Comparison } from './api.ts'
+import { dayOf, nameOf } from './comparisonName.ts'
 import { focusNextTo } from './focusNextTo.ts'
 
 /** The Compare page shows this many. The others are on the page with the full history. */
@@ -121,15 +122,12 @@ function Cards({ comparisons, onRemove }: CardsProps) {
   return (
     <ul className="history">
       {comparisons.map((comparison) => {
-        const others = comparison.result.papers.length - 1
-        const name = `${titleOf(comparison)} and ${others} other ${others === 1 ? 'paper' : 'papers'}`
+        const name = nameOf(comparison)
         return (
           <li key={comparison.id}>
             <a href={`#comparison/${comparison.id}`}>{name}</a>
             <p className="row facts">
-              <span>
-                {new Date(comparison.made_at).toLocaleDateString('en', { dateStyle: 'medium' })}
-              </span>
+              <span>{dayOf(comparison)}</span>
               <button
                 type="button"
                 className="link"

@@ -59,7 +59,7 @@ const PARTS: Part[] = [
       </>
     ),
     picture: 'gaps',
-    alt: 'What the authors of one paper suggest to study next, and the limits of their study',
+    alt: 'What the authors of one paper suggest to study next, and what their study left out',
   },
   {
     name: 'My papers',

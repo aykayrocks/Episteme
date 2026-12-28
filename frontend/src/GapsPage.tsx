@@ -1,22 +1,27 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { AnswerText } from './AnswerText.tsx'
 import {
   forgetGap,
   getProfile,
+  listComparisons,
   listGaps,
   Problem,
   saveGap,
   searchPapers,
   type Answer,
+  type Comparison,
   type Gap,
   type Paper,
   type SavedGap,
   type SearchReply,
 } from './api.ts'
-import { findGaps, type FoundGap } from './findGaps.ts'
+import { dayOf, nameOf } from './comparisonName.ts'
+import { findGaps, noneOf, type FoundGap } from './findGaps.ts'
 import { Proof } from './Proof.tsx'
 import { EMPTY_FORM } from './searchForm.ts'
-import { useComparison } from './useComparison.ts'
+
+// More would push the end of the page out of sight. The others open with a click.
+const AT_FIRST = 3
 
 const explain = (error: unknown) =>
   error instanceof Problem ? error.message : 'Something went wrong.'
@@ -25,7 +30,7 @@ const explain = (error: unknown) =>
 export function GapTabs({ page }: { page: 'mine' | 'field' }) {
   return (
     <div className="page-head">
-      <h2 className="page-title">Where there may be a gap</h2>
+      <h2 className="page-title handwritten">Research Gaps</h2>
       <nav className="tabs" aria-label="Where to look for gaps">
         <a href="#gaps" aria-current={page === 'mine' ? 'page' : undefined}>
           In your papers
@@ -40,23 +45,23 @@ export function GapTabs({ page }: { page: 'mine' | 'field' }) {
 
 /** Possible gaps in one comparison, or in the newest one if no ID is given. */
 export function GapsPage({ id }: { id: number | null }) {
-  const { comparison, isLoading, problem } = useComparison(id)
-  const [saved, setSaved] = useState<SavedGap[]>([])
-  const [saveProblem, setSaveProblem] = useState('')
+  // null means that we do not know yet.
+  const [comparisons, setComparisons] = useState<Comparison[] | null>(null)
+  const [problem, setProblem] = useState('')
 
   useEffect(() => {
     let isOpen = true
-    listGaps()
-      .then((all) => isOpen && setSaved(all))
-      .catch((error: unknown) => isOpen && setSaveProblem(explain(error)))
+    listComparisons()
+      .then((all) => isOpen && setComparisons(all))
+      .catch((error: unknown) => isOpen && setProblem(explain(error)))
     return () => {
       isOpen = false
     }
   }, [])
 
-  if (isLoading) return <p role="status">Loading…</p>
   if (problem) return <p className="problem">{problem}</p>
-  if (!comparison) {
+  if (!comparisons) return <p role="status">Loading…</p>
+  if (comparisons.length === 0) {
     return (
       <section className="panel">
         <h3>Compare some papers first</h3>
@@ -69,95 +74,169 @@ export function GapsPage({ id }: { id: number | null }) {
     )
   }
 
+  // The backend sends the newest first.
+  const comparison = id === null ? comparisons[0] : comparisons.find((one) => one.id === id)
+  return (
+    <div className="gaps">
+      <p>After you have compared papers, you can analyze the research gaps they leave.</p>
+      <div className="gaps-from">
+        <label htmlFor="gaps-from">Gaps from this comparison</label>
+        <select
+          id="gaps-from"
+          value={comparison?.id ?? ''}
+          // Not a new page in the history, so Back does not go through every choice.
+          onChange={(event) => window.location.replace(`#gaps/${event.target.value}`)}
+        >
+          {!comparison && <option value="">Choose one</option>}
+          {comparisons.map((one) => (
+            <option key={one.id} value={one.id}>
+              {dayOf(one)}: {nameOf(one)}
+            </option>
+          ))}
+        </select>
+        {comparison && (
+          <p>
+            <a href={`#comparison/${comparison.id}`}>Open this comparison</a>
+          </p>
+        )}
+      </div>
+      {comparison ? (
+        <Gaps key={comparison.id} comparison={comparison} />
+      ) : (
+        <p className="problem">This comparison no longer exists.</p>
+      )}
+    </div>
+  )
+}
+
+function Gaps({ comparison }: { comparison: Comparison }) {
   const { papers } = comparison.result
+  const { problem, isSaved, toggle } = useSavedGaps()
   const withPdf = new Set(papers.filter((paper) => paper.has_pdf).map((paper) => paper.id))
   const gaps = findGaps(comparison)
   const abstracts = papers.filter((paper) => paper.source === 'abstract').length
 
-  function toggle(gap: Gap) {
-    const old = saved.find(
-      (one) => one.title === gap.title && one.comparison_id === gap.comparison_id,
-    )
-    const { title, why, question, comparison_id, proof } = gap
-    setSaveProblem('')
-    const work = old
-      ? forgetGap(old.id).then(() => setSaved((all) => all.filter((one) => one !== old)))
-      : saveGap({ title, why, question, comparison_id, proof }).then((one) =>
-          setSaved((all) => [one, ...all]),
-        )
-    work.catch((error: unknown) => setSaveProblem(explain(error)))
-  }
-  const isSaved = (title: string) =>
-    saved.some((one) => one.title === title && one.comparison_id === comparison.id)
+  const showGap = (gap: FoundGap) => (
+    <article key={gap.title} className="gap">
+      <h3>{gap.title}</h3>
+      <p>
+        <strong>You could ask:</strong> {gap.question}
+      </p>
+      <details>
+        <summary>See the quotes</summary>
+        <Proof proof={gap.proof} withPdf={withPdf} />
+      </details>
+      <LookOutside words={gap.words}>
+        <SaveButton title={gap.title} isSaved={isSaved(gap)} onClick={() => toggle(gap)} />
+      </LookOutside>
+    </article>
+  )
 
   return (
     <>
-      <p>
-        From your comparison of <a href={`#comparison/${comparison.id}`}>{papers.length} papers</a>.
-        These are starting points, not proof that nobody has studied something. This page uses no
-        Gemini requests.
-      </p>
       {abstracts > 0 && (
         <p className="facts">
           Episteme read only the abstract of {abstracts} of these papers. The full papers may say
           more, so check them first.
         </p>
       )}
-      {saveProblem && (
+      {problem && (
         <p className="problem" role="alert">
-          {saveProblem}
+          {problem}
         </p>
       )}
 
-      <h3 className="section-title">Things that never meet in your papers</h3>
-      {gaps.length === 0 && (
-        <p>
-          Nothing stands out. These papers have too little in common, or too much is unclear in them.
-          Add more papers on the same topic and compare again.
-        </p>
-      )}
-      {gaps.map((gap) => (
-        <article key={gap.title} className="gap">
-          <div>
-            <h4>{gap.title}</h4>
-            <p>{gap.why}</p>
-            <p>
-              <strong>A question to explore:</strong> {gap.question}
-            </p>
-            <LookOutside gap={gap} />
-            <button
-              type="button"
-              aria-pressed={isSaved(gap.title)}
-              aria-label={`Save for later: ${gap.title}`}
-              onClick={() => toggle(gap)}
-            >
-              {isSaved(gap.title) ? 'Saved' : 'Save for later'}
-            </button>
-          </div>
-          <div>
-            <p className="facts">
-              Proof from {gap.proof.length} {gap.proof.length === 1 ? 'paper' : 'papers'}
-            </p>
-            <Proof proof={gap.proof} withPdf={withPdf} />
-          </div>
-        </article>
-      ))}
+      <section aria-labelledby="authors-want">
+        <h2 id="authors-want">What the authors want studied next</h2>
+        <OpenQuestions comparison={comparison} isSaved={isSaved} onToggle={toggle} />
+      </section>
 
-      <OpenQuestions key={comparison.id} paperIds={papers.map((paper) => paper.id)} />
+      <section aria-labelledby="nobody-did">
+        <h2 id="nobody-did">
+          What {noneOf(papers.length)[0].toLowerCase() + noneOf(papers.length).slice(1)} did
+        </h2>
+        {gaps.length === 0 ? (
+          <p>
+            Nothing stands out. These papers have too little in common, or too much is unclear in
+            them. Add more papers on the same topic and compare again.
+          </p>
+        ) : (
+          <p className="facts">
+            Among the papers analysed, Episteme found none of these. A paper may still mention one.
+          </p>
+        )}
+        {gaps.slice(0, AT_FIRST).map(showGap)}
+        {gaps.length > AT_FIRST && (
+          <details className="more-gaps">
+            <summary>Show {gaps.length - AT_FIRST} more</summary>
+            {gaps.slice(AT_FIRST).map(showGap)}
+          </details>
+        )}
+      </section>
     </>
   )
 }
 
+/** Which gaps are in My papers. A gap is the same one if its title and its comparison are. */
+function useSavedGaps() {
+  const [saved, setSaved] = useState<SavedGap[]>([])
+  const [problem, setProblem] = useState('')
+
+  useEffect(() => {
+    let isOpen = true
+    listGaps()
+      .then((all) => isOpen && setSaved(all))
+      .catch((error: unknown) => isOpen && setProblem(explain(error)))
+    return () => {
+      isOpen = false
+    }
+  }, [])
+
+  const find = ({ title, comparison_id }: Gap) =>
+    saved.find((one) => one.title === title && one.comparison_id === comparison_id)
+
+  function toggle(gap: Gap) {
+    const old = find(gap)
+    const { title, why, question, comparison_id, kind, proof } = gap
+    setProblem('')
+    const work = old
+      ? forgetGap(old.id).then(() => setSaved((all) => all.filter((one) => one.id !== old.id)))
+      : saveGap({ title, why, question, comparison_id, kind, proof }).then((one) =>
+          setSaved((all) => [one, ...all]),
+        )
+    work.catch((error: unknown) => setProblem(explain(error)))
+  }
+
+  return { problem, toggle, isSaved: (gap: Gap) => find(gap) !== undefined }
+}
+
+type SaveProps = { title: string; isSaved: boolean; onClick: () => void }
+
+function SaveButton({ title, isSaved, onClick }: SaveProps) {
+  return (
+    <button
+      type="button"
+      className="save"
+      aria-pressed={isSaved}
+      aria-label={`Save for later: ${title}`}
+      onClick={onClick}
+    >
+      {isSaved ? 'Saved' : 'Save for later'}
+    </button>
+  )
+}
+
 /** Searches all of OpenAlex for a gap, only when the user asks, because searches are limited. */
-function LookOutside({ gap }: { gap: FoundGap }) {
+function LookOutside({ words, children }: { words: string | null; children: ReactNode }) {
   const [reply, setReply] = useState<SearchReply | null>(null)
   const [isBusy, setIsBusy] = useState(false)
   const [problem, setProblem] = useState('')
 
   function look() {
+    if (!words) return
     setIsBusy(true)
     setProblem('')
-    searchPapers({ ...EMPTY_FORM, words: gap.words }, 1)
+    searchPapers({ ...EMPTY_FORM, words }, 1)
       .then(setReply)
       .catch((error: unknown) => setProblem(explain(error)))
       .finally(() => setIsBusy(false))
@@ -165,38 +244,49 @@ function LookOutside({ gap }: { gap: FoundGap }) {
 
   const best = reply?.papers[0]
   return (
-    <div role="status">
-      {!reply && (
-        <button type="button" className="link" disabled={isBusy} onClick={look}>
-          {isBusy ? 'Looking…' : 'Has someone else done this? Look in all of OpenAlex'}
-        </button>
-      )}
-      {reply && !best && (
-        <p>
-          OpenAlex has no paper with all the words “{gap.words}”. Someone may still have written about
-          it in other words.
-        </p>
-      )}
-      {best && (
-        <p>
-          OpenAlex has {reply.total.toLocaleString('en')}{' '}
-          {reply.total === 1 ? 'paper' : 'papers'} with the words “{gap.words}”. Read this one
-          first: <a href={`#paper/${best.id}`}>{best.title}</a>
-          {best.year && ` (${best.year})`}.
-        </p>
-      )}
-      {problem && <p className="problem">{problem}</p>}
-    </div>
+    <>
+      <div className="row">
+        {children}
+        {words && !reply && (
+          <button type="button" className="link" disabled={isBusy} onClick={look}>
+            {isBusy ? 'Looking…' : `Search all papers for “${words}”`}
+          </button>
+        )}
+      </div>
+      <div role="status">
+        {reply && !best && (
+          <p>
+            OpenAlex has no paper with all the words “{words}”. Someone may still have written about
+            it in other words.
+          </p>
+        )}
+        {best && (
+          <p>
+            OpenAlex has {reply.total.toLocaleString('en')}{' '}
+            {reply.total === 1 ? 'paper' : 'papers'} with the words “{words}”. Read this one first:{' '}
+            <a href={`#paper/${best.id}`}>{best.title}</a>
+            {best.year && ` (${best.year})`}.
+          </p>
+        )}
+        {problem && <p className="problem">{problem}</p>}
+      </div>
+    </>
   )
 }
 
 type OpenQuestion = { paper: Paper; next: Answer; limits: Answer; isAbstract: boolean }
+type OpenQuestionsProps = {
+  comparison: Comparison
+  isSaved: (gap: Gap) => boolean
+  onToggle: (gap: Gap) => void
+}
 
 /** What the authors themselves call missing. This is stronger than anything that we count. */
-function OpenQuestions({ paperIds }: { paperIds: number[] }) {
+function OpenQuestions({ comparison, isSaved, onToggle }: OpenQuestionsProps) {
   const [found, setFound] = useState<OpenQuestion[] | null>(null)
+  const { papers, topics } = comparison.result
   // The list itself is new after every drawing, although its numbers are the same.
-  const ids = paperIds.join()
+  const ids = papers.map((paper) => paper.id).join()
 
   useEffect(() => {
     let isOpen = true
@@ -223,27 +313,50 @@ function OpenQuestions({ paperIds }: { paperIds: number[] }) {
     }
   }, [ids])
 
-  return (
-    <>
-      <h3 className="section-title">What the authors say is still missing</h3>
-      {!found && <p role="status">Loading…</p>}
-      {found?.length === 0 && <p>These papers have no profile any more.</p>}
-      {found?.map(({ paper, next, limits, isAbstract }) => (
-        <article key={paper.id} className="gap">
+  if (!found) return <p role="status">Loading…</p>
+  if (found.length === 0) return <p>These papers have no profile any more.</p>
+  return found.map(({ paper, next, limits, isAbstract }) => {
+    const places = topics.regions
+      .filter((region) => region.mentions.some((mention) => mention.paper_id === paper.id))
+      .map((region) => region.name)
+    const gap = toGap(comparison.id, paper, next, limits)
+    return (
+      <article key={paper.id} className="gap">
+        <h3>
+          <a href={`#paper/${paper.id}`}>{paper.title}</a>
+        </h3>
+        <p className="facts">{[paper.year, places.join(', ')].filter(Boolean).join(' · ')}</p>
+        <div className="gap-parts">
           <div>
-            <h4>
-              <a href={`#paper/${paper.id}`}>{paper.title}</a>
-            </h4>
-            <p className="facts">{paper.year}</p>
+            <h4>To study next</h4>
+            <AnswerText answer={next} paper={paper} isAbstract={isAbstract} />
           </div>
           <div>
-            <h5>To study next</h5>
-            <AnswerText answer={next} paper={paper} isAbstract={isAbstract} />
-            <h5>Limits of this study</h5>
+            <h4>What this study left out</h4>
             <AnswerText answer={limits} paper={paper} isAbstract={isAbstract} />
           </div>
-        </article>
-      ))}
-    </>
-  )
+        </div>
+        {gap && (
+          <div className="row">
+            <SaveButton title={gap.title} isSaved={isSaved(gap)} onClick={() => onToggle(gap)} />
+          </div>
+        )}
+      </article>
+    )
+  })
+}
+
+/** What to keep of one paper's open questions, or null if its authors name none. */
+function toGap(comparisonId: number, paper: Paper, next: Answer, limits: Answer): Gap | null {
+  const found = [next, limits].filter((answer) => answer.state === 'found')
+  if (found.length === 0) return null
+  const quotes = new Map(found.flatMap((one) => one.quotes).map((quote) => [quote.text, quote]))
+  return {
+    title: paper.title,
+    question: next.state === 'found' ? next.text : '',
+    why: limits.state === 'found' ? limits.text : '',
+    comparison_id: comparisonId,
+    kind: 'authors',
+    proof: [{ paper_id: paper.id, title: paper.title, quotes: [...quotes.values()] }],
+  }
 }

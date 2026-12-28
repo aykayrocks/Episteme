@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Problem, saveKey, type Service } from './api.ts'
+import { isKeySaved, Problem, saveKey, type Service } from './api.ts'
 
 const ABOUT: Record<Service, { name: string; page: string; why: ReactNode }> = {
   openalex: {
@@ -86,11 +86,64 @@ type Props = {
   takesFocus?: boolean
   /** True if the new key takes the place of an old one. */
   isChange?: boolean
+  /** Called for each key, when there may still be a question about the next one. */
+  onKey?: (service: Service) => void
+  /** Called when there is nothing more to ask. */
   onSaved: () => void
 }
 
-/** Asks for the user's own free key, only when they need it. */
-export function KeyForm({ service, takesFocus = false, isChange = false, onSaved }: Props) {
+/**
+ * Asks for the user's own free key, only when they need it. After a first Gemini key it offers a Groq
+ * key too, which helps when Gemini is slow.
+ */
+export function KeyForm({ service, takesFocus, isChange = false, onKey, onSaved }: Props) {
+  const [offersGroq, setOffersGroq] = useState(false)
+
+  async function finish() {
+    onKey?.(service)
+    // If we cannot tell, we do not ask.
+    const hasGroq = service !== 'gemini' || isChange || (await isKeySaved('groq').catch(() => true))
+    if (hasGroq) onSaved()
+    else setOffersGroq(true)
+  }
+
+  if (!offersGroq) {
+    return (
+      <OneKey
+        key={service}
+        service={service}
+        title={`${isChange ? 'Change your' : 'Add your free'} ${ABOUT[service].name} key`}
+        takesFocus={takesFocus}
+        onSaved={finish}
+      />
+    )
+  }
+  return (
+    <OneKey
+      key="groq-too"
+      service="groq"
+      title="Your Gemini key is added. Add a Groq key too?"
+      takesFocus
+      isOptional
+      onSaved={() => {
+        onKey?.('groq')
+        onSaved()
+      }}
+      onSkip={onSaved}
+    />
+  )
+}
+
+type OneKeyProps = {
+  service: Service
+  title: string
+  takesFocus?: boolean
+  isOptional?: boolean
+  onSaved: () => void | Promise<void>
+  onSkip?: () => void
+}
+
+function OneKey({ service, title, takesFocus, isOptional, onSaved, onSkip }: OneKeyProps) {
   const [key, setKey] = useState('')
   const [message, setMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
@@ -107,7 +160,7 @@ export function KeyForm({ service, takesFocus = false, isChange = false, onSaved
     setMessage('')
     try {
       await saveKey(service, key)
-      onSaved()
+      await onSaved()
     } catch (error) {
       setMessage(error instanceof Problem ? error.message : 'Something went wrong.')
       setIsSaving(false)
@@ -117,8 +170,13 @@ export function KeyForm({ service, takesFocus = false, isChange = false, onSaved
   return (
     <section className="panel" aria-labelledby={`${service}-key`}>
       <h2 ref={heading} id={`${service}-key`} tabIndex={-1}>
-        {isChange ? `Change your ${name} key` : `Add your free ${name} key`}
+        {title}
       </h2>
+      {isOptional && (
+        <p>
+          <strong>This one is optional.</strong> You can also add it later in Settings.
+        </p>
+      )}
       {why}
       <ol>
         <li>
@@ -150,6 +208,11 @@ export function KeyForm({ service, takesFocus = false, isChange = false, onSaved
         </p>
       )}
       <p className="facts">The key stays in this computer’s password store.</p>
+      {onSkip && (
+        <button type="button" onClick={onSkip}>
+          Not now
+        </button>
+      )}
     </section>
   )
 }

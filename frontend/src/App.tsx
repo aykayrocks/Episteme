@@ -47,7 +47,7 @@ const NAMES: Record<string, string> = {
   [MY_PAPERS]: 'My papers',
   [COMPARE]: 'Compare papers',
   [HISTORY]: 'History',
-  [GAPS]: 'Possible gaps',
+  [GAPS]: 'Research Gaps',
   [TRENDS]: 'Trends',
   [SETTINGS]: 'Settings',
   '#paper': 'One paper',
@@ -86,7 +86,8 @@ export function App() {
   const sidebar = useSidebar()
   const main = useRef<HTMLElement>(null)
   const pageName = isHome ? 'Home' : (NAMES[page.split('/')[0]] ?? '')
-  useNewPage(main, page, paper ? NAMES['#paper'] : pageName)
+  // Another comparison on the Gaps page is a choice in a menu, which must keep the focus.
+  useNewPage(main, isGaps ? GAPS : page, paper ? NAMES['#paper'] : pageName)
 
   return (
     <LibraryProvider>
@@ -123,8 +124,8 @@ export function App() {
             {page === HISTORY && <HistoryPage />}
             {citedBy && <CitedPapersPage key={citedBy} paperId={Number(citedBy)} />}
             {comparison && <ComparisonPage key={comparison} id={Number(comparison)} />}
-            {(isGaps || isTrends) && <GapTabs page={isGaps ? 'mine' : 'field'} />}
-            {isGaps && <GapsPage key={gapsOf} id={gapsOf ? Number(gapsOf) : null} />}
+            {(isGaps || page === TRENDS) && <GapTabs page={isGaps ? 'mine' : 'field'} />}
+            {isGaps && <GapsPage id={gapsOf ? Number(gapsOf) : null} />}
             {page === TRENDS && <TrendsPage />}
             {trendReport && <TrendReportPage key={trendReport} id={Number(trendReport)} />}
             {freePdfOf && <FreePdfPage key={freePdfOf} paperId={Number(freePdfOf)} />}

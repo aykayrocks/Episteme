@@ -71,6 +71,7 @@ beforeEach(() => {
     if (address === '/api/comparison-list') return Promise.resolve(Response.json([]))
     if (address === '/api/papers') return Promise.resolve(Response.json([current.paper]))
     if (address === '/api/collections') return Promise.resolve(Response.json([]))
+    if (address === '/api/keys/groq') return Promise.resolve(Response.json({ saved: false }))
     if (address === '/api/keys/gemini') {
       hasKey = true
       return Promise.resolve(Response.json({ saved: true }))
@@ -148,6 +149,8 @@ test('asks for the key at the first profile, then goes on by itself', async () =
   )
   fireEvent.change(keyBox, { target: { value: 'abc' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  // Episteme asks once about a Groq key too, before it goes on.
+  fireEvent.click(await screen.findByRole('button', { name: 'Not now' }))
 
   expect(await screen.findByText('Students kept a diary.')).toBeTruthy()
   expect(screen.queryByLabelText('Gemini key')).toBeNull()

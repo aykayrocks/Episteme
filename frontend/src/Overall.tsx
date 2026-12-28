@@ -73,7 +73,7 @@ function Sentence({ finding, withPdf }: { finding: Finding; withPdf: Set<number>
           <strong>{word.word}</strong>: {word.meaning}
         </p>
       )}
-      <Proof proof={proof} withPdf={withPdf} showsAll />
+      <Proof proof={proof} withPdf={withPdf} />
     </details>
   )
 }
