@@ -18,6 +18,7 @@ from episteme.manuscript import read_manuscript
 from episteme.models import Paper, now
 from episteme.paper_text import clean
 from episteme.pdf import pdf_path, read_pdf, text_path
+from episteme.people import person_of
 from episteme.search import PaperReply
 from episteme.sentences import Sentence, split_paper, split_text
 from episteme.uploads import MOST_PAGES
@@ -135,7 +136,7 @@ class ProfileReply(BaseModel):
 
 @router.get("/profile")
 def get_profile(paper_id: int, request: Request) -> ProfileReply:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         return _reply(_get_paper(session, paper_id))
 
 
@@ -150,7 +151,7 @@ def make_profile(paper_id: int, request: Request, save: bool = True) -> ProfileR
     except SourceError as error:
         raise explain(error) from error
     start = monotonic()
-    full_text.fetch(state.engine, state.pdf_folder, paper_id)
+    full_text.fetch(person_of(request), paper_id)
     fetched = monotonic()
     sentences, source = read_paper(request, paper_id)
     log.info(
@@ -171,7 +172,7 @@ def make_profile(paper_id: int, request: Request, save: bool = True) -> ProfileR
         )
     except (KeyError, TypeError, ValidationError) as error:
         raise explain(SourceError("Gemini gave no usable answer. Try again.")) from error
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)
         paper.profile = profile.model_dump()
         if save:
@@ -191,7 +192,7 @@ def ask_question(paper_id: int, new: NewQuestion, request: Request) -> ProfileRe
     except ValidationError as error:
         raise explain(SourceError("Gemini gave no usable answer. Try again.")) from error
     question = Question(text=new.text, answer=answer, source=source)
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)
         others = [one for one in paper.questions if one["text"] != new.text]
         paper.questions = [question.model_dump(), *others]
@@ -202,7 +203,7 @@ def ask_question(paper_id: int, new: NewQuestion, request: Request) -> ProfileRe
 
 @router.delete("/questions")
 def forget_question(paper_id: int, text: str, request: Request) -> ProfileReply:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)
         paper.questions = [one for one in paper.questions if one["text"] != text]
         session.commit()
@@ -228,8 +229,8 @@ def _reply(paper: Paper) -> ProfileReply:
 
 def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]:
     """Read the full text of a paper. Without one, or if it is a scan, the abstract has to do."""
-    folder: Path = request.app.state.pdf_folder
-    with Session(request.app.state.engine) as session:
+    folder: Path = person_of(request).pdf_folder
+    with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)
         abstract, file_hash = paper.abstract, paper.file_hash
     kind = "pdf"

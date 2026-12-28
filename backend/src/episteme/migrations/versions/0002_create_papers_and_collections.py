@@ -8,6 +8,9 @@ down_revision: str | None = "0001"
 branch_labels: str | None = None
 depends_on: str | None = None
 
+# Only SQLite knows this way to ignore capital letters. Update 0015 replaces it.
+NAME = sa.String(length=100).with_variant(sa.String(100, collation="NOCASE"), "sqlite")
+
 
 def upgrade() -> None:
     op.create_table(
@@ -33,7 +36,7 @@ def upgrade() -> None:
     op.create_table(
         "collections",
         sa.Column("id", sa.Integer(), primary_key=True),
-        sa.Column("name", sa.String(length=100, collation="NOCASE"), nullable=False, unique=True),
+        sa.Column("name", NAME, nullable=False, unique=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
     op.create_table(

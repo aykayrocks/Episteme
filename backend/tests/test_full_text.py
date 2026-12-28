@@ -11,8 +11,8 @@ from fake_gemini import FakeGemini
 from fake_internet import FakeInternet
 from fake_openalex import RECORDED, FakeOpenAlex
 from fastapi.testclient import TestClient
+from my_library import open_library
 from sqlalchemy import Engine
-from sqlalchemy.orm import Session
 from test_profile import METHOD, written
 from test_uploads import make_pdf, send
 
@@ -96,7 +96,7 @@ def test_an_old_profile_from_the_abstract_is_made_again(
     client: TestClient, engine: Engine, internet: FakeInternet, paper_id: int
 ) -> None:
     make_profile(client, paper_id)
-    with Session(engine) as session:
+    with open_library(engine) as session:
         paper = session.get_one(Paper, paper_id)
         paper.has_looked_online = False  # Older versions of Episteme never looked.
         session.commit()

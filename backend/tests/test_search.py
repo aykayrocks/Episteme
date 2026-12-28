@@ -10,8 +10,8 @@ import httpx2
 import pytest
 from fake_openalex import RECORDED, FakeOpenAlex
 from fastapi.testclient import TestClient
+from my_library import open_library
 from sqlalchemy import Engine, func, select, update
-from sqlalchemy.orm import Session
 
 from episteme.errors import LimitReached
 from episteme.models import Paper, SavedSearch, now
@@ -26,7 +26,7 @@ def test_finds_papers_and_keeps_them(client: TestClient, engine: Engine) -> None
     assert [paper["title"] for paper in reply["papers"]] == [
         work["title"] for work in RECORDED["results"]
     ]
-    with Session(engine) as session:
+    with open_library(engine) as session:
         assert session.scalar(select(func.count()).select_from(Paper)) == 3
 
 
@@ -44,14 +44,14 @@ def test_an_old_answer_is_fetched_again_without_storing_papers_twice(
     client: TestClient, engine: Engine, website: FakeOpenAlex
 ) -> None:
     client.get("/api/search", params={"q": "protein"})
-    with Session(engine) as session:
+    with open_library(engine) as session:
         session.execute(update(SavedSearch).values(fetched_at=now() - timedelta(days=2)))
         session.commit()
 
     client.get("/api/search", params={"q": "protein"})
 
     assert len(website.requests) == 2
-    with Session(engine) as session:
+    with open_library(engine) as session:
         assert session.scalar(select(func.count()).select_from(Paper)) == 3
 
 
@@ -59,7 +59,7 @@ def test_removes_old_papers_that_nobody_kept(
     client: TestClient, engine: Engine, website: FakeOpenAlex
 ) -> None:
     client.get("/api/search", params={"q": "protein"})
-    with Session(engine) as session:
+    with open_library(engine) as session:
         kept, *_unused = session.scalars(select(Paper).order_by(Paper.id))
         kept.keep()
         kept_id = kept.id
@@ -69,7 +69,7 @@ def test_removes_old_papers_that_nobody_kept(
     website.answer = lambda: httpx2.Response(200, json={"meta": {"count": 0}, "results": []})
     client.get("/api/search", params={"q": "something else"})
 
-    with Session(engine) as session:
+    with open_library(engine) as session:
         assert session.scalars(select(Paper.id)).all() == [kept_id]
 
 

@@ -8,13 +8,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from episteme.errors import refuse
 from episteme.models import Collection, Paper, now
 from episteme.pdf import delete_pdf
+from episteme.people import person_of
 from episteme.search import PaperReply, ReadingStatus
 
 router = APIRouter()
@@ -52,7 +53,7 @@ class Reading(BaseModel):
 @router.get("/api/papers")
 def list_papers(request: Request) -> list[PaperReply]:
     """List every paper the user keeps, newest first. Each one names its collections."""
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         papers = session.scalars(
             select(Paper)
             .where(Paper.bookmarked_at.is_not(None))
@@ -64,7 +65,7 @@ def list_papers(request: Request) -> list[PaperReply]:
 
 @router.put("/api/papers/{paper_id}/saved")
 def save_paper(paper_id: int, request: Request) -> PaperReply:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get(session, Paper, paper_id)
         paper.keep()
         session.commit()
@@ -77,8 +78,8 @@ def remove_paper(paper_id: int, request: Request) -> PaperReply:
 
     If it is on the comparison list, that list still needs its PDF and its profile.
     """
-    folder: Path = request.app.state.pdf_folder
-    with Session(request.app.state.engine) as session:
+    folder: Path = person_of(request).pdf_folder
+    with person_of(request).session() as session:
         paper = _get(session, Paper, paper_id)
         file_hash = None if paper.is_listed else paper.file_hash
         paper.bookmarked_at = None
@@ -97,7 +98,7 @@ def remove_paper(paper_id: int, request: Request) -> PaperReply:
 @router.post("/api/papers/{paper_id}/notes", status_code=201)
 def add_note(paper_id: int, form: NoteForm, request: Request) -> PaperReply:
     """Add a note of the user's own. It never replaces another one."""
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get(session, Paper, paper_id)
         number = max((note["id"] for note in paper.notes), default=0) + 1
         note = {"id": number, "text": form.text, "written_at": now().isoformat()}
@@ -110,7 +111,7 @@ def add_note(paper_id: int, form: NoteForm, request: Request) -> PaperReply:
 @router.put("/api/papers/{paper_id}/notes/{note_id}")
 def change_note(paper_id: int, note_id: int, form: NoteForm, request: Request) -> PaperReply:
     """Change the words of one note. It keeps its date and its place."""
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get(session, Paper, paper_id)
         if all(note["id"] != note_id for note in paper.notes):
             raise refuse(404, "not_found", "This note no longer exists. Reload the page.")
@@ -123,7 +124,7 @@ def change_note(paper_id: int, note_id: int, form: NoteForm, request: Request) -
 
 @router.delete("/api/papers/{paper_id}/notes/{note_id}")
 def delete_note(paper_id: int, note_id: int, request: Request) -> PaperReply:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get(session, Paper, paper_id)
         paper.notes = [note for note in paper.notes if note["id"] != note_id]
         session.commit()
@@ -133,7 +134,7 @@ def delete_note(paper_id: int, note_id: int, request: Request) -> PaperReply:
 @router.put("/api/papers/{paper_id}/tags")
 def set_tags(paper_id: int, form: Tags, request: Request) -> PaperReply:
     """Replace the tags of a paper. A tag exists as long as a paper has it."""
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get(session, Paper, paper_id)
         # "NLP" and "nlp" are one tag. The spelling that the user chose first stays.
         spellings: dict[str, str] = {}
@@ -152,7 +153,7 @@ def set_tags(paper_id: int, form: Tags, request: Request) -> PaperReply:
 @router.put("/api/papers/{paper_id}/reading")
 def set_reading(paper_id: int, reading: Reading, request: Request) -> PaperReply:
     """Put a paper on the reading list, or say that the user is reading or has finished it."""
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get(session, Paper, paper_id)
         if reading.status != paper.reading_status:
             paper.reading_since = now() if reading.status else None
@@ -165,7 +166,7 @@ def set_reading(paper_id: int, reading: Reading, request: Request) -> PaperReply
 @router.put("/api/papers/{paper_id}/saved-method")
 def save_method(paper_id: int, request: Request) -> PaperReply:
     """Keep a copy of the methodology. It stays as it is, even if the profile is made again."""
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get(session, Paper, paper_id)
         method = (paper.profile or {}).get("answers", {}).get("methodology")
         if method is None or method["state"] != "found":
@@ -178,7 +179,7 @@ def save_method(paper_id: int, request: Request) -> PaperReply:
 
 @router.delete("/api/papers/{paper_id}/saved-method")
 def forget_method(paper_id: int, request: Request) -> PaperReply:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get(session, Paper, paper_id)
         paper.saved_method = None
         session.commit()
@@ -187,14 +188,14 @@ def forget_method(paper_id: int, request: Request) -> PaperReply:
 
 @router.get("/api/collections")
 def list_collections(request: Request) -> list[CollectionReply]:
-    with Session(request.app.state.engine) as session:
-        collections = session.scalars(select(Collection).order_by(Collection.name))
+    with person_of(request).session() as session:
+        collections = session.scalars(select(Collection).order_by(func.lower(Collection.name)))
         return [CollectionReply.model_validate(collection) for collection in collections]
 
 
 @router.post("/api/collections", status_code=201)
 def create_collection(form: CollectionForm, request: Request) -> CollectionReply:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         collection = Collection(name=form.name, description=form.description or None)
         session.add(collection)
         _commit_name(session, form.name)
@@ -205,7 +206,7 @@ def create_collection(form: CollectionForm, request: Request) -> CollectionReply
 def change_collection(
     collection_id: int, form: CollectionForm, request: Request
 ) -> CollectionReply:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         collection = _get(session, Collection, collection_id)
         collection.name = form.name
         collection.description = form.description or None
@@ -216,14 +217,14 @@ def change_collection(
 @router.delete("/api/collections/{collection_id}", status_code=204)
 def delete_collection(collection_id: int, request: Request) -> None:
     """Delete the collection. Its papers stay in the user's list."""
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         session.delete(_get(session, Collection, collection_id))
         session.commit()
 
 
 @router.put("/api/collections/{collection_id}/papers/{paper_id}")
 def add_to_collection(collection_id: int, paper_id: int, request: Request) -> PaperReply:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get(session, Paper, paper_id)
         collection = _get(session, Collection, collection_id)
         if collection not in paper.collections:
@@ -236,7 +237,7 @@ def add_to_collection(collection_id: int, paper_id: int, request: Request) -> Pa
 @router.delete("/api/collections/{collection_id}/papers/{paper_id}")
 def take_from_collection(collection_id: int, paper_id: int, request: Request) -> PaperReply:
     """Take the paper out of one collection. The user still keeps it."""
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get(session, Paper, paper_id)
         paper.collections = [one for one in paper.collections if one.id != collection_id]
         session.commit()

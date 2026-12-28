@@ -7,12 +7,12 @@ share in an early period can be compared with a share in a late one. This uses n
 
 import math
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from itertools import combinations
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Request
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session, defer
 
@@ -20,6 +20,7 @@ from episteme.errors import SourceError, explain, refuse
 from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import TrendReport, now
 from episteme.openalex import OpenAlex, Topic, TopicPaper
+from episteme.people import person_of
 from episteme.trends_check import Check, Checker
 from episteme.trends_count import Found, PlaceFinder, Reader, Thing, find_names, simplify
 from episteme.trends_ideas import (
@@ -130,8 +131,7 @@ class ReportLine(BaseModel):
     words: str
     field: int | None
     years: int
-    # SQLite forgets that our times are in UTC.
-    made_at: Annotated[datetime, AfterValidator(lambda time: time.replace(tzinfo=UTC))]
+    made_at: datetime
 
 
 class ReportReply(ReportLine):
@@ -146,7 +146,7 @@ class NewReport(BaseModel):
 
 @router.get("")
 def list_reports(request: Request) -> list[ReportLine]:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         found = session.scalars(
             select(TrendReport)
             .order_by(TrendReport.made_at.desc())
@@ -157,7 +157,7 @@ def list_reports(request: Request) -> list[ReportLine]:
 
 @router.get("/{report_id}")
 def get_report(report_id: int, request: Request) -> ReportReply:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         report = session.get(TrendReport, report_id)
         if report is None:
             raise refuse(404, "not_found", "This report no longer exists.")
@@ -166,7 +166,7 @@ def get_report(report_id: int, request: Request) -> ReportReply:
 
 @router.delete("/{report_id}", status_code=204)
 def delete_report(report_id: int, request: Request) -> None:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         if report := session.get(TrendReport, report_id):
             session.delete(report)
             session.commit()
@@ -185,11 +185,10 @@ def make_report(new: NewReport, request: Request) -> ReportReply:
     if not simplify(words).strip():
         raise refuse(422, "not_a_topic", "Type a topic in words.")
 
-    engine = request.app.state.engine
-    with Session(engine) as session:
+    with person_of(request).session() as session:
         for old in _same_reports(session, words, new):
             is_checked = old.result.get("ideas_dropped") is not None
-            if is_checked and old.made_at.replace(tzinfo=UTC) > now() - KEEP_FOR:
+            if is_checked and old.made_at > now() - KEEP_FOR:
                 return ReportReply.model_validate(old)
 
     last = date.today().year
@@ -198,7 +197,7 @@ def make_report(new: NewReport, request: Request) -> ReportReply:
         result = explore(request.app.state.openalex, topic)
     except SourceError as error:
         raise explain(error) from error
-    with Session(engine) as session:
+    with person_of(request).session() as session:
         # Replace the old report about this topic, and keep its address.
         report = next(iter(_same_reports(session, words, new)), None)
         if report is None:

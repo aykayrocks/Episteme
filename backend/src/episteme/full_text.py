@@ -13,21 +13,20 @@ import hashlib
 import logging
 import re
 from collections.abc import Iterator
-from pathlib import Path
 from time import monotonic
 from urllib.parse import urlsplit
 
 import httpx2
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
-from sqlalchemy import Engine, select
-from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 from episteme.errors import SourceError, refuse
 from episteme.manuscript import read_manuscript
 from episteme.models import Paper
 from episteme.openalex import OpenAlex
 from episteme.pdf import is_about, letters, read_clues
+from episteme.people import Person, person_of
 from episteme.uploads import LARGEST_PDF, save_file
 
 MOST_COPIES = 4
@@ -56,7 +55,7 @@ class FreePdfReply(BaseModel):
 @router.get("/api/papers/{paper_id}/free-pdf")
 def find_free_pdf(paper_id: int, request: Request) -> FreePdfReply:
     full_text: FullText = request.app.state.full_text
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = session.get(Paper, paper_id)
         if paper is None:
             raise refuse(404, "not_found", "This paper no longer exists. Search for it again.")
@@ -83,10 +82,10 @@ class FullText:
     def close(self) -> None:
         self._client.close()
 
-    def fetch(self, engine: Engine, folder: Path, paper_id: int) -> None:
+    def fetch(self, person: Person, paper_id: int) -> None:
         """Download the free copy of a paper that has no PDF yet, or remember that we got none."""
         # Downloading can take a minute, so the database must not stay open in the meantime.
-        with Session(engine) as session:
+        with person.session() as session:
             paper = session.get(Paper, paper_id)
             if paper is None or paper.full_text not in {"online", "refused"}:
                 return
@@ -95,7 +94,7 @@ class FullText:
         content = self._find(openalex_id, title, known)
 
         file_hash = hashlib.sha256(content).hexdigest() if content else None
-        with Session(engine) as session:
+        with person.session() as session:
             paper = session.get(Paper, paper_id)
             # The user may have removed the paper or uploaded a PDF while we were busy.
             if paper is None or paper.file_hash:
@@ -104,7 +103,7 @@ class FullText:
             if content is None or file_hash is None or is_taken:
                 paper.has_looked_online = True
             else:
-                save_file(folder, file_hash, content)
+                save_file(person.pdf_folder, file_hash, content)
                 paper.file_hash = file_hash
                 is_pdf = b"%PDF-" in content[:1024]
                 paper.file_name = f"{openalex_id}.pdf" if is_pdf else None

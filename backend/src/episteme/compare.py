@@ -6,15 +6,14 @@ same thing. We check that each paper really has those words, and we do the count
 
 import re
 import unicodedata
-from datetime import UTC, datetime
+from datetime import datetime
 from itertools import accumulate
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from episteme.answers import Quote
 from episteme.compare_list import MOST_PAPERS
@@ -22,6 +21,7 @@ from episteme.errors import SourceError, explain, refuse
 from episteme.gemini import Gemini
 from episteme.models import Comparison, Paper
 from episteme.pdf import letters
+from episteme.people import person_of
 from episteme.profile import Profile, read_paper
 from episteme.search import remove_unused_papers
 from episteme.sections import FRONT
@@ -140,8 +140,7 @@ class ComparisonReply(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    # SQLite forgets that our times are in UTC. Without it, a browser shows the wrong day.
-    made_at: Annotated[datetime, AfterValidator(lambda time: time.replace(tzinfo=UTC))]
+    made_at: datetime
     result: Result
 
 
@@ -151,7 +150,7 @@ class NewComparison(BaseModel):
 
 @router.get("")
 def list_comparisons(request: Request) -> list[ComparisonReply]:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         found = session.scalars(select(Comparison).order_by(Comparison.id.desc()))
         replies = [ComparisonReply.model_validate(one) for one in found]
         with_pdf = set(session.scalars(select(Paper.id).where(Paper.file_name.is_not(None))))
@@ -166,7 +165,7 @@ def compare(new: NewComparison, request: Request) -> ComparisonReply:
     """Compare papers that already have a profile. This takes one Gemini request."""
     papers: list[ComparedPaper] = []
     profiles: list[Profile] = []
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         for id_ in dict.fromkeys(new.paper_ids):
             paper = session.get(Paper, id_)
             if paper is None or not paper.has_profile:
@@ -201,7 +200,7 @@ def compare(new: NewComparison, request: Request) -> ComparisonReply:
     _look_in_papers([one for one in mentions if not one.is_exact], request)
 
     result = Result(papers=papers, topics=topics, model=model)
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         comparison = Comparison(result=result.model_dump())
         session.add(comparison)
         session.commit()
@@ -210,8 +209,8 @@ def compare(new: NewComparison, request: Request) -> ComparisonReply:
 
 @router.delete("/{comparison_id}", status_code=204)
 def delete_comparison(comparison_id: int, request: Request) -> None:
-    folder: Path = request.app.state.pdf_folder
-    with Session(request.app.state.engine) as session:
+    folder: Path = person_of(request).pdf_folder
+    with person_of(request).session() as session:
         if comparison := session.get(Comparison, comparison_id):
             session.delete(comparison)
             # Some papers may have stayed only because of this comparison.

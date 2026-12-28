@@ -1,4 +1,8 @@
-"""Opening the database file and keeping its structure up to date."""
+"""Opening the database and keeping its structure up to date.
+
+On someone's own computer, the database is a SQLite file. The website uses PostgreSQL, which is made
+for many people at once.
+"""
 
 from pathlib import Path
 
@@ -10,8 +14,25 @@ from sqlalchemy.engine.interfaces import DBAPIConnection
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 
 
-def create_database_engine(path: Path) -> Engine:
-    """Create the engine, the object that opens connections to the database file.
+def create_database_engine(place: Path | URL) -> Engine:
+    """Create the engine, the object that opens connections to the database."""
+    if isinstance(place, URL):
+        return _create_postgres_engine(place)
+    return _create_file_engine(place)
+
+
+def _create_postgres_engine(address: URL) -> Engine:
+    return create_engine(
+        address.set(drivername="postgresql+psycopg"),
+        # The database sleeps when nobody visits. Then an old connection is dead, so check it first.
+        pool_pre_ping=True,
+        # Neon shares its connections between programs, so nothing may be prepared on one of them.
+        connect_args={"prepare_threshold": None},
+    )
+
+
+def _create_file_engine(path: Path) -> Engine:
+    """Open a SQLite file.
 
     NullPool closes the file after each use. Opening a local file is fast, and Windows
     does not let a user copy, move or delete a file that a program still holds open.

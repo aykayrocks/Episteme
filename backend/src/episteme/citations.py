@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from episteme.errors import SourceError
 from episteme.models import Paper
 from episteme.openalex import MOST_IDS, OpenAlex
+from episteme.people import person_of
 
 # What each format calls the kinds of paper that OpenAlex knows. Every other kind is "other".
 BIBTEX_KINDS = {
@@ -85,7 +86,7 @@ class CitationReply(BaseModel):
 @router.post("/api/citations")
 def cite(form: CitationForm, request: Request) -> CitationReply:
     """Write the citations. This changes nothing that the user can see."""
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         found = session.scalars(select(Paper).where(Paper.id.in_(form.paper_ids)))
         by_id = {paper.id: paper for paper in found}
         papers = [by_id[id_] for id_ in dict.fromkeys(form.paper_ids) if id_ in by_id]
