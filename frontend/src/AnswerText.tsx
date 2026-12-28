@@ -1,5 +1,6 @@
 import { UNREADABLE, type Answer, type Paper, type Quote } from './api.ts'
 import { ExplainedText, type Word } from './ExplainedText.tsx'
+import { usePdfAddress } from './pdfs.ts'
 import { placeOf } from './quotePlace.ts'
 
 type Props = {
@@ -60,11 +61,12 @@ export function Quotes({ quotes, pdfOf }: QuotesProps) {
 type PlaceProps = { page: number | null; section: string; pdfOf: number | null }
 
 function QuotePlace({ page, section, pdfOf }: PlaceProps) {
+  const pdfAddress = usePdfAddress()
   const { place, section: inSection } = placeOf({ page, section })
   return (
     <>
       {pdfOf && page !== null ? (
-        <a href={`/api/uploads/${pdfOf}/pdf#page=${page}`} target="_blank" rel="noreferrer">
+        <a href={pdfAddress(pdfOf, page)} target="_blank" rel="noreferrer">
           {place}
         </a>
       ) : (

@@ -8,7 +8,6 @@ import re
 import unicodedata
 from datetime import datetime
 from itertools import accumulate
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request
@@ -209,12 +208,12 @@ def compare(new: NewComparison, request: Request) -> ComparisonReply:
 
 @router.delete("/{comparison_id}", status_code=204)
 def delete_comparison(comparison_id: int, request: Request) -> None:
-    folder: Path = person_of(request).pdf_folder
+    shelf = person_of(request).shelf
     with person_of(request).session() as session:
         if comparison := session.get(Comparison, comparison_id):
             session.delete(comparison)
             # Some papers may have stayed only because of this comparison.
-            remove_unused_papers(session, folder)
+            remove_unused_papers(session, shelf)
 
 
 def count(topic: str, drafts: list[DraftItem], profiles: list[Profile]) -> list[Item]:

@@ -8,6 +8,7 @@ from typing import Any
 import httpx2
 import pytest
 from cryptography.fernet import Fernet
+from fake_drive import FakeDrive
 from fake_europepmc import FakeEuropePMC
 from fake_gemini import FakeGemini
 from fake_google import CLIENT_ID, CLIENT_SECRET, FakeGoogle
@@ -17,10 +18,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select, update
 from sqlalchemy.orm import Session
 from test_profile import SLEEP_PDF
-from test_uploads import make_pdf, send
+from test_uploads import make_pdf
 
 from episteme.app import create_app
 from episteme.config import read_website
+from episteme.drive import Drive
 from episteme.europepmc import EuropePMC
 from episteme.full_text import FullText
 from episteme.gemini import Gemini
@@ -46,6 +48,11 @@ def account_google() -> FakeGoogle:
 
 
 @pytest.fixture
+def drive() -> FakeDrive:
+    return FakeDrive()
+
+
+@pytest.fixture
 def new_browser(
     engine: Engine,
     tmp_path: Path,
@@ -54,6 +61,7 @@ def new_browser(
     europepmc: FakeEuropePMC,
     internet: FakeInternet,
     account_google: FakeGoogle,
+    drive: FakeDrive,
     monkeypatch: pytest.MonkeyPatch,
 ) -> NewBrowser:
     """Open the website in one more browser, with no cookies yet."""
@@ -63,6 +71,7 @@ def new_browser(
     lock = Lock(Fernet.generate_key().decode())
     keys = BrowserKeys(lock)
     openalex = OpenAlex(lambda: keys.read_key("openalex"), transport=httpx2.MockTransport(website))
+    identity = Google(CLIENT_ID, CLIENT_SECRET, transport=httpx2.MockTransport(account_google))
     app = create_app(
         engine,
         tmp_path / "pdfs",
@@ -72,8 +81,10 @@ def new_browser(
         europepmc=EuropePMC(transport=httpx2.MockTransport(europepmc)),
         website=Website(
             ADDRESS,
-            Google(CLIENT_ID, CLIENT_SECRET, transport=httpx2.MockTransport(account_google)),
+            identity,
             lock,
+            Drive(identity, lock, transport=httpx2.MockTransport(drive)),
+            "picker-key",
         ),
     )
     return lambda: TestClient(app, base_url=ADDRESS, follow_redirects=False)
@@ -102,6 +113,15 @@ def search(browser: TestClient) -> list[int]:
     return [one["id"] for one in papers]
 
 
+def add_from_drive(
+    browser: TestClient, drive: FakeDrive, content: bytes, **options: Any
+) -> httpx2.Response:
+    """Pick a PDF from the Drive of whoever is signed in."""
+    owner = browser.post("/api/drive/pass").json()["token"].removeprefix("pass-of-")
+    file = drive.add(owner, content, "draft.pdf")
+    return browser.post("/api/drive/uploads", json={"drive_id": file, **options})
+
+
 def count_users(engine: Engine) -> int:
     """Without the user of a copy on someone's own computer."""
     with Session(engine) as session:
@@ -112,7 +132,7 @@ def count_users(engine: Engine) -> int:
 def test_a_new_person_signs_in_and_out(browser: TestClient, account_google: FakeGoogle) -> None:
     assert browser.get("/api/account").json()["is_signed_in"] is False
 
-    assert sign_in(browser, account_google, back="#compare") == "#compare"
+    assert sign_in(browser, account_google, back="#pdf/12/3") == "#pdf/12/3"
 
     assert browser.get("/api/account").json() == {
         "is_online": True,
@@ -333,7 +353,11 @@ def test_libraries_of_old_visitors_are_deleted(new_browser: NewBrowser, engine: 
 
 
 def test_each_person_uses_only_their_own_key(
-    browser: TestClient, new_browser: NewBrowser, account_google: FakeGoogle, google: FakeGemini
+    browser: TestClient,
+    new_browser: NewBrowser,
+    account_google: FakeGoogle,
+    google: FakeGemini,
+    drive: FakeDrive,
 ) -> None:
     sign_in(browser, account_google)
     ben = new_browser()
@@ -343,7 +367,9 @@ def test_each_person_uses_only_their_own_key(
     assert browser.get("/api/keys/gemini").json() == {"saved": True}
     assert ben.get("/api/keys/gemini").json() == {"saved": False}
 
-    papers = {one: send(one, SLEEP_PDF).json()["paper"]["id"] for one in (browser, ben)}
+    papers = {
+        one: add_from_drive(one, drive, SLEEP_PDF).json()["paper"]["id"] for one in (browser, ben)
+    }
     google.requests.clear()
     refused = ben.post(f"/api/papers/{papers[ben]}/profile")
     assert refused.json()["detail"]["code"] == "key_missing"
@@ -420,6 +446,7 @@ def test_deleting_the_account_deletes_everything(
     browser: TestClient,
     new_browser: NewBrowser,
     account_google: FakeGoogle,
+    drive: FakeDrive,
     engine: Engine,
     tmp_path: Path,
 ) -> None:
@@ -429,15 +456,15 @@ def test_deleting_the_account_deletes_everything(
     sign_in(phone, account_google)
     phone.put("/api/keys/gemini", json={"key": "key-of-ann"})
     for one in (browser, ben):
-        send(one, make_pdf("Draft"), "draft.pdf")
-    assert len(list((tmp_path / "pdfs").rglob("*.pdf"))) == 2
+        add_from_drive(one, drive, make_pdf("Draft"))
     old_cookies = dict(browser.cookies)
 
     assert browser.delete("/api/account").json() == {"is_google_done": True}
 
     assert account_google.taken_back == ["drive-of-g-ann"]
     assert count_users(engine) == 1
-    assert len(list((tmp_path / "pdfs").rglob("*.pdf"))) == 1
+    assert len(drive.pdfs("g-ann")) == 1  # That file is hers.
+    assert not (tmp_path / "pdfs").exists()
     assert len(ben.get("/api/papers").json()) == 1
     assert not dict(browser.cookies)
     # Neither another device nor a copy of the cookie gets back in.
@@ -484,6 +511,7 @@ def test_the_website_needs_all_its_settings(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("EPISTEME_ADDRESS", f"{ADDRESS}/")
     monkeypatch.setenv("EPISTEME_GOOGLE_ID", "id")
     monkeypatch.setenv("EPISTEME_GOOGLE_SECRET", "do-not-show")
+    monkeypatch.setenv("EPISTEME_GOOGLE_KEY", "picker-key")
     with pytest.raises(ValueError, match="EPISTEME_LOCK"):
         read_website()
     monkeypatch.setenv("EPISTEME_LOCK", "too-short")

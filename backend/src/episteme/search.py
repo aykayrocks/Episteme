@@ -6,7 +6,6 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta
-from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -17,6 +16,7 @@ from sqlalchemy.orm import Session
 from episteme.answers import Answer
 from episteme.errors import SourceError, explain, refuse
 from episteme.europepmc import EuropePMC
+from episteme.files import Shelf
 from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import Comparison, Paper, SavedSearch, now
 from episteme.openalex import (
@@ -33,7 +33,6 @@ from episteme.openalex import (
     Source,
     standard_words,
 )
-from episteme.pdf import delete_pdf
 from episteme.people import person_of
 
 KEEP_SEARCHES_FOR = timedelta(days=1)
@@ -121,14 +120,14 @@ def search(
 
     openalex: OpenAlex = request.app.state.openalex
     europepmc: EuropePMC = request.app.state.europepmc
-    folder: Path = person_of(request).pdf_folder
+    shelf = person_of(request).shelf
     # In a fixed order, so that the same choice is the same search.
     sources = tuple(sorted(set(source or [])))
     with person_of(request).session() as session:
         if isinstance(wanted, Identifier):
             total, papers = _remember(
                 session,
-                folder,
+                shelf,
                 europepmc,
                 f"{wanted.kind}:{wanted.value}",
                 lambda: _look_up(openalex, wanted),
@@ -143,7 +142,7 @@ def search(
                 is_free=has_pdf,
                 has_abstract=has_abstract,
             )
-            _, closest = _search_meaning(session, folder, europepmc, openalex, meaning)
+            _, closest = _search_meaning(session, shelf, europepmc, openalex, meaning)
             fitting = _choose(
                 closest, sort, author=author, field=field, has_pdf=has_pdf, sources=sources
             )
@@ -170,12 +169,12 @@ def search(
                 # These orders look in titles only, because an abstract often names the words in
                 # passing. If that finds less than one page, the abstracts are worth it.
                 in_titles, _ = _search_words(
-                    session, folder, europepmc, openalex, replace(details, page=1)
+                    session, shelf, europepmc, openalex, replace(details, page=1)
                 )
                 if in_titles < PAGE_SIZE:
                     details = replace(details, in_abstracts=True)
             in_abstracts = details.in_abstracts
-            total, papers = _search_words(session, folder, europepmc, openalex, details)
+            total, papers = _search_words(session, shelf, europepmc, openalex, details)
             has_more = page < LAST_PAGE and page * PAGE_SIZE < total
         return SearchReply(
             found_by="link" if isinstance(wanted, Identifier) else "words",
@@ -191,7 +190,7 @@ def list_references(paper_id: int, request: Request) -> list[PaperReply]:
     """List the papers that this paper cites, as far as OpenAlex knows them."""
     openalex: OpenAlex = request.app.state.openalex
     europepmc: EuropePMC = request.app.state.europepmc
-    folder: Path = person_of(request).pdf_folder
+    shelf = person_of(request).shelf
     with person_of(request).session() as session:
         paper = session.get(Paper, paper_id)
         if paper is None:
@@ -201,7 +200,7 @@ def list_references(paper_id: int, request: Request) -> list[PaperReply]:
             return []
         name = f"references:{id_}"
         _, papers = _remember(
-            session, folder, europepmc, name, lambda: openalex.find_references(id_)
+            session, shelf, europepmc, name, lambda: openalex.find_references(id_)
         )
         return [PaperReply.model_validate(one) for one in papers]
 
@@ -230,22 +229,22 @@ def find_missing_fields(request: Request) -> None:
 
 
 def _search_words(
-    session: Session, folder: Path, europepmc: EuropePMC, openalex: OpenAlex, details: SearchRequest
+    session: Session, shelf: Shelf, europepmc: EuropePMC, openalex: OpenAlex, details: SearchRequest
 ) -> tuple[int, list[Paper]]:
     name = json.dumps(asdict(details) | {"words": standard_words(details.words)}, sort_keys=True)
-    return _remember(session, folder, europepmc, name, lambda: openalex.search(details))
+    return _remember(session, shelf, europepmc, name, lambda: openalex.search(details))
 
 
 def _search_meaning(
     session: Session,
-    folder: Path,
+    shelf: Shelf,
     europepmc: EuropePMC,
     openalex: OpenAlex,
     meaning: MeaningRequest,
 ) -> tuple[int, list[Paper]]:
     details = asdict(meaning) | {"text": meaning.text.lower(), "by": "meaning"}
     name = json.dumps(details, sort_keys=True)
-    return _remember(session, folder, europepmc, name, lambda: openalex.search_by_meaning(meaning))
+    return _remember(session, shelf, europepmc, name, lambda: openalex.search_by_meaning(meaning))
 
 
 def _choose(
@@ -301,7 +300,7 @@ def _look_up(openalex: OpenAlex, identifier: Identifier) -> SearchResult:
 
 
 def _remember(
-    session: Session, folder: Path, europepmc: EuropePMC, name: str, ask: Callable[[], SearchResult]
+    session: Session, shelf: Shelf, europepmc: EuropePMC, name: str, ask: Callable[[], SearchResult]
 ) -> tuple[int, list[Paper]]:
     """Return the saved answer from the last day, or ask OpenAlex and save what it says.
 
@@ -331,11 +330,11 @@ def _remember(
     session.add(
         SavedSearch(request=name, total=result.total, paper_ids=[paper.id for paper in papers])
     )
-    remove_unused_papers(session, folder)
+    remove_unused_papers(session, shelf)
     return result.total, papers
 
 
-def remove_unused_papers(session: Session, folder: Path) -> None:
+def remove_unused_papers(session: Session, shelf: Shelf) -> None:
     """Commit, and delete papers and PDFs that nothing needs, so the disk does not fill up.
 
     A paper stays if the user saved it, if it is on the comparison list, if a comparison is about it
@@ -361,7 +360,7 @@ def remove_unused_papers(session: Session, folder: Path) -> None:
             paper.questions = []
     session.commit()
     for file_hash in files:
-        delete_pdf(folder, file_hash)
+        shelf.forget(file_hash)
 
 
 def save_papers(session: Session, records: list[PaperRecord]) -> list[Paper]:

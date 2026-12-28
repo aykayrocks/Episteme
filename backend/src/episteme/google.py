@@ -13,6 +13,8 @@ from urllib.parse import urlencode
 
 import httpx2
 
+from episteme.errors import NoDrive, SourceError
+
 SIGN_IN = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKENS = "https://oauth2.googleapis.com/token"
 REVOKE = "https://oauth2.googleapis.com/revoke"
@@ -108,6 +110,30 @@ class Google:
         except (httpx2.HTTPError, ValueError, KeyError, TypeError) as error:
             # Only the kind of error. Its text could hold the code or a permission.
             raise SignInFailed(type(error).__name__) from None
+
+    @property
+    def project(self) -> str:
+        """The number of our project at Google. A client ID starts with it."""
+        return self._id.split("-")[0]
+
+    def renew(self, permission: str) -> str:
+        """Get a pass that opens the person's files in Drive for an hour."""
+        form = {
+            "client_id": self._id,
+            "client_secret": self._secret,
+            "refresh_token": permission,
+            "grant_type": "refresh_token",
+        }
+        try:
+            response = self._client.post(TOKENS, data=form)
+            reply = response.json()
+            if response.status_code == 400 and reply.get("error") == "invalid_grant":
+                raise NoDrive
+            return str(reply["access_token"])
+        except (httpx2.HTTPError, ValueError, KeyError, TypeError) as error:
+            # Only the kind of error. Its text could hold the permission.
+            kind = type(error).__name__
+            raise SourceError(f"Google gave no usable answer ({kind}). Try again.") from None
 
     def take_back(self, permission: str) -> bool:
         """Tell Google that Episteme no longer needs any permission. False if that failed."""

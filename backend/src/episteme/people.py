@@ -13,6 +13,9 @@ from fastapi import Request
 from sqlalchemy import Engine, event, func, select
 from sqlalchemy.orm import ORMExecuteState, Session, with_loader_criteria
 
+from episteme.drive import Drive, OpenDrive
+from episteme.errors import NoDrive
+from episteme.files import DriveShelf, FolderShelf, Shelf
 from episteme.models import LOCAL_USER, Owned
 
 
@@ -22,6 +25,8 @@ class Person:
     engine: Engine
     # The folder for everybody's files.
     folder: Path
+    # Only on the website, where each person's files are in their own Google Drive.
+    drive: Drive | None = None
 
     @property
     def pdf_folder(self) -> Path:
@@ -30,6 +35,16 @@ class Person:
         The user of this computer keeps the main folder, where their files have always been.
         """
         return self.folder if self.id == LOCAL_USER else self.folder / str(self.id)
+
+    @property
+    def shelf(self) -> Shelf:
+        return DriveShelf(self) if self.drive else FolderShelf(self.pdf_folder)
+
+    def open_drive(self) -> OpenDrive:
+        """Raises SourceError if Google does not let us in."""
+        if self.drive is None:
+            raise NoDrive
+        return self.drive.open(self.engine, self.id)
 
     def session(self) -> Session:
         session = Session(self.engine)
@@ -68,4 +83,5 @@ class Person:
 def person_of(request: Request) -> Person:
     """The person who sent this request. app.py decides who that is."""
     state = request.app.state
-    return Person(state.who(request), state.engine, state.pdf_folder)
+    drive = state.website.drive if state.website else None
+    return Person(state.who(request), state.engine, state.pdf_folder, drive)

@@ -1,11 +1,11 @@
 """Keeping the user's own PDFs and finding which paper each one is.
 
-The PDF stays on this computer. OpenAlex only sees a DOI we found in it, or what the user typed.
+The PDF stays on the user's computer, or in their own Google Drive (see files.py). OpenAlex only
+sees a DOI we found in it, or what the user typed.
 """
 
 import copy
 import hashlib
-from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request
@@ -16,30 +16,30 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from episteme.compare_list import check_room, put_on_list
+from episteme.drive import LARGEST_PDF
 from episteme.errors import SourceError, explain, refuse
+from episteme.files import FolderShelf, Shelf, is_pdf
 from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import Comparison, Paper
 from episteme.openalex import OpenAlex, PaperRecord, SearchRequest
 from episteme.paper_text import clean
 from episteme.pdf import (
     PdfClues,
-    delete_pdf,
     is_about,
     is_title_near_start,
     letters,
-    pdf_path,
     read_clues,
     read_pdf,
-    text_path,
 )
 from episteme.people import Person, person_of
 from episteme.search import PaperReply, save_papers
 
-LARGEST_PDF = 50 * 1024 * 1024
 # Longer than nearly every paper. A whole book would keep the backend busy for minutes.
 MOST_PAGES = 200
 
 router = APIRouter()
+# On the website, drive_uploads.py does this.
+laptop = APIRouter()
 
 # Where a new PDF goes.
 Place = Literal["my_papers", "comparison_list"]
@@ -71,17 +71,17 @@ class Correction(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
-@router.post("/api/uploads")
+@laptop.post("/api/uploads")
 async def upload(
     request: Request, name: Annotated[str, Query(max_length=300)], to: Place = "my_papers"
 ) -> UploadReply:
     content = await _receive(request)
     # Reading a PDF takes a moment. A separate thread keeps the backend free to answer others.
     state = request.app.state
-    return await run_in_threadpool(_keep, person_of(request), state.openalex, content, name, to)
+    return await run_in_threadpool(keep_pdf, person_of(request), state.openalex, content, name, to)
 
 
-@router.put("/api/papers/{paper_id}/pdf")
+@laptop.put("/api/papers/{paper_id}/pdf")
 async def add_to_paper(
     paper_id: int,
     request: Request,
@@ -93,7 +93,7 @@ async def add_to_paper(
     is_sure means that the user has seen the warning that this looks like another paper.
     """
     content = await _receive(request)
-    return await run_in_threadpool(_attach, person_of(request), paper_id, content, name, is_sure)
+    return await run_in_threadpool(attach, person_of(request), paper_id, content, name, is_sure)
 
 
 @router.put("/api/uploads/{paper_id}/paper")
@@ -106,19 +106,23 @@ def correct(paper_id: int, correction: Correction, request: Request) -> UploadRe
         if paper.openalex_id and not (record and record.openalex_id == paper.openalex_id):
             paper = _take_out(session, paper)
         if record:
-            paper = _join(session, person.pdf_folder, paper, record)
+            paper = _join(session, person.shelf, paper, record)
         else:
             paper.title = correction.text
         session.commit()
         return _reply(paper)
 
 
-@router.get("/api/uploads/{paper_id}/pdf")
+@laptop.get("/api/uploads/{paper_id}/pdf")
 def open_pdf(paper_id: int, request: Request) -> FileResponse:
-    with person_of(request).session() as session:
+    person = person_of(request)
+    with person.session() as session:
         paper = _get_paper(session, paper_id)
+        path = FolderShelf(person.pdf_folder).pdf_path(paper.file_hash or "")
+        if not path.is_file():
+            raise refuse(404, "not_found", "Episteme does not have this PDF.")
         return FileResponse(
-            _find_file(request, paper),
+            path,
             media_type="application/pdf",
             filename=paper.file_name,
             content_disposition_type="inline",
@@ -133,10 +137,17 @@ def open_pdf(paper_id: int, request: Request) -> FileResponse:
 @router.get("/api/uploads/{paper_id}/text")
 def read_text(paper_id: int, request: Request) -> TextReply:
     """Give the text of a PDF page by page, before and after cleaning."""
-    with person_of(request).session() as session:
+    person = person_of(request)
+    with person.session() as session:
         paper = _get_paper(session, paper_id)
-        title, path = paper.title, _find_file(request, paper)
-    file = read_pdf(path.read_bytes(), MOST_PAGES)
+        title, file_hash = paper.title, paper.file_hash
+    try:
+        content = person.shelf.read(file_hash)
+    except SourceError as error:
+        raise explain(error) from error
+    if content is None or not is_pdf(content):
+        raise refuse(404, "not_found", "Episteme does not have this PDF.")
+    file = read_pdf(content, MOST_PAGES)
     paragraphs = clean(file.pages)
     return TextReply(
         title=title,
@@ -162,8 +173,7 @@ async def _receive(request: Request) -> bytes:
         content += piece
         if len(content) > LARGEST_PDF:
             raise refuse(413, "too_large", "This PDF is larger than 50 MB, which is the limit.")
-    # Every PDF has this mark near its start, whatever the file is called.
-    if b"%PDF-" not in content[:1024]:
+    if not is_pdf(bytes(content[:1024])):
         raise refuse(415, "not_a_pdf", "This file is not a PDF, or it is damaged.")
     return bytes(content)
 
@@ -175,14 +185,15 @@ def _get_paper(session: Session, paper_id: int) -> Paper:
     return paper
 
 
-def _find_file(request: Request, paper: Paper) -> Path:
-    path = pdf_path(person_of(request).pdf_folder, paper.file_hash)
-    if path is None or not path.is_file():
-        raise refuse(404, "not_found", "Episteme does not have this PDF.")
-    return path
-
-
-def _keep(person: Person, openalex: OpenAlex, content: bytes, name: str, to: Place) -> UploadReply:
+def keep_pdf(
+    person: Person,
+    openalex: OpenAlex,
+    content: bytes,
+    name: str,
+    to: Place,
+    drive_id: str | None = None,
+) -> UploadReply:
+    """Keep a PDF, and find out which paper it is. drive_id is its number in Google Drive."""
     # The same file always has the same fingerprint, so uploading it twice stores it once.
     file_hash = hashlib.sha256(content).hexdigest()
     has_this_file = select(Paper).where(Paper.file_hash == file_hash)
@@ -214,14 +225,21 @@ def _keep(person: Person, openalex: OpenAlex, content: bytes, name: str, to: Pla
             paper.is_file_found = False
             paper.file_name = name
         _put(session, paper, to)
-        save_file(person.pdf_folder, file_hash, content)
+        person.shelf.keep(session, file_hash, content, drive_id)
         if record and paper.openalex_id is None:
-            paper = _join(session, person.pdf_folder, paper, record)
+            paper = _join(session, person.shelf, paper, record)
         session.commit()
         return _reply(paper, problem)
 
 
-def _attach(person: Person, paper_id: int, content: bytes, name: str, is_sure: bool) -> PaperReply:
+def attach(
+    person: Person,
+    paper_id: int,
+    content: bytes,
+    name: str,
+    is_sure: bool,
+    drive_id: str | None = None,
+) -> PaperReply:
     file_hash = hashlib.sha256(content).hexdigest()
     clues = read_clues(content, name)
     with person.session() as session:
@@ -240,15 +258,15 @@ def _attach(person: Person, paper_id: int, content: bytes, name: str, is_sure: b
         old_hash = paper.file_hash
         if twin:
             # The user uploaded this file before, and Episteme could not tell which paper it was.
-            _merge(session, person.pdf_folder, twin, paper)
+            _merge(session, person.shelf, twin, paper)
         else:
             paper.file_hash, paper.file_name = file_hash, name
             paper.is_file_found = False
         paper.keep()
-        save_file(person.pdf_folder, file_hash, content)
+        person.shelf.keep(session, file_hash, content, drive_id)
         session.commit()
         if old_hash != file_hash:
-            delete_pdf(person.pdf_folder, old_hash)
+            person.shelf.forget(old_hash)
         return PaperReply.model_validate(paper)
 
 
@@ -312,20 +330,20 @@ def _take_out(session: Session, wrong: Paper) -> Paper:
     return paper
 
 
-def _join(session: Session, folder: Path, uploaded: Paper, record: PaperRecord) -> Paper:
+def _join(session: Session, shelf: Shelf, uploaded: Paper, record: PaperRecord) -> Paper:
     """Give the uploaded PDF its real details, without storing the same paper twice."""
     known = session.scalar(select(Paper).where(Paper.openalex_id == record.openalex_id))
     if known is None:
         uploaded.openalex_id = record.openalex_id
     else:
         # The paper is already here, from a search or an earlier upload. It takes the new PDF.
-        _merge(session, folder, uploaded, known)
+        _merge(session, shelf, uploaded, known)
     session.flush()
     [paper] = save_papers(session, [record])
     return paper
 
 
-def _merge(session: Session, folder: Path, uploaded: Paper, known: Paper) -> None:
+def _merge(session: Session, shelf: Shelf, uploaded: Paper, known: Paper) -> None:
     """Move the PDF, and what the user did with it, to the record that we know the paper by."""
     file_hash, file_name = uploaded.file_hash, uploaded.file_name
     known.collections += [one for one in uploaded.collections if one not in known.collections]
@@ -333,7 +351,7 @@ def _merge(session: Session, folder: Path, uploaded: Paper, known: Paper) -> Non
     _move_comparisons(session, uploaded.id, known.id)
     session.delete(uploaded)
     session.flush()  # Two papers may not hold the same file, not even for a moment.
-    delete_pdf(folder, known.file_hash)
+    shelf.forget(known.file_hash)
     known.file_hash, known.file_name = file_hash, file_name
     known.is_file_found = False
 
@@ -353,18 +371,6 @@ def _move_comparisons(session: Session, old_id: int, new_id: int) -> None:
                 mention["paper_id"] = new_id
         if result != comparison.result:
             comparison.result = result
-
-
-def save_file(folder: Path, file_hash: str, content: bytes) -> None:
-    find_path = pdf_path if b"%PDF-" in content[:1024] else text_path
-    path = find_path(folder, file_hash)
-    if path is None or path.is_file():
-        return
-    folder.mkdir(parents=True, exist_ok=True)
-    # Write under another name first, so a crash halfway never leaves a broken file behind.
-    unfinished = path.with_suffix(".part")
-    unfinished.write_bytes(content)
-    unfinished.replace(path)
 
 
 def _reply(paper: Paper, problem: str | None = None) -> UploadReply:

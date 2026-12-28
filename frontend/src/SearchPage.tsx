@@ -1,10 +1,10 @@
-import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
+import { AddPdfButton } from './AddPdfButton.tsx'
 import {
   isKeySaved,
   Problem,
   searchAddress,
   searchPapers,
-  uploadPdf,
   type Paper,
   type SearchForm,
   type UploadReply,
@@ -15,6 +15,7 @@ import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { Logo } from './Logo.tsx'
 import { PaperCard } from './PaperCard.tsx'
+import { keepPdf, type ChosenPdf } from './pdfs.ts'
 import { SearchBy } from './SearchBy.tsx'
 import { Screenshot } from './Screenshot.tsx'
 import { SearchFilters } from './SearchFilters.tsx'
@@ -58,7 +59,6 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
   // The last search, also while it is still running. null when the page shows something else.
   const asked = useRef<SearchForm | null>(null)
   const box = useRef<HTMLInputElement>(null)
-  const filePicker = useRef<HTMLInputElement>(null)
   const isBusy = busyWith !== null
   const hasSource = form.sources.length > 0
   useKeepFocus(isBusy)
@@ -131,13 +131,9 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
     void library.reload()
   }
 
-  function chooseFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    if (!file) return
+  function choosePdf(pdf: ChosenPdf) {
     clearAnswers()
-    void run('upload', () => uploadPdf(file, 'my_papers'), showUpload)
-    // Without this, choosing the same file again would do nothing.
-    event.target.value = ''
+    void run('upload', () => keepPdf(pdf, 'my_papers'), showUpload)
   }
 
   function submit(event: FormEvent) {
@@ -238,24 +234,15 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
         </form>
 
         <div className="search-results">
-          <p className="upload">
-            <input
-              ref={filePicker}
-              type="file"
-              accept="application/pdf,.pdf"
-              aria-label="PDF file"
-              hidden
-              onChange={chooseFile}
-            />
-            <button
-              type="button"
+          <div className="upload">
+            <AddPdfButton
+              name="Or upload a PDF"
+              fileLabel="PDF file"
               className="link or-upload"
               disabled={isBusy}
-              onClick={() => filePicker.current?.click()}
-            >
-              Or upload a PDF
-            </button>
-          </p>
+              onChoose={choosePdf}
+            />
+          </div>
 
           {!isHome && !results && !upload && !isBusy && !problem && (
             <p className="examples">

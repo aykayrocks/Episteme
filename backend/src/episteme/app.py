@@ -14,6 +14,7 @@ from episteme import (
     citations,
     compare,
     compare_list,
+    drive_uploads,
     full_text,
     gaps,
     health,
@@ -101,6 +102,9 @@ def create_app(
     app.include_router(accounts.about)
     if website:
         app.include_router(accounts.router)
+        app.include_router(drive_uploads.router)
+    else:
+        app.include_router(uploads.laptop)
     app.include_router(search.router)
     app.include_router(uploads.router)
     app.include_router(full_text.router)

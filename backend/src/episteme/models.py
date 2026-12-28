@@ -86,6 +86,19 @@ class Setting(Owned, Base):
     value: Mapped[str] = mapped_column(Text)
 
 
+class DriveFile(Owned, Base):
+    """Where one file is in its owner's Google Drive. Only the website has these rows."""
+
+    __tablename__ = "drive_files"
+    __table_args__ = (UniqueConstraint("owner_id", "file_hash", name="uq_drive_files_file_hash"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # The same fingerprint as in Paper.
+    file_hash: Mapped[str] = mapped_column(String(64))
+    # Google's own number for the file.
+    drive_id: Mapped[str] = mapped_column(String(200))
+
+
 class CollectionPaper(Base):
     """One paper's place in one collection. A paper can be in many collections."""
 

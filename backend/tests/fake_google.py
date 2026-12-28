@@ -36,6 +36,10 @@ class FakeGoogle:
         self._codes[code] = question
         return {"code": code, "state": question["state"]}
 
+    def forget_drive(self, who: str) -> None:
+        """This person takes back their permission, in their Google account."""
+        self._has_drive.discard(who)
+
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         if self.is_down:
             raise httpx2.ConnectError("offline")
@@ -44,6 +48,12 @@ class FakeGoogle:
             self.taken_back.append(form["token"])
             self._has_drive.discard(form["token"].removeprefix("drive-of-"))
             return httpx2.Response(200)
+
+        if form["grant_type"] == "refresh_token":
+            who = form["refresh_token"].removeprefix("drive-of-")
+            if form["client_secret"] != CLIENT_SECRET or who not in self._has_drive:
+                return httpx2.Response(400, json={"error": "invalid_grant"})
+            return httpx2.Response(200, json={"access_token": f"pass-of-{who}"})
 
         question = self._codes.pop(form["code"], None)
         fingerprint = hashlib.sha256(form["code_verifier"].encode()).digest()

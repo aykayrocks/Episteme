@@ -13,7 +13,7 @@ def test_reports_healthy_when_the_database_works(client: TestClient) -> None:
     assert response.json() == {
         "status": "healthy",
         "database": "connected",
-        "schema_version": "0016",
+        "schema_version": "0017",
     }
 
 

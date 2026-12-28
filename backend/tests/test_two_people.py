@@ -17,6 +17,7 @@ from episteme.models import (
     Base,
     CollectionPaper,
     Comparison,
+    DriveFile,
     Owned,
     Paper,
     TrendReport,
@@ -58,7 +59,7 @@ def fill(client: TestClient, engine: Engine, owner: int) -> dict[str, int]:
     with Person(owner, engine, Path("unused")).session() as session:
         report = TrendReport(words="sleep", field=None, years=10, result={})
         comparison = Comparison(result={"papers": [], "topics": {}, "model": "x"})
-        session.add_all([report, comparison])
+        session.add_all([report, comparison, DriveFile(file_hash="abc", drive_id="secret")])
         session.commit()
         ids = {"report": report.id, "comparison": comparison.id}
     return {"paper": paper, "collection": collection, "gap": gap, "pdf": pdf, **ids}

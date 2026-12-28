@@ -3,8 +3,6 @@
 Being on this list has nothing to do with being saved in My papers.
 """
 
-from pathlib import Path
-
 from fastapi import APIRouter, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -41,20 +39,20 @@ def add_paper(paper_id: int, request: Request) -> PaperReply:
 
 @router.delete("/api/comparison-list/{paper_id}", status_code=204)
 def take_off(paper_id: int, request: Request) -> None:
-    folder: Path = person_of(request).pdf_folder
+    shelf = person_of(request).shelf
     with person_of(request).session() as session:
         if paper := session.get(Paper, paper_id):
             paper.listed_at = None
-            remove_unused_papers(session, folder)
+            remove_unused_papers(session, shelf)
 
 
 @router.delete("/api/comparison-list", status_code=204)
 def empty(request: Request) -> None:
-    folder: Path = person_of(request).pdf_folder
+    shelf = person_of(request).shelf
     with person_of(request).session() as session:
         for paper in session.scalars(select(Paper).where(Paper.listed_at.is_not(None))):
             paper.listed_at = None
-        remove_unused_papers(session, folder)
+        remove_unused_papers(session, shelf)
 
 
 def put_on_list(session: Session, paper: Paper) -> None:
