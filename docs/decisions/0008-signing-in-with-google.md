@@ -44,3 +44,10 @@ On a website, how do we know whose library to open, and where do each student's 
 | `EPISTEME_FREE_KEY` | A Gemini key for the free tries (see 0010), from a Google project without billing. Without this setting there are none |
 | `EPISTEME_LOCK` | A secret from `Fernet.generate_key()`. With a new one, everybody signs in again and adds their keys again |
 | `EPISTEME_DATABASE_URL` | The PostgreSQL database |
+
+## How it goes online
+
+`vercel.json` puts the page and the program on Vercel, in Singapore, next to the database. `website.py`
+starts the program. While Vercel builds a new version, `python -m episteme.online` updates the database.
+
+A push to GitHub does not change the website. Somebody has to start each new version on purpose.
