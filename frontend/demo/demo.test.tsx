@@ -154,9 +154,18 @@ test.each([
   [`#paper/${samplePaper}`, 'Download', 2],
   [`#comparison/${samples.comparison.id}`, 'Download', 3],
   ['#my-papers', /^Download my notes/, 2],
+  ['#trends/1', 'Download', 2],
 ])('%s has a download', async (address, name, count) => {
   window.location.hash = address
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name }))
+  // A paper lies over the page before it, which jsdom still counts although nobody can use it.
+  const button = await waitFor(() => {
+    const [usable] = screen
+      .getAllByRole('button', { name })
+      .filter((one) => !one.closest('[inert]'))
+    expect(usable).toBeTruthy()
+    return usable
+  })
+  fireEvent.click(button)
   expect(screen.getAllByRole('button', { name: /^(Word|PDF|Excel)$/ })).toHaveLength(count)
 })

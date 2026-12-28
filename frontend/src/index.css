@@ -1988,8 +1988,12 @@ main .story {
 }
 
 .report > .page-title + p {
-  margin: 0 0 3.5rem;
+  margin: 0 0 1.25rem;
   line-height: 1.65;
+}
+
+.report > .download {
+  margin-bottom: 3.5rem;
 }
 
 .report > .topic {

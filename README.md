@@ -99,9 +99,10 @@ find it again in My papers.
 When you export citations, `citations.py` writes them from what OpenAlex says about each paper. The
 AI has no part in it, because it could make up a page number.
 
-**Download** gives you a paper's profile with your questions and note, a comparison, or your notes on the
-papers in a list. You choose Word or PDF, and for a comparison also Excel. The page itself makes the
-file from what you already have, with every quote and a link to each paper. This uses no Gemini request.
+**Download** gives you a paper's profile with your questions and note, a comparison, your notes on the
+papers in a list, a report about a whole field, or your saved gaps. You choose Word or PDF, and for a
+comparison also Excel. The page itself makes the file from what you already have, with the quotes and a
+link to each paper. This uses no Gemini request.
 
 When you explore a topic under **Gaps**, **In the whole field** (the code calls this Trends):
 
@@ -297,6 +298,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/SavedGaps.tsx` | The saved gaps in My papers |
 | `frontend/src/TrendsPage.tsx`, `TrendReportPage.tsx` | Choose a topic, and the report about it |
 | `frontend/src/TrendCharts.tsx`, `TrendEvidence.tsx` | The charts of a report, and the papers behind them |
+| `frontend/src/trendWords.ts` | What a report says in words and numbers, for the page and for its download |
 | `frontend/src/FreePdfPage.tsx` | Opens a free PDF, or explains that its website is down |
 | `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |
 | `frontend/src/library.ts`, `LibraryProvider.tsx` | Tell every part of the page what is saved |
@@ -304,7 +306,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/ReadingProgress.tsx` | To read, reading now or finished, and the page |
 | `frontend/src/Citations.tsx` | Shows citations to copy or download |
 | `frontend/src/DownloadButton.tsx` | The choice between Word, PDF and Excel |
-| `frontend/src/download/` | Makes those files. `content.ts` describes what is in a file, `profileFile.ts`, `comparisonFile.ts` and `notesFile.ts` fill it, and `word.ts`, `pdf.ts` and `excel.ts` write it |
+| `frontend/src/download/` | Makes those files. `content.ts` describes what is in a file, `profileFile.ts`, `comparisonFile.ts`, `notesFile.ts`, `trendsFile.ts` and `gapsFile.ts` fill it, `drawing.ts` draws its chart, and `word.ts`, `pdf.ts` and `excel.ts` write it |
 | `frontend/src/PaperCard.tsx`, `PaperActions.tsx` | One paper, with its buttons |
 | `frontend/src/UploadedPaper.tsx` | An uploaded PDF, and the form to correct its paper |
 | `frontend/src/useKeepFocus.ts` | Keeps a keyboard user's place while a button is off |

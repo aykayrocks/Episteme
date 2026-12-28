@@ -4,6 +4,7 @@ import {
   ExternalHyperlink,
   Footer,
   HeadingLevel,
+  ImageRun,
   LineRuleType,
   Packer,
   PageNumber,
@@ -17,7 +18,16 @@ import {
   WidthType,
   type IParagraphOptions,
 } from 'docx'
-import { clean, FOOT, holdTogether, type Block, type FileContent, type Piece } from './content.ts'
+import {
+  clean,
+  FOOT,
+  holdTogether,
+  type Block,
+  type FileContent,
+  type NumberCell,
+  type Piece,
+} from './content.ts'
+import { drawYears, PICTURE, tint } from './drawing.ts'
 
 // Word measures letters in half points, and everything else in twentieths of a point.
 const TEXT = '1B2226'
@@ -28,6 +38,10 @@ const RAISED = 'E6ECEF'
 const PAGE = { width: 11906, height: 16838 } // A4
 const TABLE_WIDTH = 15000
 const FIRST_COLUMN = 1500
+// The same two for the table with numbers, on a page that stands upright.
+const NUMBERS_WIDTH = 9400
+const NAMES = 3000
+const WIDEST_NUMBER = 1400
 
 const LEVELS = {
   title: HeadingLevel.TITLE,
@@ -68,7 +82,7 @@ export function writeWord({ title, parts }: FileContent): Promise<Blob> {
         },
       },
       footers: { default: writeFoot() },
-      children: blocks.map(writeBlock),
+      children: blocks.map((block, i) => writeBlock(block, isTable(blocks[i - 1]))),
     })),
   })
   return Packer.toBlob(file)
@@ -88,7 +102,9 @@ function writeFoot(): Footer {
   })
 }
 
-function writeBlock(block: Block): Paragraph | Table {
+const isTable = (block: Block | undefined) => block?.kind === 'table' || block?.kind === 'numbers'
+
+function writeBlock(block: Block, isAfterTable: boolean): Paragraph | Table {
   switch (block.kind) {
     case 'title':
     case 'heading':
@@ -98,7 +114,8 @@ function writeBlock(block: Block): Paragraph | Table {
     case 'small': {
       const look = block.kind === 'small' ? { size: 19, color: QUIET } : {}
       return new Paragraph({
-        spacing: { after: 120 },
+        // A table in Word has no space of its own below it.
+        spacing: { before: isAfterTable ? 120 : 0, after: 120 },
         keepNext: block.staysWithNext,
         children: block.pieces.map((piece) => writePiece(piece, look)),
       })
@@ -116,11 +133,46 @@ function writeBlock(block: Block): Paragraph | Table {
             size: 19,
             italics: true,
           }),
-          writePiece(holdTogether(block.from), { size: 18, color: QUIET }),
+          ...(block.from
+            ? [writePiece(holdTogether(block.from), { size: 18, color: QUIET })]
+            : []),
         ],
       })
-    case 'table':
-      return writeTable(block)
+    case 'table': {
+      const width = Math.floor((TABLE_WIDTH - FIRST_COLUMN) / block.head.length)
+      return writeTable({
+        widths: [FIRST_COLUMN, ...block.head.map(() => width)],
+        size: 17,
+        head: block.head,
+        rows: block.rows.map(({ name, cells }) => ({ name, cells: cells.map((text) => ({ text })) })),
+      })
+    }
+    case 'numbers': {
+      const width = Math.floor((NUMBERS_WIDTH - NAMES) / block.head.length)
+      return writeTable({
+        widths: [NAMES, ...block.head.map(() => Math.min(width, WIDEST_NUMBER))],
+        size: 19,
+        head: block.head.map((text) => ({ text })),
+        rows: block.rows,
+      })
+    }
+    case 'years':
+      return new Paragraph({
+        spacing: { after: 60 },
+        keepNext: true,
+        children: [
+          new ImageRun({
+            type: 'png',
+            data: drawYears(block.years),
+            transformation: PICTURE,
+            altText: {
+              name: 'Papers for each year',
+              title: 'Papers for each year',
+              description: block.years.map(({ year, papers }) => `${year}: ${papers}`).join(', '),
+            },
+          }),
+        ],
+      })
   }
 }
 
@@ -140,17 +192,22 @@ function writePiece({ text, isBold, isQuiet, link }: Piece, look: Look = {}) {
   })
 }
 
-function writeTable({ head, rows }: Extract<Block, { kind: 'table' }>): Table {
-  const width = Math.floor((TABLE_WIDTH - FIRST_COLUMN) / head.length)
-  const widths = [FIRST_COLUMN, ...head.map(() => width)]
+type Grid = {
+  widths: number[]
+  size: number
+  head: Piece[]
+  rows: { name: string; cells: NumberCell[] }[]
+}
+
+function writeTable({ widths, size, head, rows }: Grid): Table {
   const edge = { style: BorderStyle.SINGLE, size: 4, color: LINE }
-  const cell = (pieces: Piece[], place: number, isNamed: boolean) =>
+  const cell = (pieces: Piece[], place: number, fill: string) =>
     new TableCell({
       width: { size: widths[place], type: WidthType.DXA },
       margins: { top: 60, bottom: 60, left: 90, right: 90 },
       borders: { top: edge, bottom: edge, left: edge, right: edge },
-      shading: { type: ShadingType.CLEAR, fill: isNamed ? RAISED : 'FFFFFF' },
-      children: [paragraph({ children: pieces.map((piece) => writePiece(piece, { size: 17 })) })],
+      shading: { type: ShadingType.CLEAR, fill },
+      children: [paragraph({ children: pieces.map((piece) => writePiece(piece, { size })) })],
     })
   const paragraph = (options: IParagraphOptions) =>
     new Paragraph({ spacing: { line: 240, lineRule: LineRuleType.AUTO }, ...options })
@@ -162,8 +219,8 @@ function writeTable({ head, rows }: Extract<Block, { kind: 'table' }>): Table {
         // Word repeats this row on each page.
         tableHeader: true,
         children: [
-          cell([], 0, true),
-          ...head.map((piece, i) => cell([{ ...piece, isBold: true }], i + 1, true)),
+          cell([], 0, RAISED),
+          ...head.map((piece, i) => cell([{ ...piece, isBold: true }], i + 1, RAISED)),
         ],
       }),
       ...rows.map(
@@ -171,8 +228,8 @@ function writeTable({ head, rows }: Extract<Block, { kind: 'table' }>): Table {
           new TableRow({
             cantSplit: true,
             children: [
-              cell([{ text: name, isBold: true }], 0, true),
-              ...cells.map((text, i) => cell([{ text }], i + 1, false)),
+              cell([{ text: name, isBold: true }], 0, RAISED),
+              ...cells.map(({ text, strength = 0 }, i) => cell([{ text }], i + 1, tint(strength))),
             ],
           }),
       ),

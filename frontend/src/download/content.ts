@@ -13,9 +13,17 @@ export type Block =
   | { kind: 'title' | 'heading' | 'subheading'; text: string }
   // staysWithNext keeps a line on the page of what follows, as a heading does by itself.
   | { kind: 'text' | 'small'; pieces: Piece[]; staysWithNext?: boolean }
-  // A paper's own words, and where they stand.
-  | { kind: 'quote'; text: string; from: Piece }
+  // A paper's own words, and where they stand, unless the line above says that.
+  | { kind: 'quote'; text: string; from?: Piece }
   | { kind: 'table'; head: Piece[]; rows: { name: string; cells: string[] }[] }
+  // Short numbers. A cell with a strength, from 0 to 1, has a colour behind it.
+  | { kind: 'numbers'; head: string[]; rows: { name: string; cells: NumberCell[] }[] }
+  | { kind: 'years'; years: Year[] }
+
+export type NumberCell = { text: string; strength?: number }
+
+/** One column of the picture. The last year is paler, because it was not over yet. */
+export type Year = { year: number; papers: number }
 
 export type FileContent = {
   title: string
@@ -29,6 +37,13 @@ export const heading = (text: string): Block => ({ kind: 'heading', text })
 export const subheading = (text: string): Block => ({ kind: 'subheading', text })
 export const small = (text: string): Block => ({ kind: 'small', pieces: [{ text }] })
 
+/** A line that introduces what follows, so it stays on the same page. */
+export const keepWithNext = (text: string): Block => ({
+  kind: 'small',
+  pieces: [{ text }],
+  staysWithNext: true,
+})
+
 /** The user's own lines, one paragraph for each. */
 export const lines = (text: string): Block[] =>
   text
@@ -36,8 +51,10 @@ export const lines = (text: string): Block[] =>
     .filter((line) => line.trim())
     .map((line) => ({ kind: 'text', pieces: [{ text: line }] }))
 
-export const today = () =>
-  new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+export const today = () => showDay(new Date())
+
+export const showDay = (day: Date) =>
+  day.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** Where anyone can find a paper. A PDF that only the user has may have no address. */
 export const addressOf = (paper: Paper): string | undefined =>

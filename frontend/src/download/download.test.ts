@@ -2,16 +2,20 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as fontkit from 'fontkit'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { samples } from '../../demo/samples.ts'
-import type { Answer, Paper, ProfileReply } from '../api.ts'
+import { loadTrends, samples } from '../../demo/samples.ts'
+import type { Answer, Paper, ProfileReply, SavedGap } from '../api.ts'
 import { nameShortly } from '../authors.ts'
+import { findGaps } from '../findGaps.ts'
 import { nameFile } from '../saveFile.ts'
 import type { Profiles } from '../useProfiles.ts'
 import { describeComparison } from './comparisonFile.ts'
 import { clean, type Block, type FileContent } from './content.ts'
+import { tint } from './drawing.ts'
+import { describeGaps } from './gapsFile.ts'
 import { chooseFonts, findImpossible } from './letters.ts'
 import { describeNotes } from './notesFile.ts'
 import { describeProfile } from './profileFile.ts'
+import { describeTrends } from './trendsFile.ts'
 import { writeWord } from './word.ts'
 
 const { comparison } = samples
@@ -31,12 +35,21 @@ const textOf = (content: FileContent) => JSON.stringify(content)
 
 let citing: () => Response
 let asked: string[]
+// A paper that the user removed.
+let gone: string | undefined
 
 beforeEach(() => {
   asked = []
+  gone = undefined
   citing = () => Response.json({ text: 'One (2020).\n\nTwo (2021).', incomplete: [], problem: null })
   vi.stubGlobal('fetch', (address: string) => {
     asked.push(address)
+    const id = address.match(/^\/api\/papers\/(\d+)\/profile$/)?.[1]
+    if (id && id === gone) {
+      const detail = { code: 'not_found', message: 'Gone.' }
+      return Promise.resolve(Response.json({ detail }, { status: 404 }))
+    }
+    if (id) return Promise.resolve(Response.json(replyOf(Number(id))))
     return Promise.resolve(citing())
   })
 })
@@ -135,6 +148,83 @@ test('the notes have the tags, the page and the saved methodology', () => {
     expect(text).toContain(part)
   }
   expect(text).toContain(JSON.stringify(methodology.quotes[0].text))
+})
+
+test('a trends report keeps its careful words, its numbers and the papers behind them', async () => {
+  const { report } = await loadTrends()
+  const { result } = report
+  const content = describeTrends(report)
+  const text = textOf(content)
+  expect(content.title).toBe(`Trends in “${report.words}”`)
+  expect(text).toContain('starting points, not proof that nobody has studied something')
+  expect(text).toContain('No AI wrote any of this')
+  const quotes = quotesOf(blocksOf(content)).map((one) => one.text)
+  for (const { paper, quotes: own } of [...result.ideas, { evidence: result.questions }].flatMap(
+    (one) => one.evidence,
+  )) {
+    expect(text).toContain(`https://openalex.org/${result.papers[paper].openalex_id}`)
+    for (const quote of own) if (quote !== result.papers[paper].title) expect(quotes).toContain(quote)
+  }
+  const tables = blocksOf(content).flatMap((one) => (one.kind === 'numbers' ? [one] : []))
+  for (const { head, rows } of tables) {
+    for (const { cells } of rows) expect(cells).toHaveLength(head.length)
+  }
+  expect(tables[0].rows.map((row) => row.name)).toEqual(result.themes.map((row) => row.name))
+  expect(asked).toEqual([])
+})
+
+test('an old trends report leaves out the ideas that Episteme no longer suggests', async () => {
+  const { report } = await loadTrends()
+  const idea = { ...report.result.ideas[0], kind: 'combination' as const, names: ['Old', 'pair'] }
+  const result = { ...report.result, ideas: [idea], ideas_dropped: null }
+  const text = textOf(describeTrends({ ...report, result }))
+  expect(text).toContain('from before Episteme checked its ideas')
+  expect(text).not.toContain('Old together with')
+})
+
+test('saved gaps have their quotes and links, and say which papers they are about', async () => {
+  const [found] = findGaps(comparison)
+  const { paper, profile } = replyOf(second)
+  const said: SavedGap = {
+    id: 2,
+    title: paper.title,
+    question: 'Study more cities.',
+    why: '',
+    comparison_id: comparison.id,
+    kind: 'authors',
+    proof: [
+      { paper_id: second, title: paper.title, quotes: profile!.answers.limitations.quotes },
+    ],
+  }
+  gone = String(first)
+  const content = await describeGaps([said, { ...found, id: 1 }], [comparison])
+  const text = textOf(content)
+  expect(text).toContain('only about the papers analysed, not about the whole field')
+  expect(text).toContain(found.title)
+  for (const { title } of comparison.result.papers) expect(text).toContain(title)
+  expect(text).toContain('Study more cities.')
+  expect(text).toContain('Not stated.')
+  expect(quotesOf(blocksOf(content)).map((one) => one.text)).toEqual(
+    [...found.proof, ...said.proof].flatMap((one) => one.quotes.map((quote) => quote.text)),
+  )
+  // A removed paper keeps its title, and only its link is gone.
+  expect(text).toContain(JSON.stringify({ text: comparison.result.papers[0].title }))
+  expect(text).toContain(`https://doi.org/${paper.doi}`)
+  // It reads what Episteme already has, so it uses no Gemini request.
+  expect(asked.every((address) => address.endsWith('/profile'))).toBe(true)
+})
+
+test('a saved gap also names the papers that it has no quote from', async () => {
+  const [found] = findGaps(comparison)
+  const quoted = { ...found, id: 1, proof: found.proof.slice(0, 1) }
+  const text = textOf(await describeGaps([quoted], [comparison]))
+  expect(text).toContain('Also among the papers analysed, without a quote here: ')
+  for (const { title } of comparison.result.papers) expect(text).toContain(title)
+})
+
+test('the colour behind a number goes from white to a pale blue', () => {
+  expect(tint(0)).toBe('FFFFFF')
+  expect(tint(1)).toBe('91B6C2')
 })
 
 test('Word gets a real file, even from a text with forbidden signs', async () => {
