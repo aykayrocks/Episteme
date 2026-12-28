@@ -1,7 +1,6 @@
 """The profile of a paper: short answers about it, each with a quote from the paper itself."""
 
 import logging
-from pathlib import Path
 from time import monotonic
 from typing import Annotated, Any
 
@@ -11,13 +10,14 @@ from sqlalchemy.orm import Session
 
 from episteme.answers import Answer, Draft, QuoteFinder
 from episteme.errors import SourceError, explain, refuse
+from episteme.files import is_pdf
 from episteme.finder import find_sentences
 from episteme.full_text import FullText
 from episteme.gemini import Gemini
 from episteme.manuscript import read_manuscript
 from episteme.models import Paper, now
 from episteme.paper_text import clean
-from episteme.pdf import pdf_path, read_pdf, text_path
+from episteme.pdf import read_pdf
 from episteme.people import person_of
 from episteme.search import PaperReply
 from episteme.sentences import Sentence, split_paper, split_text
@@ -151,9 +151,9 @@ def make_profile(paper_id: int, request: Request, save: bool = True) -> ProfileR
     except SourceError as error:
         raise explain(error) from error
     start = monotonic()
-    full_text.fetch(person_of(request), paper_id)
+    content = full_text.fetch(person_of(request), paper_id)
     fetched = monotonic()
-    sentences, source = read_paper(request, paper_id)
+    sentences, source = read_paper(request, paper_id, content)
     log.info(
         "Paper %d: getting the file took %.1f s, reading it %.1f s (%s, %d sentences)",
         *(paper_id, fetched - start, monotonic() - fetched, source.kind, len(sentences)),
@@ -227,23 +227,29 @@ def _reply(paper: Paper) -> ProfileReply:
     )
 
 
-def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]:
-    """Read the full text of a paper. Without one, or if it is a scan, the abstract has to do."""
-    folder: Path = person_of(request).pdf_folder
+def read_paper(
+    request: Request, paper_id: int, content: bytes | None = None
+) -> tuple[list[Sentence], Source]:
+    """Read the full text of a paper. Without one, or if it is a scan, the abstract has to do.
+
+    content is the file, if we have just downloaded it.
+    """
     with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)
         abstract, file_hash = paper.abstract, paper.file_hash
+        is_found = paper.is_file_found
+    if content is None and file_hash:
+        content = _get_file(request, paper_id, file_hash, is_found)
     kind = "pdf"
     is_partial = False
     sentences: list[Sentence] = []
-    path = pdf_path(folder, file_hash)
-    if path and path.is_file():
-        file = read_pdf(path.read_bytes(), MOST_PAGES)
+    if content and is_pdf(content):
+        file = read_pdf(content, MOST_PAGES)
         sentences = split_paper(clean(file.pages))
         is_partial = file.is_partial
-    elif (path := text_path(folder, file_hash)) and path.is_file():
+    elif content:
         kind = "text"
-        sentences = read_manuscript(path.read_bytes())
+        sentences = read_manuscript(content)
     if not sentences and abstract:
         kind = "abstract"
         is_partial = False
@@ -255,6 +261,21 @@ def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]
     chosen = find_sentences(sentences)
     is_partial = is_partial or len(chosen) < len(sentences)
     return chosen, Source(kind=kind, file_hash=file_hash, is_partial=is_partial)
+
+
+def _get_file(request: Request, paper_id: int, file_hash: str, is_found: bool) -> bytes | None:
+    person = person_of(request)
+    full_text: FullText = request.app.state.full_text
+    try:
+        content = person.shelf.read(file_hash)
+    except SourceError as error:
+        if not is_found:
+            raise explain(error) from error
+        content = None
+    # A free copy need not be in Drive. The person may have said no to that, or deleted it there.
+    if content is None and is_found and person.drive:
+        content = full_text.fetch_again(person, paper_id)
+    return content
 
 
 def _ask(

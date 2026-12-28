@@ -3057,3 +3057,21 @@ main ul.history li {
     forced-color-adjust: none;
   }
 }
+
+.pdf-places {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 22rem;
+}
+
+.pdf-places p {
+  margin: 0;
+}
+
+.pdf-page iframe {
+  width: 100%;
+  height: calc(100vh - 12rem);
+  min-height: 24rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}

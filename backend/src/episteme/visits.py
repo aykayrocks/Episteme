@@ -21,6 +21,7 @@ from sqlalchemy import Engine, delete, insert, select
 from starlette.middleware.base import RequestResponseEndpoint
 
 from episteme import keys
+from episteme.drive import Drive
 from episteme.google import Google
 from episteme.lock import Lock
 from episteme.models import LOCAL_USER, User, now
@@ -50,6 +51,9 @@ class Website:
     address: str
     google: Google
     lock: Lock
+    drive: Drive
+    # Google's window for picking a file asks for this. It is not a secret.
+    picker_key: str
 
     @property
     def host(self) -> str:

@@ -68,7 +68,7 @@ export function DriveSetting() {
     <section className="setting" aria-labelledby="drive">
       <div>
         <h3 id="drive">Google Drive</h3>
-        <p className="facts">For your PDFs.</p>
+        <p className="facts">Where your PDFs are kept.</p>
       </div>
       <div>
         <p>
@@ -80,7 +80,7 @@ export function DriveSetting() {
         </p>
         {!has_drive && (
           <p className="row">
-            <a className="button" href={driveAddress}>
+            <a className="button" href={driveAddress()}>
               Connect Google Drive
             </a>
           </p>

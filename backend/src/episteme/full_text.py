@@ -21,13 +21,14 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from episteme.drive import LARGEST_PDF
 from episteme.errors import SourceError, refuse
+from episteme.files import is_pdf
 from episteme.manuscript import read_manuscript
 from episteme.models import Paper
 from episteme.openalex import OpenAlex
 from episteme.pdf import is_about, letters, read_clues
 from episteme.people import Person, person_of
-from episteme.uploads import LARGEST_PDF, save_file
 
 MOST_COPIES = 4
 # In letters, without the subtitle. Many papers are just called "Introduction".
@@ -82,33 +83,48 @@ class FullText:
     def close(self) -> None:
         self._client.close()
 
-    def fetch(self, person: Person, paper_id: int) -> None:
+    def fetch(self, person: Person, paper_id: int) -> bytes | None:
         """Download the free copy of a paper that has no PDF yet, or remember that we got none."""
         # Downloading can take a minute, so the database must not stay open in the meantime.
         with person.session() as session:
             paper = session.get(Paper, paper_id)
             if paper is None or paper.full_text not in {"online", "refused"}:
-                return
+                return None
             openalex_id, title, known = paper.openalex_id, paper.title, paper.pdf_url
         assert openalex_id and known
         content = self._find(openalex_id, title, known)
 
-        file_hash = hashlib.sha256(content).hexdigest() if content else None
+        file_hash = drive_id = None
+        if content:
+            file_hash = hashlib.sha256(content).hexdigest()
+            name = f"{title[:100]}.{'pdf' if is_pdf(content) else 'xml'}"
+            drive_id = person.shelf.send(content, name, file_hash)
         with person.session() as session:
             paper = session.get(Paper, paper_id)
             # The user may have removed the paper or uploaded a PDF while we were busy.
             if paper is None or paper.file_hash:
-                return
+                return None
             is_taken = session.scalar(select(Paper.id).where(Paper.file_hash == file_hash))
             if content is None or file_hash is None or is_taken:
                 paper.has_looked_online = True
+                content = None
             else:
-                save_file(person.pdf_folder, file_hash, content)
+                is_kept = person.shelf.keep(session, file_hash, content, drive_id)
                 paper.file_hash = file_hash
-                is_pdf = b"%PDF-" in content[:1024]
-                paper.file_name = f"{openalex_id}.pdf" if is_pdf else None
+                # Without a name, the page offers no link to the PDF.
+                paper.file_name = f"{openalex_id}.pdf" if is_kept and is_pdf(content) else None
                 paper.is_file_found = True
             session.commit()
+            return content
+
+    def fetch_again(self, person: Person, paper_id: int) -> bytes | None:
+        """Download a free copy once more, for someone who does not keep it in Google Drive."""
+        with person.session() as session:
+            paper = session.get(Paper, paper_id)
+            if paper is None or not paper.openalex_id or not paper.pdf_url:
+                return None
+            openalex_id, title, known = paper.openalex_id, paper.title, paper.pdf_url
+        return self._find(openalex_id, title, known)
 
     def find_address(self, openalex_id: str, known: str) -> str | None:
         """Find an address of a free copy that the user can open in the browser now."""

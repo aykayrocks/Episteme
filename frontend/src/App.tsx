@@ -24,6 +24,7 @@ import { LibraryProvider } from './LibraryProvider.tsx'
 import { Logo } from './Logo.tsx'
 import { News } from './News.tsx'
 import { PaperPanel } from './PaperPanel.tsx'
+import { PdfPage } from './PdfPage.tsx'
 import { PickedPapers } from './PickedPapers.tsx'
 import { SearchPage } from './SearchPage.tsx'
 import { SettingsPage } from './SettingsPage.tsx'
@@ -60,6 +61,7 @@ const NAMES: Record<string, string> = {
   [SIGN_UP]: 'Create an account',
   '#paper': 'One paper',
   '#text': 'Text of a PDF',
+  '#pdf': 'Your PDF',
   '#free-pdf': 'Free PDF',
   '#cited-by': 'Papers it cites',
   '#comparison': 'One comparison',
@@ -81,6 +83,7 @@ export function App() {
   const [, noticePage, notice] = fullPage.match(/^(#sign-in|#settings)\/([a-z-]+)$/) ?? []
   const page = noticePage ?? fullPage
   const textOf = page.match(/^#text\/(\d+)$/)?.[1]
+  const [, pdfOf, pdfPage] = page.match(/^#pdf\/(\d+)(?:\/(\d+))?$/) ?? []
   const freePdfOf = page.match(/^#free-pdf\/(\d+)$/)?.[1]
   const citedBy = page.match(/^#cited-by\/(\d+)$/)?.[1]
   const comparison = page.match(/^#comparison\/(\d+)$/)?.[1]
@@ -90,7 +93,7 @@ export function App() {
   const isTrends = page === TRENDS || Boolean(trendReport)
   const isCompare = page === COMPARE || page === HISTORY || Boolean(citedBy ?? comparison)
   const isSignIn = page === SIGN_IN || page === SIGN_UP
-  const isOther = page === MY_PAPERS || page === SETTINGS || isSignIn || Boolean(textOf ?? freePdfOf)
+  const isOther = page === MY_PAPERS || page === SETTINGS || isSignIn || Boolean(textOf ?? freePdfOf ?? pdfOf)
   const isQuestion = page === QUESTION
   const isHome = !isQuestion && !isCompare && !isGaps && !isTrends && !isOther
   const step = isHome ? '#' : isCompare ? COMPARE : isGaps || isTrends ? GAPS : isSignIn ? SIGN_IN : page
@@ -145,6 +148,9 @@ export function App() {
             {page === TRENDS && <TrendsPage />}
             {trendReport && <TrendReportPage key={trendReport} id={Number(trendReport)} />}
             {freePdfOf && <FreePdfPage key={freePdfOf} paperId={Number(freePdfOf)} />}
+            {pdfOf && (
+              <PdfPage key={page} paperId={Number(pdfOf)} page={pdfPage ? Number(pdfPage) : undefined} />
+            )}
             {textOf && <TextPage key={textOf} paperId={Number(textOf)} />}
           </main>
           {(isQuestion || page === MY_PAPERS) && <PickedPapers />}

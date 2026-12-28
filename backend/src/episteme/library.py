@@ -3,7 +3,6 @@
 The page calls a collection a list.
 """
 
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Request
@@ -14,7 +13,6 @@ from sqlalchemy.orm import Session, selectinload
 
 from episteme.errors import refuse
 from episteme.models import Collection, Paper, now
-from episteme.pdf import delete_pdf
 from episteme.people import person_of
 from episteme.search import PaperReply, ReadingStatus
 
@@ -78,7 +76,7 @@ def remove_paper(paper_id: int, request: Request) -> PaperReply:
 
     If it is on the comparison list, that list still needs its PDF and its profile.
     """
-    folder: Path = person_of(request).pdf_folder
+    shelf = person_of(request).shelf
     with person_of(request).session() as session:
         paper = _get(session, Paper, paper_id)
         file_hash = None if paper.is_listed else paper.file_hash
@@ -91,7 +89,7 @@ def remove_paper(paper_id: int, request: Request) -> PaperReply:
             paper.file_hash = paper.file_name = paper.profile = None
         paper.questions = []
         session.commit()
-        delete_pdf(folder, file_hash)
+        shelf.forget(file_hash)
         return PaperReply.model_validate(paper)
 
 

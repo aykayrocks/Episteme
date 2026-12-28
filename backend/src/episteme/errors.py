@@ -39,6 +39,29 @@ class Busy(LimitReached):
     """The service is only busy, so asking again soon can work."""
 
 
+class NoDrive(SourceError):
+    """The person said no to Google Drive, or has taken the permission back."""
+
+    def __init__(self) -> None:
+        super().__init__("Connect your Google Drive first. That is where your PDFs are kept.")
+
+
+class DriveFull(SourceError):
+    """There is no room for another file."""
+
+    def __init__(self) -> None:
+        super().__init__("Your Google Drive is full. Make some room there, and try again.")
+
+
+class FileGone(SourceError):
+    """The person deleted the file, or never let us use it."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This PDF is no longer in your Google Drive. If you still have it, add it again."
+        )
+
+
 def explain(error: SourceError) -> HTTPException:
     """Turn a problem into a reply that the page can show."""
     if isinstance(error, KeyMissing):
@@ -47,6 +70,12 @@ def explain(error: SourceError) -> HTTPException:
         return refuse(400, "key_refused", str(error))
     if isinstance(error, LimitReached):
         return refuse(429, "limit_reached", str(error))
+    if isinstance(error, NoDrive):
+        return refuse(409, "no_drive", str(error))
+    if isinstance(error, DriveFull):
+        return refuse(409, "drive_full", str(error))
+    if isinstance(error, FileGone):
+        return refuse(404, "file_gone", str(error))
     return refuse(502, "source_problem", str(error))
 
 

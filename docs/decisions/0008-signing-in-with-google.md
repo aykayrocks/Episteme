@@ -17,8 +17,8 @@ On a website, how do we know whose library to open, and where do each student's 
   refused too, until someone adds it to the list there.
 - The website does not store anybody's key. It locks the key and gives it to the student's own browser
   as a cookie that no script can read. The key opens only while that student is signed in.
-- "Delete my account" deletes the row in `users`, and with it all that the student owns, their PDFs on
-  the website and the permission from Google. Files in their Google Drive stay.
+- "Delete my account" deletes the row in `users`, and with it all that the student owns and the
+  permission from Google. Files in their Google Drive stay.
 - A copy on someone's own computer has none of this, and works as before.
 
 | Question | We chose | Why not the alternative |
@@ -39,5 +39,6 @@ On a website, how do we know whose library to open, and where do each student's 
 |---|---|
 | `EPISTEME_ADDRESS` | Its address, such as `https://episteme.example`. This turns the website on |
 | `EPISTEME_GOOGLE_ID` and `EPISTEME_GOOGLE_SECRET` | From the Google Cloud project. Google must know the address `/api/sign-in/done` |
+| `EPISTEME_GOOGLE_KEY` | An API key that works only for Google Picker and only from our address. The browser sees it (see 0009) |
 | `EPISTEME_LOCK` | A secret from `Fernet.generate_key()`. With a new one, everybody signs in again and adds their keys again |
 | `EPISTEME_DATABASE_URL` | The PostgreSQL database |

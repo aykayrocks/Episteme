@@ -4,6 +4,7 @@ import { listAuthors } from './authors.ts'
 import { useLibrary } from './library.ts'
 import { PaperActions, type OpenPart } from './PaperActions.tsx'
 import { PaperPick } from './PaperPick.tsx'
+import { usePdfAddress } from './pdfs.ts'
 import { SaveButton } from './SaveButton.tsx'
 import { nameSources } from './sources.ts'
 import { TagLine } from './Tags.tsx'
@@ -130,11 +131,12 @@ function Abstract({ paper, isOpen }: { paper: Paper; isOpen?: boolean }) {
 
 /** Where to read the paper itself. */
 function PaperLinks({ paper, isOpen }: { paper: Paper; isOpen?: boolean }) {
+  const pdfAddress = usePdfAddress()
   return (
     <p className="facts">
       {paper.file_name && (
         <>
-          <PaperLink href={`/api/uploads/${paper.id}/pdf`}>
+          <PaperLink href={pdfAddress(paper.id)}>
             {paper.full_text === 'found' ? 'PDF that Episteme read' : 'Your PDF'}
           </PaperLink>
           <a href={`#text/${paper.id}`}>Text of the PDF</a>

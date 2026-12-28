@@ -55,7 +55,10 @@ export function SignInPage({ isNew = false, news }: Props) {
             <p>It is free, and you need no new password. You use your Google account.</p>
             <ul>
               <li>Your papers and notes open on all your devices.</li>
-              <li>Your Google Drive is connected at the same time. You can also say no to that.</li>
+              <li>
+                Your PDFs stay in your own Google Drive. It is connected at the same time. You can also
+                say no to that.
+              </li>
             </ul>
           </>
         ) : (

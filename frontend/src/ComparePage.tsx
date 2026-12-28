@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { AddPdfButton } from './AddPdfButton.tsx'
 import {
   comparePapers,
   emptyComparisonList,
@@ -8,7 +9,6 @@ import {
   Problem,
   savePaper,
   takeOffComparison,
-  uploadPdf,
   type Paper,
   type UploadReply,
 } from './api.ts'
@@ -18,6 +18,7 @@ import { History } from './History.tsx'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { MorePapers } from './MorePapers.tsx'
+import { keepPdf, type ChosenPdf } from './pdfs.ts'
 import { UploadedPaper } from './UploadedPaper.tsx'
 import { useKeepFocus } from './useKeepFocus.ts'
 
@@ -37,7 +38,6 @@ export function ComparePage() {
   const [progress, setProgress] = useState('')
   const [problem, setProblem] = useState('')
   const [needsKey, setNeedsKey] = useState(false)
-  const filePicker = useRef<HTMLInputElement>(null)
   // Comparing takes minutes. If the user leaves in the meantime, we start no more papers.
   const isOpen = useRef(true)
   useKeepFocus(isBusy)
@@ -84,13 +84,9 @@ export function ComparePage() {
     setIsBusy(false)
   }
 
-  function chooseFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    if (!file) return
+  function choosePdf(pdf: ChosenPdf) {
     setUpload(null)
-    void change(async () => setUpload(await uploadPdf(file, 'comparison_list')))
-    // Without this, choosing the same file again would do nothing.
-    event.target.value = ''
+    void change(async () => setUpload(await keepPdf(pdf, 'comparison_list')))
   }
 
   function empty() {
@@ -204,21 +200,12 @@ export function ComparePage() {
           </ul>
         )}
         <div className="row actions">
-          <input
-            ref={filePicker}
-            type="file"
-            accept="application/pdf,.pdf"
-            aria-label="PDF file to compare"
-            hidden
-            onChange={chooseFile}
-          />
-          <button
-            type="button"
+          <AddPdfButton
+            name="Add a PDF"
+            fileLabel="PDF file to compare"
             disabled={isBusy || progress !== '' || listed.length >= MOST_PAPERS}
-            onClick={() => filePicker.current?.click()}
-          >
-            Add a PDF
-          </button>
+            onChoose={choosePdf}
+          />
           {listed.length > 0 && (
             <button type="button" disabled={isBusy || progress !== ''} onClick={empty}>
               Empty the list

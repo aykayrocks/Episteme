@@ -5,9 +5,8 @@ import io
 import logging
 import re
 import unicodedata
-from contextlib import suppress
 from dataclasses import dataclass
-from pathlib import Path, PurePath
+from pathlib import PurePath
 
 from pypdf import PageObject, PdfReader
 
@@ -80,22 +79,6 @@ def is_about(title: str, clues: PdfClues) -> bool:
     can have it too.
     """
     return is_title_near_start(title, clues.text) or letters(title) == letters(clues.title)
-
-
-def pdf_path(folder: Path, file_hash: str | None) -> Path | None:
-    return folder / f"{file_hash}.pdf" if file_hash else None
-
-
-def text_path(folder: Path, file_hash: str | None) -> Path | None:
-    """Some papers have no PDF, but a text file from PubMed Central. See manuscript.py."""
-    return folder / f"{file_hash}.xml" if file_hash else None
-
-
-def delete_pdf(folder: Path, file_hash: str | None) -> None:
-    for path in filter(None, (pdf_path(folder, file_hash), text_path(folder, file_hash))):
-        # Windows refuses to delete a file that is open. An extra file does no harm.
-        with suppress(OSError):
-            path.unlink()
 
 
 def letters(text: str) -> str:

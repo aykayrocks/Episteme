@@ -3,7 +3,6 @@
 import logging
 import re
 import secrets
-import shutil
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request
@@ -31,8 +30,8 @@ from episteme.visits import (
 # What a browser remembers while its user is at Google.
 TRIP = f"{WHO}-trip"
 TRIP_FOR = 15 * 60
-# A page of Episteme, such as #question or #paper/12. Never another website.
-PLACE = re.compile(r"#[a-z-]{0,30}(/\d{1,12})?")
+# A page of Episteme, such as #question or #paper/12 or #pdf/12/3. Never another website.
+PLACE = re.compile(r"#[a-z-]{0,30}(/\d{1,12}){0,2}")
 
 log = logging.getLogger(__name__)
 
@@ -154,7 +153,6 @@ def delete_account(request: Request) -> Goodbye:
         locked = connection.execute(found).scalar_one_or_none()
         # The database then deletes all that this person owns.
         connection.execute(delete(User).where(User.id == person.id))
-    shutil.rmtree(person.pdf_folder, ignore_errors=True)
     for name in (WHO, *map(key_cookie, KEY_NAMES)):
         visit.cookies[name] = None
     permission = website.lock.open("drive", locked)

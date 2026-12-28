@@ -2,7 +2,8 @@ import { neededSources } from './sources.ts'
 import { goToSignIn } from './signIn.ts'
 
 // The backend has the same limit in uploads.py.
-const LARGEST_PDF = 50 * 1024 * 1024
+export const LARGEST_PDF = 50 * 1024 * 1024
+export const TOO_LARGE = 'This PDF is larger than 50 MB, which is the limit.'
 const STOPPED = 'Episteme has stopped. Start it again, then try once more.'
 
 /** One of the user's own notes. A note from before a paper could have several has no date. */
@@ -274,14 +275,12 @@ export function searchAddress(form: SearchForm, page: number): string {
 export const searchPapers = (form: SearchForm, page: number) =>
   ask<SearchReply>(searchAddress(form, page))
 
-/** Keep a PDF, either in My papers or only on the comparison list. */
-export const uploadPdf = (file: File, to: 'my_papers' | 'comparison_list') =>
+export type UploadPlace = 'my_papers' | 'comparison_list'
+
+// pdfs.ts decides whether a PDF goes to the backend or to Google Drive.
+export const uploadPdf = (file: File, to: UploadPlace) =>
   sendPdf<UploadReply>('POST', `/api/uploads?${new URLSearchParams({ name: file.name, to })}`, file)
 
-/**
- * Add the user's own PDF to a paper. The backend refuses with the code "unsure" if the PDF looks
- * like another paper, unless the user is sure.
- */
 export function addPdf(paperId: number, file: File, isSure: boolean): Promise<Paper> {
   const params = new URLSearchParams({ name: file.name, is_sure: String(isSure) })
   return sendPdf('PUT', `/api/papers/${paperId}/pdf?${params}`, file)
@@ -289,11 +288,33 @@ export function addPdf(paperId: number, file: File, isSure: boolean): Promise<Pa
 
 function sendPdf<Reply>(method: string, address: string, file: File): Promise<Reply> {
   if (file.size > LARGEST_PDF) {
-    const message = 'This PDF is larger than 50 MB, which is the limit.'
-    return Promise.reject(new Problem('too_large', message))
+    return Promise.reject(new Problem('too_large', TOO_LARGE))
   }
   return ask(address, { method, headers: { 'Content-Type': 'application/pdf' }, body: file })
 }
+
+// On the website, these tell the backend about a PDF in the user's Google Drive.
+type InDrive = { drive_id: string; is_new: boolean }
+
+export const uploadDrivePdf = (pdf: InDrive, to: UploadPlace) =>
+  ask<UploadReply>('/api/drive/uploads', withJson('POST', { ...pdf, to }))
+
+export const addDrivePdf = (paperId: number, pdf: InDrive, isSure: boolean) =>
+  ask<Paper>(`/api/drive/papers/${paperId}/pdf`, withJson('PUT', { ...pdf, is_sure: isSure }))
+
+export const findDrivePdf = (paperId: number) =>
+  ask<{ title: string; drive_id: string }>(`/api/drive/papers/${paperId}/pdf`)
+
+/** The token opens the user's own files for an hour. Keep it nowhere. */
+export const getDrivePass = () =>
+  ask<{ token: string; picker_key: string; project: string }>('/api/drive/pass', { method: 'POST' })
+
+/** Where to put a PDF with this fingerprint. It has a drive_id if the PDF is there already. */
+export const makeDriveRoom = (hash: string) =>
+  ask<{ token: string; folder_id: string; drive_id: string | null }>(
+    '/api/drive/room',
+    withJson('POST', { file_hash: hash }),
+  )
 
 export const listSavedPapers = () => ask<Paper[]>('/api/papers')
 

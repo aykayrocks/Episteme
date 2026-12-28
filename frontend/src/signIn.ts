@@ -19,7 +19,9 @@ export function goToSignIn(page: '#sign-in' | '#sign-up' = '#sign-up') {
 /** Leaves the page for Google, which then sends the user back to the same place. */
 export const googleAddress = () => `/api/sign-in?back=${encodeURIComponent(before)}`
 
-export const driveAddress = '/api/sign-in?to=connect_drive&back=%23settings'
+/** Goes to Google to connect Drive, and then back to where the user is now. */
+export const driveAddress = () =>
+  `/api/sign-in?to=connect_drive&back=${encodeURIComponent(window.location.hash || '#')}`
 
 export function noteSearch(form: SearchForm) {
   lastSearch = form
