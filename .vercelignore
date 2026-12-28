@@ -1,0 +1,5 @@
+# The website does not need these.
+backend/demo
+backend/tests
+backend/training
+docs

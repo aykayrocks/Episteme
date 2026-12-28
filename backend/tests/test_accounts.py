@@ -32,6 +32,7 @@ from episteme.google import Google
 from episteme.groq import Groq
 from episteme.lock import Lock
 from episteme.models import LOCAL_USER, Paper, User, now
+from episteme.online import make_app
 from episteme.openalex import OpenAlex
 from episteme.people import Person
 from episteme.relay import BrowserTransport
@@ -538,3 +539,19 @@ def test_the_website_needs_all_its_settings(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("EPISTEME_LOCK", Fernet.generate_key().decode())
     website = read_website()
     assert website and website.address == ADDRESS
+
+
+def test_the_website_does_not_start_without_its_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("EPISTEME_ADDRESS", raising=False)
+    monkeypatch.delenv("EPISTEME_DATABASE_URL", raising=False)
+    with pytest.raises(ValueError, match="EPISTEME_ADDRESS"):
+        make_app()
+    monkeypatch.setenv("EPISTEME_ADDRESS", ADDRESS)
+    for name in ("CONTACT", "GOOGLE_ID", "GOOGLE_SECRET", "GOOGLE_KEY"):
+        monkeypatch.setenv(f"EPISTEME_{name}", "something")
+    monkeypatch.setenv("EPISTEME_LOCK", Fernet.generate_key().decode())
+    with pytest.raises(ValueError, match="EPISTEME_DATABASE_URL"):
+        make_app()
+    # The engine opens no connection until somebody needs one.
+    monkeypatch.setenv("EPISTEME_DATABASE_URL", "postgresql://someone@127.0.0.1:1/nothing")
+    assert make_app().state.website.address == ADDRESS
