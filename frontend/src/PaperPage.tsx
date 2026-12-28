@@ -18,7 +18,8 @@ import {
 import { hasFullText } from './comparisonList.ts'
 import { DownloadButton } from './DownloadButton.tsx'
 import { hasWord } from './words.ts'
-import { useAccount } from './account.ts'
+import { loadAccount, readAccount, useAccount } from './account.ts'
+import { TriesLeft, TryRules } from './FreeTry.tsx'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { MorePapers } from './MorePapers.tsx'
@@ -32,6 +33,9 @@ import { unsavedNotes } from './unsavedNotes.ts'
 const explain = (error: unknown) =>
   error instanceof Problem ? error.message : 'Something went wrong.'
 
+// What the backend says when the AI needs a key. tries.py explains the free tries.
+const NEEDS_KEY = ['key_missing', 'key_refused', 'try_rules', 'tries_used', 'tries_over']
+
 /** Everything about one paper: its profile, the user's questions, notes and saved methodology. */
 export function PaperPage({ paperId }: { paperId: number }) {
   const { reload } = useLibrary()
@@ -43,7 +47,8 @@ export function PaperPage({ paperId }: { paperId: number }) {
   const [wantsNew, setWantsNew] = useState(false)
   // What to do again as soon as the user has saved a key. A function in an object, because React
   // would call a bare function.
-  const [needsKey, setNeedsKey] = useState<{ retry: () => void } | null>(null)
+  // Before a first free try, there are rules to read instead.
+  const [needsKey, setNeedsKey] = useState<{ retry: () => void; isRules?: boolean } | null>(null)
   // A PDF that looks like another paper. The user decides whether it goes to this one.
   const [doubtful, setDoubtful] = useState<ChosenPdf | null>(null)
   // Goes up when the user removes the paper, to start again with an empty page.
@@ -87,12 +92,17 @@ export function PaperPage({ paperId }: { paperId: number }) {
     } catch (error) {
       const code = error instanceof Problem ? error.code : ''
       // A missing key is not a mistake of the user. The form explains enough.
-      if (code !== 'key_missing') setProblem(explain(error))
-      if (code === 'key_missing' || code === 'key_refused') {
-        setNeedsKey({ retry: () => void run(what, work, whenDone) })
+      if (code !== 'key_missing' && code !== 'try_rules') setProblem(explain(error))
+      if (NEEDS_KEY.includes(code)) {
+        setNeedsKey({
+          retry: () => void run(what, work, whenDone),
+          isRules: code === 'try_rules',
+        })
       }
     }
     setWaitingFor('')
+    // It may have taken a free try.
+    if (readAccount().tries_left > 0) void loadAccount()
     return worked
   }
 
@@ -192,7 +202,22 @@ export function PaperPage({ paperId }: { paperId: number }) {
           </button>
         </p>
       )}
-      {needsKey && <KeyForm service="gemini" takesFocus onSaved={needsKey.retry} />}
+      {needsKey?.isRules && (
+        <TryRules
+          onAccepted={needsKey.retry}
+          onOwnKey={() => setNeedsKey({ ...needsKey, isRules: false })}
+        />
+      )}
+      {needsKey && !needsKey.isRules && (
+        <KeyForm
+          service="gemini"
+          takesFocus
+          onSaved={() => {
+            void loadAccount()
+            needsKey.retry()
+          }}
+        />
+      )}
 
       {profile && (
         <ProfileParts
@@ -222,6 +247,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
               ))}
           </div>
           <QuestionForm isBusy={waitingFor !== ''} onAsk={ask} />
+          <TriesLeft />
           <p className="facts">
             <i>Each question sends the text that Episteme has of this paper to Google again.</i>
           </p>
@@ -301,6 +327,7 @@ function MakeProfile({ paper, isOutdated, onMake, onChoosePdf }: MakeProps) {
           summary at the start of a paper, so many parts will say “Not stated in the abstract”.
         </p>
       )}
+      <TriesLeft />
       <button type="button" className="primary" onClick={onMake}>
         {paper.full_text === 'yours' ? 'Send it and make the profile' : 'Make the profile'}
       </button>

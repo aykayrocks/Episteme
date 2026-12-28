@@ -639,7 +639,7 @@ button:disabled {
   margin-bottom: 0.75rem;
 }
 
-.panel label input {
+.panel label input:not([type='checkbox']) {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -3102,4 +3102,31 @@ main ul.history li {
   min-height: 24rem;
   background: var(--surface);
   border: 1px solid var(--line);
+}
+
+.panel label.check {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.privacy {
+  max-width: 46rem;
+}
+
+.privacy h3 {
+  margin-top: 2rem;
+}
+
+.privacy li + li,
+.privacy dd + dt {
+  margin-top: 0.6rem;
+}
+
+.privacy dt {
+  font-weight: 600;
+}
+
+.privacy dd {
+  margin: 0;
 }

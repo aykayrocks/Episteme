@@ -20,7 +20,7 @@ from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import TrendReport, now
 from episteme.openalex import OpenAlex, Topic, TopicPaper
 from episteme.people import person_of
-from episteme.threads import make_helpers
+from episteme.threads import do_all, make_helpers
 from episteme.trends_check import Check, Checker
 from episteme.trends_count import Found, PlaceFinder, Reader, Thing, find_names, simplify
 from episteme.trends_ideas import (
@@ -239,7 +239,7 @@ def explore(openalex: OpenAlex, topic: Topic) -> Result:
             )
         all_by_year = pool.submit(openalex.count_topic, everything, "year")
         by_country = pool.submit(openalex.count_topic, topic, "country")
-        samples = list(pool.map(openalex.read_topic, parts))
+        samples = do_all(pool, openalex.read_topic, parts)
 
         sample = Sample(samples)
         papers, periods = sample.papers, sample.periods
@@ -265,7 +265,7 @@ def explore(openalex: OpenAlex, topic: Topic) -> Result:
             *find_places(reader, countries, place_quotes),
         ]
         checker = Checker(openalex, topic, total, len(papers), parts[3].year_from)
-        checks = list(pool.map(checker.check, ideas))
+        checks = do_all(pool, checker.check, ideas)
 
     all_years = all_by_year.result()
     common = [one for one in methods if len(one.papers) >= 3]

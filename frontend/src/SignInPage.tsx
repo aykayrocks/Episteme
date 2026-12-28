@@ -19,7 +19,7 @@ type Props = {
 
 /** Signing in and making an account are the same thing for Google. Only our words differ. */
 export function SignInPage({ isNew = false, news }: Props) {
-  const { is_signed_in, name } = useAccount()
+  const { is_signed_in, name, tries_left } = useAccount()
   if (is_signed_in) {
     return (
       <div className="gate">
@@ -55,6 +55,9 @@ export function SignInPage({ isNew = false, news }: Props) {
             <p>It is free, and you need no new password. You use your Google account.</p>
             <ul>
               <li>Your papers and notes open on all your devices.</li>
+              {tries_left > 0 && (
+                <li>You can try the AI {tries_left} times for free, without a key of your own.</li>
+              )}
               <li>
                 Your PDFs stay in your own Google Drive. It is connected at the same time. You can also
                 say no to that.
@@ -71,7 +74,8 @@ export function SignInPage({ isNew = false, news }: Props) {
           <>
             <p className="facts">
               Episteme sees your name and email address. It never sees your Google password. In your
-              Google Drive, it can open only the files that you pick or that it puts there.
+              Google Drive, it can open only the files that you pick or that it puts there.{' '}
+              <a href="#privacy">More about your privacy</a>
             </p>
             <p>
               Already have one? <a href="#sign-in">Sign in</a>

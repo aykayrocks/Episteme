@@ -10,6 +10,7 @@ from typing import Literal
 
 from episteme.errors import SourceError
 from episteme.openalex import OpenAlex, Topic
+from episteme.relay import AskInBrowser
 from episteme.trends_count import PlaceFinder
 from episteme.trends_ideas import RARE_PLACE, Idea
 
@@ -67,8 +68,8 @@ class Checker:
 
     def _check_combination(self, idea: Idea) -> Check:
         one, two = (thing.aliases for thing in idea.things)
-        both = self._count(one, two)
-        expected = self._count(one) * self._count(two) / self._total
+        both, first, second = self._count_each([(one, two), (one,), (two,)])
+        expected = first * second / self._total
         holds = expected >= FEWEST_EXPECTED and both <= MOST_OF_EXPECTED * expected
         return _judge(holds, in_openalex=both, expected=round(expected))
 
@@ -84,6 +85,19 @@ class Checker:
         # We cannot ask OpenAlex how many papers name any place, so we use the share in our sample.
         with_place = self._total * idea.counts[1] / self._sample_size
         return _judge(found <= RARE_PLACE * with_place, in_openalex=found)
+
+    def _count_each(self, questions: list[tuple[tuple[str, ...], ...]]) -> list[int]:
+        """On the website, the browser then hears of all questions at once."""
+        counts: list[int] = []
+        missing: AskInBrowser | None = None
+        for things in questions:
+            try:
+                counts.append(self._count(*things))
+            except AskInBrowser as error:
+                missing = error
+        if missing:
+            raise missing
+        return counts
 
     def _count(self, *things: tuple[str, ...]) -> int:
         return sum(self._openalex.count_topic(self._topic, "year", things).values())

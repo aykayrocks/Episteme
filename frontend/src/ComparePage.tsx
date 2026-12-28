@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useAccount } from './account.ts'
 import { AddPdfButton } from './AddPdfButton.tsx'
 import {
   comparePapers,
@@ -38,6 +39,7 @@ export function ComparePage() {
   const [progress, setProgress] = useState('')
   const [problem, setProblem] = useState('')
   const [needsKey, setNeedsKey] = useState(false)
+  const { tries_left } = useAccount()
   // Comparing takes minutes. If the user leaves in the meantime, we start no more papers.
   const isOpen = useRef(true)
   useKeepFocus(isBusy)
@@ -244,6 +246,9 @@ export function ComparePage() {
           {problem.includes('It stopped at') &&
             ' Finished profiles are kept, so you can go on later without using requests on them again.'}
         </p>
+      )}
+      {needsKey && tries_left > 0 && (
+        <p>Your free tries are for one paper at a time. A comparison needs your own free key.</p>
       )}
       {needsKey && <KeyForm service="gemini" takesFocus onSaved={() => void run()} />}
       <History />

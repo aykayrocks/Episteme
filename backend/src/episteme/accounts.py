@@ -16,6 +16,7 @@ from episteme.google import SignInFailed, Welcome
 from episteme.lock import Lock
 from episteme.models import Paper, User, now
 from episteme.people import person_of
+from episteme.tries import tries_left
 from episteme.visits import (
     KEY_NAMES,
     WHO,
@@ -47,6 +48,10 @@ class Account(BaseModel):
     name: str = ""
     email: str = ""
     has_drive: bool = False
+    # Where people can write to about the website.
+    contact: str = ""
+    # How often they can still use the AI without a key of their own.
+    tries_left: int = 0
 
 
 class Goodbye(BaseModel):
@@ -56,11 +61,12 @@ class Goodbye(BaseModel):
 
 @about.get("/api/account")
 def get_account(request: Request) -> Account:
-    if request.app.state.website is None:
+    website: Website | None = request.app.state.website
+    if website is None:
         return Account(is_online=False)
     visit = visit_of(request)
     if not visit.is_signed_in:
-        return Account(is_online=True)
+        return Account(is_online=True, contact=website.contact, tries_left=tries_left(request))
     engine: Engine = request.app.state.engine
     with engine.connect() as connection:
         row = connection.execute(
@@ -72,6 +78,8 @@ def get_account(request: Request) -> Account:
         name=row.name or "",
         email=row.email or "",
         has_drive=row.drive_permission is not None,
+        contact=website.contact,
+        tries_left=tries_left(request),
     )
 
 

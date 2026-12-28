@@ -12,6 +12,8 @@ const ANN = {
   name: 'Ann',
   email: 'ann@example.com',
   has_drive: true,
+  contact: 'help@episteme.example',
+  tries_left: 0,
 }
 const FILES = 'https://www.googleapis.com/drive/v3/files'
 const SEND_HERE = 'https://www.googleapis.com/upload/drive/v3/files?upload_id=1'

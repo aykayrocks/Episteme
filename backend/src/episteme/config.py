@@ -52,15 +52,22 @@ def read_website() -> Website | None:
         return None
     if not address.startswith(("https://", "http://localhost")):
         raise ValueError("EPISTEME_ADDRESS has to start with https://")
-    names = ("EPISTEME_GOOGLE_ID", "EPISTEME_GOOGLE_SECRET", "EPISTEME_GOOGLE_KEY", "EPISTEME_LOCK")
+    names = (
+        "EPISTEME_CONTACT",
+        "EPISTEME_GOOGLE_ID",
+        "EPISTEME_GOOGLE_SECRET",
+        "EPISTEME_GOOGLE_KEY",
+        "EPISTEME_LOCK",
+    )
     values = [os.environ.get(name, "") for name in names]
     missing = [name for name, value in zip(names, values, strict=True) if not value]
     if missing:
         raise ValueError(f"The website also needs {', '.join(missing)}")
-    google_id, google_secret, picker_key, secret = values
+    contact, google_id, google_secret, picker_key, secret = values
     try:
         lock = Lock(secret)
     except ValueError:
         raise ValueError("EPISTEME_LOCK is not a secret made by Fernet.generate_key()") from None
     google = Google(google_id, google_secret)
-    return Website(address, google, lock, Drive(google, lock), picker_key)
+    free_key = os.environ.get("EPISTEME_FREE_KEY") or None
+    return Website(address, google, lock, Drive(google, lock), picker_key, contact, free_key)

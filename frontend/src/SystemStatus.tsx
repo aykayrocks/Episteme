@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useAccount } from './account.ts'
 import { fetchHealth, type Health } from './health.ts'
 
 /** Everything the page can be doing. Exactly one of these is true at any moment. */
@@ -7,6 +8,7 @@ type State = { step: 'checking' } | { step: 'answered'; health: Health } | { ste
 /** The foot of every page: says whether the backend works. */
 export function SystemStatus() {
   const [state, setState] = useState<State>({ step: 'checking' })
+  const { is_online } = useAccount()
   const [attempt, setAttempt] = useState(1)
 
   // React runs this after drawing the page, and again whenever `attempt` changes.
@@ -31,28 +33,35 @@ export function SystemStatus() {
   return (
     <footer>
       <div role="status" aria-label="System status">
-        <StatusMessage state={state} />
+        <StatusMessage state={state} isOnline={is_online} />
       </div>
       <button type="button" onClick={checkAgain} disabled={state.step === 'checking'}>
         Check again
       </button>
+      {is_online && <a href="#privacy">Privacy</a>}
       <a href="#licences">Open-source licences</a>
     </footer>
   )
 }
 
-function StatusMessage({ state }: { state: State }) {
+function StatusMessage({ state, isOnline }: { state: State; isOnline: boolean }) {
   if (state.step === 'checking') return <p>Checking…</p>
 
   if (state.step === 'unreachable') {
-    return <p className="problem">Episteme has stopped. Start it again, then press “Check again”.</p>
+    return (
+      <p className="problem">
+        {isOnline
+          ? 'Episteme does not answer. Check your internet connection, then press “Check again”.'
+          : 'Episteme has stopped. Start it again, then press “Check again”.'}
+      </p>
+    )
   }
 
   if (state.health.status === 'unhealthy') {
     return (
       <p className="problem">
-        Episteme is running, but it cannot open its database, where your papers are. The window that
-        Episteme runs in shows the reason.
+        Episteme is running, but it cannot open its database, where your papers are.{' '}
+        {isOnline ? 'Try again in a few minutes.' : 'The window that Episteme runs in shows the reason.'}
       </p>
     )
   }

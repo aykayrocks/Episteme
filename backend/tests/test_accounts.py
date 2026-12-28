@@ -7,6 +7,7 @@ from typing import Any
 
 import httpx2
 import pytest
+from browser import ADDRESS, Browser
 from cryptography.fernet import Fernet
 from fake_drive import FakeDrive
 from fake_europepmc import FakeEuropePMC
@@ -20,6 +21,7 @@ from sqlalchemy.orm import Session
 from test_profile import SLEEP_PDF
 from test_uploads import make_pdf
 
+from episteme import tries
 from episteme.app import create_app
 from episteme.config import read_website
 from episteme.drive import Drive
@@ -32,10 +34,10 @@ from episteme.lock import Lock
 from episteme.models import LOCAL_USER, Paper, User, now
 from episteme.openalex import OpenAlex
 from episteme.people import Person
+from episteme.relay import BrowserTransport
 from episteme.settings import is_groq_on
 from episteme.visits import _VISIT, BrowserKeys, Visit, Website
 
-ADDRESS = "https://episteme.example"
 ANN = {"sub": "g-ann", "name": "Ann", "email": "ann@example.com"}
 BEN = {"sub": "g-ben", "name": "Ben", "email": "ben@example.com"}
 
@@ -70,13 +72,23 @@ def new_browser(
         monkeypatch.setenv(f"EPISTEME_{name}_KEY", "key-of-the-owner")
     lock = Lock(Fernet.generate_key().decode())
     keys = BrowserKeys(lock)
-    openalex = OpenAlex(lambda: keys.read_key("openalex"), transport=httpx2.MockTransport(website))
+    openalex = OpenAlex(
+        lambda: keys.read_key("openalex"),
+        transport=BrowserTransport(httpx2.MockTransport(website)),
+    )
+    openalex.wait = 0
     identity = Google(CLIENT_ID, CLIENT_SECRET, transport=httpx2.MockTransport(account_google))
+    gemini = Gemini(
+        lambda: tries.find_key(keys),
+        transport=httpx2.MockTransport(google),
+        before_asking=tries.count_request,
+    )
+    gemini.wait = 0
     app = create_app(
         engine,
         tmp_path / "pdfs",
         openalex,
-        Gemini(lambda: keys.read_key("gemini"), transport=httpx2.MockTransport(google)),
+        gemini,
         FullText(openalex, transport=httpx2.MockTransport(internet)),
         europepmc=EuropePMC(transport=httpx2.MockTransport(europepmc)),
         website=Website(
@@ -85,9 +97,11 @@ def new_browser(
             lock,
             Drive(identity, lock, transport=httpx2.MockTransport(drive)),
             "picker-key",
+            "help@episteme.example",
+            "key-for-tries",
         ),
     )
-    return lambda: TestClient(app, base_url=ADDRESS, follow_redirects=False)
+    return lambda: Browser(app, website)
 
 
 @pytest.fixture
@@ -140,6 +154,8 @@ def test_a_new_person_signs_in_and_out(browser: TestClient, account_google: Fake
         "name": "Ann",
         "email": "ann@example.com",
         "has_drive": True,
+        "contact": "help@episteme.example",
+        "tries_left": 0,
     }
     question = account_google.last_question
     assert question["scope"].split() == [
@@ -509,6 +525,7 @@ def test_the_website_needs_all_its_settings(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.delenv("EPISTEME_ADDRESS", raising=False)
     assert read_website() is None
     monkeypatch.setenv("EPISTEME_ADDRESS", f"{ADDRESS}/")
+    monkeypatch.setenv("EPISTEME_CONTACT", "help@episteme.example")
     monkeypatch.setenv("EPISTEME_GOOGLE_ID", "id")
     monkeypatch.setenv("EPISTEME_GOOGLE_SECRET", "do-not-show")
     monkeypatch.setenv("EPISTEME_GOOGLE_KEY", "picker-key")

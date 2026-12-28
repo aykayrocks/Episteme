@@ -53,8 +53,11 @@ class Gemini:
         read_key: Callable[[], str | None],
         transport: httpx2.BaseTransport | None = None,
         groq: Groq | None = None,
+        before_asking: Callable[[], None] = lambda: None,
     ) -> None:
         self._read_key = read_key
+        # Called before each question. It may raise LimitReached. See tries.py.
+        self._before_asking = before_asking
         self._groq = groq
         self.wait = 3.0  # Seconds before trying again. Tests set it to 0.
         self.patience: float = PATIENCE
@@ -147,6 +150,7 @@ class Gemini:
 
     def _write_with(self, model: str, key: str, body: Any) -> Any:
         """Ask one model once, and log how long that took."""
+        self._before_asking()
         start = time.monotonic()
         try:
             reply = self._ask("POST", f"/models/{model}:generateContent", key, body)

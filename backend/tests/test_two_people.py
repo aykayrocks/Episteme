@@ -228,7 +228,8 @@ def test_deleting_a_user_deletes_all_that_they_own(
 
 def test_every_table_has_an_owner() -> None:
     # A row of collection_papers has no owner. It joins two rows that do have one.
-    others = {"users", "collection_papers"}
+    # A row of free_requests is about one day, and says nothing about anybody.
+    others = {"users", "collection_papers", "free_requests"}
     for mapper in Base.registry.mappers:
         name = mapper.class_.__tablename__
         assert issubclass(mapper.class_, Owned) == (name not in others), name
