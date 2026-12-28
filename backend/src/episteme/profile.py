@@ -21,6 +21,7 @@ from episteme.pdf import read_pdf
 from episteme.people import person_of
 from episteme.search import PaperReply
 from episteme.sentences import Sentence, split_paper, split_text
+from episteme.tries import check_access, free_try
 from episteme.uploads import MOST_PAGES
 
 # The parts of a profile, and what the AI has to look for. The page has a title for each.
@@ -145,11 +146,8 @@ def make_profile(paper_id: int, request: Request, save: bool = True) -> ProfileR
     """Make a profile. A comparison passes save=False, because comparing is not saving."""
     state = request.app.state
     full_text: FullText = state.full_text
-    gemini: Gemini = state.gemini
-    try:
-        gemini.get_key()  # Without a key, the user should not have to wait for a download first.
-    except SourceError as error:
-        raise explain(error) from error
+    # A comparison takes many requests, so it needs the user's own key.
+    is_try = check_access(request, may_try=save)
     start = monotonic()
     content = full_text.fetch(person_of(request), paper_id)
     fetched = monotonic()
@@ -158,20 +156,21 @@ def make_profile(paper_id: int, request: Request, save: bool = True) -> ProfileR
         "Paper %d: getting the file took %.1f s, reading it %.1f s (%s, %d sentences)",
         *(paper_id, fetched - start, monotonic() - fetched, source.kind, len(sentences)),
     )
-    reply, model = _ask(request, PROFILE_TASK, sentences)
-    log.info("Paper %d: Gemini was done after %.0f s in all", paper_id, monotonic() - start)
-    finder = QuoteFinder(sentences)
-    try:
-        profile = Profile(
-            answers={name: finder.check(Draft.model_validate(reply[name])) for name in PARTS},
-            words=reply["words"][:8],
-            suggestions=reply["suggestions"][:3],
-            source=source,
-            model=model,
-            made_at=now().isoformat(),
-        )
-    except (KeyError, TypeError, ValidationError) as error:
-        raise explain(SourceError("Gemini gave no usable answer. Try again.")) from error
+    with free_try(request, is_try=is_try):
+        reply, model = _ask(request, PROFILE_TASK, sentences)
+        log.info("Paper %d: Gemini was done after %.0f s in all", paper_id, monotonic() - start)
+        finder = QuoteFinder(sentences)
+        try:
+            profile = Profile(
+                answers={name: finder.check(Draft.model_validate(reply[name])) for name in PARTS},
+                words=reply["words"][:8],
+                suggestions=reply["suggestions"][:3],
+                source=source,
+                model=model,
+                made_at=now().isoformat(),
+            )
+        except (KeyError, TypeError, ValidationError) as error:
+            raise explain(SourceError("Gemini gave no usable answer. Try again.")) from error
     with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)
         paper.profile = profile.model_dump()
@@ -184,13 +183,15 @@ def make_profile(paper_id: int, request: Request, save: bool = True) -> ProfileR
 @router.post("/questions")
 def ask_question(paper_id: int, new: NewQuestion, request: Request) -> ProfileReply:
     """Answer the user's own question from the paper. The same question again replaces the old."""
+    is_try = check_access(request, may_try=True)
     sentences, source = read_paper(request, paper_id)
     form = DRAFT_FORM | {"description": "The answer to the reader's question."}
-    reply, _ = _ask(request, f"{QUESTION_TASK}\nThe question: {new.text}", sentences, form)
-    try:
-        answer = QuoteFinder(sentences).check(Draft.model_validate(reply))
-    except ValidationError as error:
-        raise explain(SourceError("Gemini gave no usable answer. Try again.")) from error
+    with free_try(request, is_try=is_try):
+        reply, _ = _ask(request, f"{QUESTION_TASK}\nThe question: {new.text}", sentences, form)
+        try:
+            answer = QuoteFinder(sentences).check(Draft.model_validate(reply))
+        except ValidationError as error:
+            raise explain(SourceError("Gemini gave no usable answer. Try again.")) from error
     question = Question(text=new.text, answer=answer, source=source)
     with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)

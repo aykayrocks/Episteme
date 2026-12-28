@@ -1,6 +1,6 @@
 """The database tables, described as Python classes."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -13,6 +13,7 @@ from sqlalchemy import (
     Text,
     TypeDecorator,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -63,6 +64,18 @@ class User(Base):
     # What lets Episteme use its own files in the person's Google Drive, locked (see lock.py). None
     # if they said no.
     drive_permission: Mapped[str | None] = mapped_column(Text)
+    # The free tries of the AI (see tries.py), and whether the person has agreed to their rules.
+    tries_used: Mapped[int] = mapped_column(default=0, server_default="0")
+    knows_try_rules: Mapped[bool] = mapped_column(default=False, server_default=false())
+
+
+class FreeRequests(Base):
+    """How often all free tries together asked Gemini in one day. It says nothing about anybody."""
+
+    __tablename__ = "free_requests"
+
+    day: Mapped[date] = mapped_column(primary_key=True)
+    count: Mapped[int]
 
 
 class Owned:

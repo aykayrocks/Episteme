@@ -84,7 +84,7 @@ const PARTS: Part[] = [
 /** Tells a newcomer what Episteme does, one step at a time, below the search on the first page. */
 export function HomeStory({ onSearch }: { onSearch: () => void }) {
   const story = useRef<HTMLDivElement>(null)
-  const { is_online } = useAccount()
+  const { is_online, tries_left } = useAccount()
   useComeIn(story)
 
   return (
@@ -134,8 +134,11 @@ export function HomeStory({ onSearch }: { onSearch: () => void }) {
           )}
           <div>
             <h4>Your own free key, for the AI</h4>
+            {tries_left > 0 && (
+              <p>After you sign in, you can try the AI {tries_left} times without a key.</p>
+            )}
             <p>
-              The first time you want a paper explained, or papers compared, Episteme asks for your
+              {tries_left > 0 ? 'After that, when' : 'The first time'} you want a paper explained, or papers compared, Episteme asks for your
               key right there and shows you how to get one. It is like a password that Google gives
               you for its AI, Gemini. It needs no payment card.
             </p>

@@ -7,13 +7,15 @@ import { goToSignIn, keepSearch, noteSearch, takeSearch } from './signIn.ts'
 import { SignInPage } from './SignInPage.tsx'
 import { EMPTY_FORM } from './searchForm.ts'
 
-const OUT = { is_online: true, is_signed_in: false, name: '', email: '', has_drive: false }
+const OUT = { is_online: true, is_signed_in: false, name: '', email: '', has_drive: false, contact: '', tries_left: 0 }
 const ANN = {
   is_online: true,
   is_signed_in: true,
   name: 'Ann',
   email: 'ann@example.com',
   has_drive: true,
+  contact: 'help@episteme.example',
+  tries_left: 0,
 }
 
 let account: typeof OUT

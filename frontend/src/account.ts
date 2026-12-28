@@ -8,6 +8,8 @@ const LAPTOP: Account = {
   name: '',
   email: '',
   has_drive: false,
+  contact: '',
+  tries_left: 0,
 }
 
 let account = LAPTOP

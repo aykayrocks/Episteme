@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { isVisitor, useAccount } from './account.ts'
+import { isVisitor, loadAccount, useAccount } from './account.ts'
 import { AccountSetting, DeleteSetting, DriveSetting } from './AccountSettings.tsx'
 import { allowGroq, forgetKey, isGroqUsed, isKeySaved, Problem, type Service } from './api.ts'
 import { KeyForm } from './KeyForm.tsx'
@@ -33,6 +33,11 @@ export function SettingsPage({ news }: { news?: string }) {
   const [saved, setSaved] = useState<Partial<Record<Service, boolean>>>({})
   const change = (service: Service, isSaved: boolean) =>
     setSaved((all) => ({ ...all, [service]: isSaved }))
+  const changeKey = (service: Service, isSaved: boolean) => {
+    change(service, isSaved)
+    // With a key of their own, a person has no more free tries, and the other way round.
+    void loadAccount()
+  }
 
   useEffect(() => {
     if (!hasKeys) return
@@ -61,7 +66,7 @@ export function SettingsPage({ news }: { news?: string }) {
         </div>
         <div>
           {KEYS.map((one) => (
-            <KeySetting key={one.service} {...one} isSaved={saved[one.service]} onChange={change} />
+            <KeySetting key={one.service} {...one} isSaved={saved[one.service]} onChange={changeKey} />
           ))}
           <p className="facts key-note">
             {account.is_online

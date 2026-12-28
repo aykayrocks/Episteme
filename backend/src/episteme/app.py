@@ -24,6 +24,7 @@ from episteme import (
     search,
     settings,
     trends,
+    tries,
     uploads,
     user_keys,
 )
@@ -34,6 +35,7 @@ from episteme.groq import Groq
 from episteme.models import LOCAL_USER
 from episteme.openalex import OpenAlex
 from episteme.people import Person
+from episteme.relay import AskInBrowser, BrowserTransport, Unpacker, explain_questions
 from episteme.visits import BrowserKeys, Website, current_user, make_doorkeeper, user_of
 
 
@@ -75,7 +77,10 @@ def create_app(
     app.state.who = user_of if website else who
     key_place: keys.KeyPlace = BrowserKeys(website.lock) if website else keys
     app.state.keys = key_place
-    app.state.openalex = openalex or OpenAlex(lambda: key_place.read_key(keys.OPENALEX))
+    app.state.openalex = openalex or OpenAlex(
+        lambda: key_place.read_key(keys.OPENALEX),
+        transport=BrowserTransport() if website else None,
+    )
 
     def is_groq_on() -> bool:
         user = current_user() if website else LOCAL_USER
@@ -84,13 +89,18 @@ def create_app(
     app.state.groq = groq or Groq(lambda: key_place.read_key(keys.GROQ), is_on=is_groq_on)
     app.state.europepmc = europepmc or EuropePMC()
     app.state.gemini = gemini or Gemini(
-        lambda: key_place.read_key(keys.GEMINI), groq=app.state.groq
+        lambda: tries.find_key(key_place),
+        groq=app.state.groq,
+        before_asking=tries.count_request,
     )
     app.state.full_text = paper_finder or FullText(app.state.openalex)
 
     # The part that is added last looks at a request first.
     if website:
         app.middleware("http")(make_doorkeeper(website, engine))
+        # The doorkeeper has to see the request that the browser repeats, and not its envelope.
+        app.add_middleware(Unpacker)
+        app.add_exception_handler(AskInBrowser, explain_questions)
 
     # Refuse requests that arrive under any other name. Without this, a hostile website
     # could point its own address at this computer and read the replies.
@@ -103,6 +113,7 @@ def create_app(
     if website:
         app.include_router(accounts.router)
         app.include_router(drive_uploads.router)
+        app.include_router(tries.router)
     else:
         app.include_router(uploads.laptop)
     app.include_router(search.router)

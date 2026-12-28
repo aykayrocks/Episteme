@@ -40,5 +40,7 @@ On a website, how do we know whose library to open, and where do each student's 
 | `EPISTEME_ADDRESS` | Its address, such as `https://episteme.example`. This turns the website on |
 | `EPISTEME_GOOGLE_ID` and `EPISTEME_GOOGLE_SECRET` | From the Google Cloud project. Google must know the address `/api/sign-in/done` |
 | `EPISTEME_GOOGLE_KEY` | An API key that works only for Google Picker and only from our address. The browser sees it (see 0009) |
+| `EPISTEME_CONTACT` | An email address or web page where people can reach us. The privacy page shows it |
+| `EPISTEME_FREE_KEY` | A Gemini key for the free tries (see 0010), from a Google project without billing. Without this setting there are none |
 | `EPISTEME_LOCK` | A secret from `Fernet.generate_key()`. With a new one, everybody signs in again and adds their keys again |
 | `EPISTEME_DATABASE_URL` | The PostgreSQL database |

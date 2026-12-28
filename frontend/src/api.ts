@@ -1,10 +1,18 @@
+import { readAccount } from './account.ts'
+import { fetchWithOpenAlex, NoOpenAlex } from './askOpenAlex.ts'
 import { neededSources } from './sources.ts'
 import { goToSignIn } from './signIn.ts'
 
 // The backend has the same limit in uploads.py.
 export const LARGEST_PDF = 50 * 1024 * 1024
 export const TOO_LARGE = 'This PDF is larger than 50 MB, which is the limit.'
-const STOPPED = 'Episteme has stopped. Start it again, then try once more.'
+const stopped = () =>
+  readAccount().is_online
+    ? 'Episteme does not answer. Check your internet connection, and try again.'
+    : 'Episteme has stopped. Start it again, then try once more.'
+
+const NO_OPENALEX =
+  'Your browser could not reach OpenAlex, where the papers come from. Check your internet connection, or turn off your ad blocker for this page.'
 
 /** One of the user's own notes. A note from before a paper could have several has no date. */
 export type Note = { id: number; text: string; written_at: string | null }
@@ -448,6 +456,10 @@ export type Account = {
   name: string
   email: string
   has_drive: boolean
+  /** Where people can write to about the website. */
+  contact: string
+  /** Free uses of the AI that are left. 0 for someone with a key of their own. */
+  tries_left: number
 }
 
 export const getAccount = () => ask<Account>('/api/account')
@@ -457,6 +469,9 @@ export const signOut = () => ask<null>('/api/sign-out', { method: 'POST' })
 /** Deletes it for good. `is_google_done` is false if Google may still list Episteme. */
 export const deleteAccount = () =>
   ask<{ is_google_done: boolean }>('/api/account', { method: 'DELETE' })
+
+/** Say that the person is 18 or older and knows what happens to the text. */
+export const acceptTryRules = () => ask<null>('/api/tries/rules', withJson('PUT', { is_adult: true }))
 
 export type Service = 'openalex' | 'gemini' | 'groq'
 
@@ -491,9 +506,10 @@ function withJson(method: string, body: unknown): RequestInit {
 async function ask<Reply>(address: string, options?: RequestInit): Promise<Reply> {
   let response: Response
   try {
-    response = await fetch(address, options)
-  } catch {
-    throw new Problem('unreachable', STOPPED)
+    response = await fetchWithOpenAlex(address, options)
+  } catch (error) {
+    if (error instanceof NoOpenAlex) throw new Problem('unreachable', NO_OPENALEX)
+    throw new Problem('unreachable', stopped())
   }
   // 204 means that it worked and there is nothing to send back.
   if (response.status === 204) return null as Reply
@@ -508,10 +524,15 @@ async function ask<Reply>(address: string, options?: RequestInit): Promise<Reply
     throw new Problem(body.detail.code, body.detail.message)
   }
   if (response.status === 502) {
-    throw new Problem('unreachable', STOPPED)
+    throw new Problem('unreachable', stopped())
   }
   if (response.status === 422) {
     throw new Problem('invalid', 'Check what you typed. Years need four digits.')
   }
-  throw new Problem('unknown', 'Something went wrong. The window that Episteme runs in shows the reason.')
+  throw new Problem(
+    'unknown',
+    readAccount().is_online
+      ? 'Something went wrong in Episteme. Try again in a minute.'
+      : 'Something went wrong. The window that Episteme runs in shows the reason.',
+  )
 }

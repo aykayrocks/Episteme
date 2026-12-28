@@ -54,6 +54,10 @@ class Website:
     drive: Drive
     # Google's window for picking a file asks for this. It is not a secret.
     picker_key: str
+    # Where people can write to, an email address or a web address. The privacy page shows it.
+    contact: str
+    # The owner's own Gemini key for the free tries (see tries.py). None turns them off.
+    free_key: str | None = None
 
     @property
     def host(self) -> str:

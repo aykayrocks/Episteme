@@ -27,6 +27,7 @@ import { News } from './News.tsx'
 import { PaperPanel } from './PaperPanel.tsx'
 import { PdfPage } from './PdfPage.tsx'
 import { PickedPapers } from './PickedPapers.tsx'
+import { PrivacyPage } from './PrivacyPage.tsx'
 import { SearchPage } from './SearchPage.tsx'
 import { SettingsPage } from './SettingsPage.tsx'
 import { Sidebar } from './Sidebar.tsx'
@@ -44,6 +45,7 @@ const GAPS = '#gaps'
 const TRENDS = '#trends'
 const SETTINGS = '#settings'
 const LICENCES = '#licences'
+const PRIVACY = '#privacy'
 const SIGN_IN = '#sign-in'
 const SIGN_UP = '#sign-up'
 
@@ -59,6 +61,7 @@ const NAMES: Record<string, string> = {
   [GAPS]: 'Research Gaps',
   [TRENDS]: 'Trends',
   [SETTINGS]: 'Settings',
+  [PRIVACY]: 'Privacy',
   [LICENCES]: 'Open-source licences',
   [SIGN_IN]: 'Sign in',
   [SIGN_UP]: 'Create an account',
@@ -98,7 +101,7 @@ export function App() {
   const isSignIn = page === SIGN_IN || page === SIGN_UP
   const isOther = page === MY_PAPERS || page === SETTINGS || isSignIn || Boolean(textOf ?? freePdfOf ?? pdfOf)
   const isQuestion = page === QUESTION
-  const isHome = !isQuestion && !isCompare && !isGaps && !isTrends && !isOther && page !== LICENCES
+  const isHome = !isQuestion && !isCompare && !isGaps && !isTrends && !isOther && page !== LICENCES && page !== PRIVACY
   const step = isHome ? '#' : isCompare ? COMPARE : isGaps || isTrends ? GAPS : isSignIn ? SIGN_IN : page
 
   const isStranger = isVisitor(useAccount())
@@ -142,6 +145,7 @@ export function App() {
             {page === MY_PAPERS && (isStranger ? <SignInPage isNew /> : <LibraryPage />)}
             {isSignIn && <SignInPage key={page} isNew={page === SIGN_UP} news={notice} />}
             {page === SETTINGS && <SettingsPage news={notice} />}
+            {page === PRIVACY && <PrivacyPage />}
             {page === LICENCES && <LicencesPage />}
             {page === COMPARE && <ComparePage />}
             {page === HISTORY && <HistoryPage />}
