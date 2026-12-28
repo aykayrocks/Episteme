@@ -17,7 +17,7 @@ export function ComparisonPage({ id }: { id: number }) {
   const { comparison, problem } = useComparison(id)
   if (!comparison) return problem ? <p className="problem">{problem}</p> : <p role="status">Loading…</p>
   return (
-    <>
+    <div className="comparison">
       <p>
         <a href="#compare">All comparisons</a>
       </p>
@@ -31,7 +31,7 @@ export function ComparisonPage({ id }: { id: number }) {
           Find more papers
         </a>
       </p>
-    </>
+    </div>
   )
 }
 

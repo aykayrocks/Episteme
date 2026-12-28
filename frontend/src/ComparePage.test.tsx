@@ -4,6 +4,7 @@ import { getProfile, type Answer, type Comparison, type Paper, type Profile } fr
 import { CitedPapersPage } from './CitedPapersPage.tsx'
 import { ComparePage } from './ComparePage.tsx'
 import { ComparisonPage } from './ComparisonPage.tsx'
+import { History, HistoryPage } from './History.tsx'
 import { LibraryProvider } from './LibraryProvider.tsx'
 import { PART_TITLES } from './profileParts.ts'
 import { SideBySide } from './SideBySide.tsx'
@@ -88,6 +89,7 @@ function makeProfile(kind: Profile['source']['kind'], answers: Record<string, An
 let papers: Paper[]
 let sent: string[]
 let limitAt: string
+let made: Comparison[]
 let profiles: Record<number, Profile>
 
 beforeEach(() => {
@@ -97,6 +99,7 @@ beforeEach(() => {
   ]
   sent = []
   limitAt = ''
+  made = [comparison]
   profiles = {}
   vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
     const method = options?.method ?? 'GET'
@@ -123,7 +126,12 @@ beforeEach(() => {
       return Promise.resolve(Response.json([makePaper(9, 'An older study', { is_listed: false })]))
     }
     if (address === '/api/comparisons') {
-      return Promise.resolve(Response.json(method === 'POST' ? comparison : [comparison]))
+      return Promise.resolve(Response.json(method === 'POST' ? comparison : made))
+    }
+    const deleted = Number(address.match(/^\/api\/comparisons\/(\d+)$/)?.[1])
+    if (deleted && method === 'DELETE') {
+      made = made.filter((one) => one.id !== deleted)
+      return Promise.resolve(new Response(null, { status: 204 }))
     }
     return Promise.resolve(Response.json([]))
   })
@@ -351,4 +359,68 @@ test('says which papers it gets in full, and which only have an abstract', async
   expect(screen.getByText(/first downloads the free papers for you/)).toBeTruthy()
   expect(screen.queryByText(/Do not send a paper that is secret/)).toBeNull()
   expect(screen.getByRole('button', { name: 'Compare 3 papers' })).toBeTruthy()
+})
+
+/** Made on December 1 and the days after. Each has one paper more than the one before. */
+function makeHistory(titles: string[]): Comparison[] {
+  return titles.map((title, index) => {
+    const papers = Array.from({ length: index + 2 }, (_, at) => ({
+      ...comparison.result.papers[0],
+      id: at + 1,
+      title: at === 0 ? title : `Other ${at}`,
+    }))
+    const made_at = `2026-12-0${index + 1}T10:00:00Z`
+    return { id: index + 1, made_at, result: { ...comparison.result, papers } }
+  })
+}
+const shownHistory = () =>
+  within(screen.getByRole('list'))
+    .getAllByRole('link')
+    .map((link) => link.textContent)
+
+test('shows the five newest comparisons, and a link to all when there are more', async () => {
+  made = makeHistory(['A', 'B', 'C', 'D', 'E', 'F'])
+  const { unmount } = show(<History />)
+  expect((await screen.findByRole('link', { name: 'See the full history' })).getAttribute('href')).toBe(
+    '#history',
+  )
+  expect(shownHistory()).toEqual([
+    'F and 6 other papers',
+    'E and 5 other papers',
+    'D and 4 other papers',
+    'C and 3 other papers',
+    'B and 2 other papers',
+  ])
+  unmount()
+
+  made = made.slice(0, 5)
+  show(<History />)
+  await screen.findByText('A and 1 other paper')
+  expect(screen.queryByRole('link', { name: 'See the full history' })).toBeNull()
+})
+
+test('sorts the full history, and deletes from it only after a question', async () => {
+  made = makeHistory(['Birds', 'Ants', 'Cats'])
+  show(<HistoryPage />)
+  const sort = await screen.findByLabelText('Sort by')
+  const [ants, birds, cats] = ['Ants and 2 other papers', 'Birds and 1 other paper', 'Cats and 3 other papers']
+  expect(shownHistory()).toEqual([cats, ants, birds])
+  fireEvent.change(sort, { target: { value: 'oldest' } })
+  expect(shownHistory()).toEqual([birds, ants, cats])
+  fireEvent.change(sort, { target: { value: 'most' } })
+  expect(shownHistory()).toEqual([cats, ants, birds])
+  fireEvent.change(sort, { target: { value: 'title' } })
+  expect(shownHistory()).toEqual([ants, birds, cats])
+
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  const remove = screen.getByRole('button', { name: `Delete: ${ants}` })
+  remove.focus()
+  fireEvent.click(remove)
+  expect(sent).toEqual([])
+  confirm.mockReturnValue(true)
+  fireEvent.click(remove)
+  await waitFor(() => expect(shownHistory()).toEqual([birds, cats]))
+  expect(sent).toEqual(['DELETE /api/comparisons/2'])
+  expect(document.activeElement).toBe(screen.getByRole('link', { name: birds }))
+  confirm.mockRestore()
 })

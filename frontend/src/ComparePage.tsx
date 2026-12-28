@@ -1,22 +1,20 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import {
   comparePapers,
-  deleteComparison,
   emptyComparisonList,
   findMissingFields,
   listComparisonList,
-  listComparisons,
   makeUnsavedProfile,
   Problem,
   savePaper,
   takeOffComparison,
   uploadPdf,
-  type Comparison,
   type Paper,
   type UploadReply,
 } from './api.ts'
 import { canTakeOff, describe, hasFullText, isReadable, MOST_PAPERS } from './comparisonList.ts'
 import { FieldWarning } from './FieldWarning.tsx'
+import { History } from './History.tsx'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { MorePapers } from './MorePapers.tsx'
@@ -154,8 +152,8 @@ export function ComparePage() {
   }
 
   return (
-    <>
-      <h2 className="page-title">Compare papers</h2>
+    <div className="compare">
+      <h2 className="page-title handwritten">Compare papers</h2>
       <p>
         Put papers side by side in a table, and see which methods, datasets, measures, regions and
         assumptions they share. Tick the box in front of any paper in <a href="#question">Question</a> or{' '}
@@ -261,8 +259,8 @@ export function ComparePage() {
         </p>
       )}
       {needsKey && <KeyForm service="gemini" takesFocus onSaved={() => void run()} />}
-      <EarlierComparisons />
-    </>
+      <History />
+    </div>
   )
 }
 
@@ -281,7 +279,7 @@ function AbstractOnly({ papers }: { papers: Paper[] }) {
 
 type CostsProps = { papers: Paper[]; leftOut: Paper[]; onStart: () => void }
 
-/** Says what a comparison takes from the free allowance, and what goes to Google. */
+/** Says what a comparison takes. Settings says more about the free allowance and about Google. */
 function Costs({ papers, leftOut, onStart }: CostsProps) {
   const missing = papers.filter((paper) => !paper.has_profile)
   const hasOwnPdf = missing.some((paper) => paper.full_text === 'yours')
@@ -311,9 +309,7 @@ function Costs({ papers, leftOut, onStart }: CostsProps) {
       <p>
         {missing.length > 0
           ? `${missing.length === 1 ? '1 paper has no profile yet, which takes one request' : `${missing.length} papers have no profile yet, which takes one request each`}. Comparing takes one more.`
-          : 'All these papers have a profile already, so it is only one request to compare them.'}{' '}
-        A free key allows about 20 a day for each of Google’s AI models. If a model is slow, Episteme
-        asks the next one too, which takes an extra request.
+          : 'All these papers have a profile already, so it is only one request to compare them.'}
       </p>
       {hasOnline && (
         <p>
@@ -328,67 +324,10 @@ function Costs({ papers, leftOut, onStart }: CostsProps) {
           secret, not published yet, or full of personal details.
         </p>
       )}
-      {!hasOwnPdf && (
-        <p>
-          The {missing.length > 0 ? 'text of these papers and their profiles' : 'profiles'} go to
-          Google, which may use them to improve its products.
-        </p>
-      )}
       {leftOutNote}
       <button type="button" className="primary" onClick={onStart}>
         Compare {count(papers.length, 'paper')}
       </button>
-    </section>
-  )
-}
-
-function EarlierComparisons() {
-  const [comparisons, setComparisons] = useState<Comparison[]>([])
-  const [problem, setProblem] = useState('')
-
-  useEffect(() => {
-    let isOpen = true
-    listComparisons()
-      .then((found) => isOpen && setComparisons(found))
-      .catch((error: unknown) => isOpen && setProblem(explain(error)))
-    return () => {
-      isOpen = false
-    }
-  }, [])
-
-  function remove(id: number) {
-    if (!window.confirm('Delete this comparison? The papers and their profiles stay.')) return
-    setProblem('')
-    deleteComparison(id)
-      .then(() => setComparisons((all) => all.filter((one) => one.id !== id)))
-      .catch((error: unknown) => setProblem(explain(error)))
-  }
-
-  if (comparisons.length === 0 && !problem) return null
-  return (
-    <section aria-labelledby="earlier">
-      <h2 id="earlier">Earlier comparisons</h2>
-      <p className="facts">Opening one uses no Gemini requests.</p>
-      {problem && (
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-      )}
-      <ul className="papers">
-        {comparisons.map(({ id, made_at, result }) => (
-          <li key={id}>
-            <a href={`#comparison/${id}`}>
-              {result.papers[0].title} and {count(result.papers.length - 1, 'other paper')}
-            </a>
-            <p className="row facts">
-              <span>{new Date(made_at).toLocaleDateString('en', { dateStyle: 'medium' })}</span>
-              <button type="button" className="link" onClick={() => remove(id)}>
-                Delete
-              </button>
-            </p>
-          </li>
-        ))}
-      </ul>
     </section>
   )
 }

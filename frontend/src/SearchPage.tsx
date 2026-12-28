@@ -190,7 +190,7 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
                 </p>
               </>
             ) : (
-              <h2 className="page-title">Your question</h2>
+              <h2 className="page-title handwritten">Your question</h2>
             )}
             <label htmlFor="words" className={isHome ? undefined : 'for-screen-readers'}>
               What do you want to find out?
