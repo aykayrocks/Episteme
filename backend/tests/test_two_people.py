@@ -15,14 +15,10 @@ from test_uploads import make_pdf, send
 from episteme import app as app_module
 from episteme.models import (
     Base,
-    Collection,
     CollectionPaper,
     Comparison,
     Owned,
     Paper,
-    SavedGap,
-    SavedSearch,
-    Setting,
     TrendReport,
     User,
 )
@@ -230,11 +226,11 @@ def test_deleting_a_user_deletes_all_that_they_own(
 
 
 def test_every_table_has_an_owner() -> None:
-    owned = {Setting, Paper, Collection, Comparison, SavedSearch, TrendReport, SavedGap}
-    assert {one.class_ for one in Base.registry.mappers if issubclass(one.class_, Owned)} == owned
     # A row of collection_papers has no owner. It joins two rows that do have one.
     others = {"users", "collection_papers"}
-    assert set(Base.metadata.tables) == {table.__tablename__ for table in owned} | others
+    for mapper in Base.registry.mappers:
+        name = mapper.class_.__tablename__
+        assert issubclass(mapper.class_, Owned) == (name not in others), name
 
 
 def test_only_people_opens_a_session() -> None:
