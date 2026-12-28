@@ -724,6 +724,10 @@ footer button {
   padding: 0.2rem 0.6rem;
 }
 
+footer > a {
+  margin-left: auto;
+}
+
 h2 {
   margin: 0 0 0.75rem;
   font-size: 1.35rem;
@@ -2729,6 +2733,30 @@ main ul.history li {
 .danger:hover:not(:disabled) {
   background: #8f1d17;
   border-color: #8f1d17;
+}
+
+/* Open-source licences */
+
+.licences section {
+  margin-top: 2.5rem;
+}
+
+.licences details {
+  max-width: 46rem;
+  border-top: 1px solid var(--line);
+}
+
+.licences summary {
+  padding: 0.6rem 0;
+  overflow-wrap: anywhere;
+}
+
+.licences pre {
+  margin: 0 0 1.25rem;
+  font: inherit;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* Settings */

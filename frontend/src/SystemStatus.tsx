@@ -36,6 +36,7 @@ export function SystemStatus() {
       <button type="button" onClick={checkAgain} disabled={state.step === 'checking'}>
         Check again
       </button>
+      <a href="#licences">Open-source licences</a>
     </footer>
   )
 }

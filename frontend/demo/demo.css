@@ -33,7 +33,7 @@
 }
 
 /* The state of the backend, which the demo does not have. */
-.app > footer {
+.app > footer > :not(a) {
   display: none;
 }
 
