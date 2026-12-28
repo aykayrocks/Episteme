@@ -52,6 +52,18 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     joined_at: Mapped[datetime] = mapped_column(default=now)
 
+    # Only on the website. Google's own number for the account. None for a visitor who has not
+    # signed in, and for the user of a copy on someone's own computer.
+    google_id: Mapped[str | None] = mapped_column(String(255), index=True, unique=True)
+    # A long random text that a browser sends back, locked, to say whose it is. Numbers can be used
+    # again after somebody leaves. This never is.
+    code: Mapped[str | None] = mapped_column(String(64), index=True, unique=True)
+    name: Mapped[str | None] = mapped_column(Text)
+    email: Mapped[str | None] = mapped_column(Text)
+    # What lets Episteme use its own files in the person's Google Drive, locked (see lock.py). None
+    # if they said no.
+    drive_permission: Mapped[str | None] = mapped_column(Text)
+
 
 class Owned:
     """A row that belongs to one person. people.py makes sure that nobody else sees it."""

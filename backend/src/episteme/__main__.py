@@ -11,7 +11,7 @@ from sqlalchemy.exc import DatabaseError
 from uvicorn.config import LOGGING_CONFIG
 
 from episteme.app import create_app
-from episteme.config import get_database_place, get_pdf_folder
+from episteme.config import get_database_place, get_pdf_folder, read_website
 from episteme.database import create_database_engine, upgrade_database
 
 # 127.0.0.1 means "this computer only". Other devices on the network cannot connect.
@@ -32,6 +32,10 @@ def log_settings() -> dict[str, Any]:
 
 
 def main() -> None:
+    try:
+        website = read_website()
+    except ValueError as error:
+        sys.exit(f"Episteme could not start as a website. {error}")
     place = get_database_place()
     if isinstance(place, Path):
         place.parent.mkdir(parents=True, exist_ok=True)
@@ -44,7 +48,7 @@ def main() -> None:
 
     print(f"Database: {place}")
     uvicorn.run(
-        create_app(engine, get_pdf_folder()),
+        create_app(engine, get_pdf_folder(), website=website),
         host=HOST,
         port=PORT,
         log_config=log_settings(),

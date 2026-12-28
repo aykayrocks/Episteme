@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { isVisitor, useAccount } from './account.ts'
 import {
   addToCollection,
   removePaper,
@@ -12,6 +13,7 @@ import { useLibrary } from './library.ts'
 import { NewListForm } from './NewListForm.tsx'
 import { tell } from './news.ts'
 import { Popup } from './Popup.tsx'
+import { goToSignIn } from './signIn.ts'
 import { useWork } from './useWork.ts'
 
 // A list this long needs a field to search it.
@@ -22,6 +24,7 @@ type Props = { paper: Paper; titleId: string; isSmall?: boolean; onRemoved?: () 
 /** Saves a paper to one of the user's lists, or takes it out again. */
 export function SaveButton({ paper, titleId, isSmall, onRemoved }: Props) {
   const { run, isBusy, message } = useWork()
+  const isStranger = isVisitor(useAccount())
   const [open, setOpen] = useState<'lists' | 'new' | 'sure' | null>(null)
   const button = useRef<HTMLButtonElement>(null)
 
@@ -72,7 +75,11 @@ export function SaveButton({ paper, titleId, isSmall, onRemoved }: Props) {
         aria-expanded={open !== null}
         aria-haspopup="dialog"
         disabled={isBusy && !open}
-        onClick={() => (open ? close(true) : setOpen('lists'))}
+        onClick={() => {
+          if (isStranger) goToSignIn()
+          else if (open) close(true)
+          else setOpen('lists')
+        }}
       >
         {paper.is_saved ? 'Saved' : 'Save'}
       </button>

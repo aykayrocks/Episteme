@@ -28,7 +28,6 @@ do we keep their papers, notes, lists, comparisons, reports and gaps apart?
 
 - A paper takes a few kilobytes for each student who keeps it.
 
-## What is still missing for a website
+## What came next
 
-`create_app` has an argument `who`, which says whose request it is. Until there is a Google sign-in, that
-is always user 1. The keys, and the switch for Groq, still belong to the computer.
+Signing in, and a key for each person, are in [decision 8](0008-signing-in-with-google.md).

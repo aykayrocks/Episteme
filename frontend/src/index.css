@@ -2651,6 +2651,86 @@ main ul.history li {
   }
 }
 
+/* Signing in */
+
+.gate {
+  display: grid;
+  place-items: center;
+  min-height: calc(100svh - 10rem);
+  padding: 2rem 0;
+  box-sizing: border-box;
+}
+
+.card {
+  width: min(26rem, 100%);
+  box-sizing: border-box;
+  padding: 2.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--softer);
+}
+
+.card h2 {
+  font-size: 2.6rem;
+  margin-bottom: 0.4rem;
+}
+
+.card p {
+  margin: 0.4rem 0;
+}
+
+.card ul {
+  margin: 0.9rem 0;
+  padding-left: 1.2rem;
+}
+
+.card li {
+  margin: 0.35rem 0;
+}
+
+.card .primary {
+  display: block;
+  margin: 1.5rem 0 1rem;
+  padding: 0.7rem;
+  text-align: center;
+}
+
+.card-news {
+  margin: 0.75rem 0;
+  padding: 0.4rem 0.9rem;
+  background: var(--raised);
+  border-radius: var(--soft);
+}
+
+.sidebar-bottom button.place {
+  width: 100%;
+  border: none;
+  font: inherit;
+  text-align: left;
+}
+
+.sidebar-bottom button.place:not([aria-current]) {
+  background: none;
+}
+
+.person > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.danger {
+  color: #ffffff;
+  background: #b3261e;
+  border-color: #b3261e;
+  font-weight: 600;
+}
+
+.danger:hover:not(:disabled) {
+  background: #8f1d17;
+  border-color: #8f1d17;
+}
+
 /* Settings */
 
 .setting {
@@ -2668,6 +2748,10 @@ main ul.history li {
 
 .setting p {
   margin: 0.3rem 0;
+}
+
+.setting p.row {
+  margin-top: 1rem;
 }
 
 .key-note {
@@ -2702,6 +2786,10 @@ main ul.history li {
 }
 
 @media (max-width: 40rem) {
+  .card {
+    padding: 1.5rem;
+  }
+
   .key-row {
     flex-direction: column;
     gap: 0.5rem;

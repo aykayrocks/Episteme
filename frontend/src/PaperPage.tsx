@@ -19,6 +19,7 @@ import {
 import { hasFullText } from './comparisonList.ts'
 import { DownloadButton } from './DownloadButton.tsx'
 import { hasWord } from './words.ts'
+import { useAccount } from './account.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { MorePapers } from './MorePapers.tsx'
@@ -317,6 +318,7 @@ function WhyNoPdf({ paper }: { paper: Paper }) {
 type HowToProps = { paper: Paper; onChoose: (file: File) => void }
 
 function HowToAddPdf({ paper, onChoose }: HowToProps) {
+  const { is_online } = useAccount()
   return (
     <>
       <p>To let Episteme read the whole paper:</p>
@@ -325,7 +327,9 @@ function HowToAddPdf({ paper, onChoose }: HowToProps) {
           <WhereToGetPdf paper={paper} />.
         </li>
         <li>
-          Add the file here. It stays on this computer until you ask Google’s AI about the paper.
+          {is_online
+            ? 'Add the file here. Google’s AI gets it only when you ask about the paper.'
+            : 'Add the file here. It stays on this computer until you ask Google’s AI about the paper.'}
           <div className="row actions">
             <AddPdfButton name="Add the PDF" onChoose={onChoose} />
           </div>

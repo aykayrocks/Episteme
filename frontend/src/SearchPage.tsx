@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import {
   isKeySaved,
   Problem,
@@ -18,6 +18,7 @@ import { PaperCard } from './PaperCard.tsx'
 import { SearchBy } from './SearchBy.tsx'
 import { Screenshot } from './Screenshot.tsx'
 import { SearchFilters } from './SearchFilters.tsx'
+import { noteSearch, takeSearch } from './signIn.ts'
 import { EMPTY_FORM } from './searchForm.ts'
 import { UploadedPaper } from './UploadedPaper.tsx'
 import { useKeepFocus } from './useKeepFocus.ts'
@@ -32,6 +33,9 @@ type Results = {
   papers: Paper[]
 }
 
+// What the user searched for just before they signed in.
+const SEARCH_BEFORE = takeSearch()
+
 const EXAMPLES = ['protein folding', 'air pollution prediction', 'sleep and memory']
 
 // The address of the page that shows the papers. It must match App.tsx.
@@ -42,7 +46,7 @@ const RESULTS = '#question'
  * the words and the papers stay when the user goes back and forth.
  */
 export function SearchPage({ isHome = false }: { isHome?: boolean }) {
-  const [form, setForm] = useState(EMPTY_FORM)
+  const [form, setForm] = useState(SEARCH_BEFORE ?? EMPTY_FORM)
   const [results, setResults] = useState<Results | null>(null)
   const [upload, setUpload] = useState<UploadReply | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -71,9 +75,10 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
     kind: 'search' | 'upload',
     work: () => Promise<Reply>,
     show: (reply: Reply) => void,
+    stays = false,
   ) {
     // Asking anything on the first page leads to the page with the answers.
-    if (isHome) window.location.hash = RESULTS
+    if (isHome && !stays) window.location.hash = RESULTS
     const number = ++latest.current
     setBusyWith(kind)
     setProblem(null)
@@ -94,7 +99,8 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
     asked.current = null
   }
 
-  function search(wanted: SearchForm, page: number) {
+  function search(wanted: SearchForm, page: number, stays = false) {
+    noteSearch(wanted)
     if (page === 1) clearAnswers()
     asked.current = wanted
     void run(
@@ -110,8 +116,15 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
           inAbstracts: reply.in_abstracts,
           papers: page === 1 || !before ? reply.papers : addNew(before.papers, reply.papers),
         })),
+      stays,
     )
   }
+
+  // Signing in leaves the page for a moment. Then the last search comes back by itself.
+  const restore = useEffectEvent(() => {
+    if (SEARCH_BEFORE) search(SEARCH_BEFORE, 1, true)
+  })
+  useEffect(() => void Promise.resolve().then(() => restore()), [])
 
   function showUpload(reply: UploadReply) {
     setUpload(reply)

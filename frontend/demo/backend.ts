@@ -157,6 +157,7 @@ export function createBackend() {
 
   const handlers: Record<string, Handler> = {
     'GET /api/health': () => ({ status: 'healthy', database: 'connected', schema_version: null }),
+    'GET /api/account': () => ({ is_online: false, is_signed_in: false }),
     'GET /api/keys/groq': () => ({ saved: false }),
     'GET /api/settings/groq': () => ({ on: false }),
     'PUT /api/settings/groq': () => {

@@ -11,7 +11,7 @@ import logging
 import re
 import time
 from collections.abc import Callable
-from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, Future, wait
 from threading import Event
 from typing import Any
 
@@ -28,6 +28,7 @@ from episteme.errors import (
 )
 from episteme.groq import MODEL as GROQ_MODEL
 from episteme.groq import Groq
+from episteme.threads import make_helpers
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 # All of these are free, and Google gives each one an allowance of its own: about 20 requests a day.
@@ -89,7 +90,7 @@ class Gemini:
         running: dict[Future[Any], str] = {}
         is_over = Event()
         # A model that lost the race may still be busy. We do not wait for it.
-        helpers = ThreadPoolExecutor(len(waiting))
+        helpers = make_helpers(len(waiting))
         try:
             while waiting or running:
                 if waiting:
