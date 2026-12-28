@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { isVisitor, useAccount } from './account.ts'
+import { AccountSetting, DeleteSetting, DriveSetting } from './AccountSettings.tsx'
 import { allowGroq, forgetKey, isGroqUsed, isKeySaved, Problem, type Service } from './api.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { setLook, useLook, type Look } from './look.ts'
@@ -23,13 +25,17 @@ const KEYS: { service: Service; name: string; why: string; limits?: string }[] =
   },
 ]
 
-export function SettingsPage() {
+/** `news` is what has just happened to the account, if anything. */
+export function SettingsPage({ news }: { news?: string }) {
+  const account = useAccount()
+  const hasKeys = !isVisitor(account)
   const look = useLook()
   const [saved, setSaved] = useState<Partial<Record<Service, boolean>>>({})
   const change = (service: Service, isSaved: boolean) =>
     setSaved((all) => ({ ...all, [service]: isSaved }))
 
   useEffect(() => {
+    if (!hasKeys) return
     let isHere = true
     for (const { service } of KEYS) {
       isKeySaved(service).then(
@@ -41,11 +47,13 @@ export function SettingsPage() {
     return () => {
       isHere = false
     }
-  }, [])
+  }, [hasKeys])
 
   return (
     <>
       <h2 className="page-title handwritten">Settings</h2>
+      {account.is_online && <AccountSetting news={news} />}
+      {hasKeys && (
       <section className="setting" aria-labelledby="keys">
         <div>
           <h3 id="keys">Keys</h3>
@@ -55,9 +63,15 @@ export function SettingsPage() {
           {KEYS.map((one) => (
             <KeySetting key={one.service} {...one} isSaved={saved[one.service]} onChange={change} />
           ))}
-          <p className="facts key-note">(Your keys stay in this computer’s password store.)</p>
+          <p className="facts key-note">
+            {account.is_online
+              ? '(Episteme doesn’t store your keys. They stay locked in this browser, so you add them again on another device.)'
+              : '(Your keys stay in this computer’s password store.)'}
+          </p>
         </div>
       </section>
+      )}
+      {account.is_signed_in && <DriveSetting />}
       <section className="setting" aria-labelledby="look">
         <div>
           <h3 id="look">Look</h3>
@@ -75,6 +89,7 @@ export function SettingsPage() {
           </select>
         </div>
       </section>
+      {account.is_signed_in && <DeleteSetting />}
     </>
   )
 }
@@ -90,10 +105,11 @@ function KeySetting({ service, name, why, limits, isSaved, onChange }: KeyProps)
   // The form asks about a second key after the first one is saved, so it keeps what it was opened for.
   const [isChange, setIsChange] = useState(false)
   const [message, setMessage] = useState('')
+  const { is_online } = useAccount()
   const opener = useRef<HTMLButtonElement>(null)
 
   function remove() {
-    if (!window.confirm(`Remove your ${name} key from this computer?`)) return
+    if (!window.confirm(`Remove your ${name} key from this ${is_online ? 'browser' : 'computer'}?`)) return
     setMessage('')
     forgetKey(service).then(
       ({ saved }) => onChange(service, saved),

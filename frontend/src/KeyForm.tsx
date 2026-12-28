@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { isVisitor, useAccount } from './account.ts'
 import { isKeySaved, Problem, saveKey, type Service } from './api.ts'
+import { goToSignIn } from './signIn.ts'
 
 const ABOUT: Record<Service, { name: string; page: string; why: ReactNode }> = {
   openalex: {
@@ -98,6 +100,7 @@ type Props = {
  */
 export function KeyForm({ service, takesFocus, isChange = false, onKey, onSaved }: Props) {
   const [offersGroq, setOffersGroq] = useState(false)
+  const isStranger = isVisitor(useAccount())
 
   async function finish() {
     onKey?.(service)
@@ -107,6 +110,19 @@ export function KeyForm({ service, takesFocus, isChange = false, onKey, onSaved 
     else setOffersGroq(true)
   }
 
+  if (isStranger) {
+    return (
+      <section className="panel" aria-label="Sign in first">
+        <p>
+          With your own free {ABOUT[service].name} key you can go on. Sign in first, because the key
+          belongs to your account.
+        </p>
+        <button type="button" className="primary" onClick={() => goToSignIn()}>
+          Sign in
+        </button>
+      </section>
+    )
+  }
   if (!offersGroq) {
     return (
       <OneKey
@@ -148,6 +164,7 @@ function OneKey({ service, title, takesFocus, isOptional, onSaved, onSkip }: One
   const [message, setMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const { name, page, why } = ABOUT[service]
+  const { is_online } = useAccount()
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -207,7 +224,11 @@ function OneKey({ service, title, takesFocus, isOptional, onSaved, onSkip }: One
           {message}
         </p>
       )}
-      <p className="facts">The key stays in this computer’s password store.</p>
+      <p className="facts">
+        {is_online
+          ? 'The key stays locked in this browser.'
+          : 'The key stays in this computer’s password store.'}
+      </p>
       {onSkip && (
         <button type="button" onClick={onSkip}>
           Not now

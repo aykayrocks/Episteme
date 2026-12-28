@@ -1,4 +1,5 @@
 import { neededSources } from './sources.ts'
+import { goToSignIn } from './signIn.ts'
 
 // The backend has the same limit in uploads.py.
 const LARGEST_PDF = 50 * 1024 * 1024
@@ -419,6 +420,23 @@ export async function findPaper(openalexId: string): Promise<Paper> {
   return (await ask<SearchReply>(`/api/search?${params}`)).papers[0]
 }
 
+/** Who uses Episteme. On the user's own computer there are no accounts, and is_online is false. */
+export type Account = {
+  is_online: boolean
+  is_signed_in: boolean
+  name: string
+  email: string
+  has_drive: boolean
+}
+
+export const getAccount = () => ask<Account>('/api/account')
+
+export const signOut = () => ask<null>('/api/sign-out', { method: 'POST' })
+
+/** Deletes it for good. `is_google_done` is false if Google may still list Episteme. */
+export const deleteAccount = () =>
+  ask<{ is_google_done: boolean }>('/api/account', { method: 'DELETE' })
+
 export type Service = 'openalex' | 'gemini' | 'groq'
 
 export async function isKeySaved(service: Service): Promise<boolean> {
@@ -464,6 +482,8 @@ async function ask<Reply>(address: string, options?: RequestInit): Promise<Reply
     detail?: { code?: string; message?: string }
   } | null
   if (body?.detail?.code && body.detail.message) {
+    // Only the website says this. Whatever the user wanted to save, they have to sign in first.
+    if (body.detail.code === 'sign_in') goToSignIn()
     throw new Problem(body.detail.code, body.detail.message)
   }
   if (response.status === 502) {

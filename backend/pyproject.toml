@@ -16,13 +16,15 @@ dependencies = [
 
 # Only the website needs this. Windows Smart App Control would block it on a laptop.
 [project.optional-dependencies]
-online = ["psycopg[binary]>=3.2"]
+online = ["cryptography>=46", "psycopg[binary]>=3.2"]
 
 [project.scripts]
 episteme = "episteme.__main__:main"
 
 [dependency-groups]
 dev = [
+    # The tests of the website need it. Episteme on a laptop never loads it.
+    "cryptography>=46",
     "mypy==2.3.0",
     "pytest>=9.2",
     "ruff>=0.17",

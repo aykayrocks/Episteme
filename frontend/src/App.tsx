@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from 'react'
 import { flushSync } from 'react-dom'
+import { isVisitor, loadAccount, useAccount } from './account.ts'
 import { Background } from './Background.tsx'
 import { CitedPapersPage } from './CitedPapersPage.tsx'
 import { ComparePage } from './ComparePage.tsx'
@@ -27,6 +28,7 @@ import { PickedPapers } from './PickedPapers.tsx'
 import { SearchPage } from './SearchPage.tsx'
 import { SettingsPage } from './SettingsPage.tsx'
 import { Sidebar } from './Sidebar.tsx'
+import { SignInPage } from './SignInPage.tsx'
 import { SystemStatus } from './SystemStatus.tsx'
 import { TextPage } from './TextPage.tsx'
 import { TrendReportPage } from './TrendReportPage.tsx'
@@ -39,6 +41,8 @@ const HISTORY = '#history'
 const GAPS = '#gaps'
 const TRENDS = '#trends'
 const SETTINGS = '#settings'
+const SIGN_IN = '#sign-in'
+const SIGN_UP = '#sign-up'
 
 // Below this width the sidebar lies over the page. It must match index.css.
 const SMALL = '(max-width: 55rem)'
@@ -52,6 +56,8 @@ const NAMES: Record<string, string> = {
   [GAPS]: 'Research Gaps',
   [TRENDS]: 'Trends',
   [SETTINGS]: 'Settings',
+  [SIGN_IN]: 'Sign in',
+  [SIGN_UP]: 'Create an account',
   '#paper': 'One paper',
   '#text': 'Text of a PDF',
   '#free-pdf': 'Free PDF',
@@ -70,7 +76,10 @@ export function App() {
   const { place, under } = usePlace()
   const paper = place.match(PAPER)?.[1]
   // The page to draw. A paper opens in a panel on top of it, so the user keeps their place.
-  const page = paper ? under : place
+  const fullPage = paper ? under : place
+  // After signing in, or not, these addresses end with what happened, such as #sign-in/failed.
+  const [, noticePage, notice] = fullPage.match(/^(#sign-in|#settings)\/([a-z-]+)$/) ?? []
+  const page = noticePage ?? fullPage
   const textOf = page.match(/^#text\/(\d+)$/)?.[1]
   const freePdfOf = page.match(/^#free-pdf\/(\d+)$/)?.[1]
   const citedBy = page.match(/^#cited-by\/(\d+)$/)?.[1]
@@ -80,10 +89,14 @@ export function App() {
   const trendReport = page.match(/^#trends\/(\d+)$/)?.[1]
   const isTrends = page === TRENDS || Boolean(trendReport)
   const isCompare = page === COMPARE || page === HISTORY || Boolean(citedBy ?? comparison)
-  const isOther = page === MY_PAPERS || page === SETTINGS || Boolean(textOf ?? freePdfOf)
+  const isSignIn = page === SIGN_IN || page === SIGN_UP
+  const isOther = page === MY_PAPERS || page === SETTINGS || isSignIn || Boolean(textOf ?? freePdfOf)
   const isQuestion = page === QUESTION
   const isHome = !isQuestion && !isCompare && !isGaps && !isTrends && !isOther
-  const step = isHome ? '#' : isCompare ? COMPARE : isGaps || isTrends ? GAPS : page
+  const step = isHome ? '#' : isCompare ? COMPARE : isGaps || isTrends ? GAPS : isSignIn ? SIGN_IN : page
+
+  const isStranger = isVisitor(useAccount())
+  useEffect(() => void loadAccount(), [])
 
   const sidebar = useSidebar()
   const main = useRef<HTMLElement>(null)
@@ -120,8 +133,9 @@ export function App() {
             <div hidden={!isHome && !isQuestion}>
               <SearchPage isHome={!isQuestion} />
             </div>
-            {page === MY_PAPERS && <LibraryPage />}
-            {page === SETTINGS && <SettingsPage />}
+            {page === MY_PAPERS && (isStranger ? <SignInPage isNew /> : <LibraryPage />)}
+            {isSignIn && <SignInPage key={page} isNew={page === SIGN_UP} news={notice} />}
+            {page === SETTINGS && <SettingsPage news={notice} />}
             {page === COMPARE && <ComparePage />}
             {page === HISTORY && <HistoryPage />}
             {citedBy && <CitedPapersPage key={citedBy} paperId={Number(citedBy)} />}

@@ -1,8 +1,12 @@
 import type { ReactNode, Ref } from 'react'
+import { isVisitor, useAccount } from './account.ts'
 import { CROSS, Icon } from './Icon.tsx'
 import { choose } from './libraryChoices.ts'
 import { Logo } from './Logo.tsx'
 import { Shelves } from './Shelves.tsx'
+import { goToSignIn } from './signIn.ts'
+
+const PERSON = 'M8 3h8v8H8zM3 21v-6h18v6'
 
 const LINKS = {
   '#': { name: 'Home', icon: 'M3 11 12 3l9 8M5 9.5V21h14V9.5' },
@@ -21,6 +25,7 @@ type Props = {
 
 /** Home, what the user keeps, and the settings. */
 export function Sidebar({ page, closer, onClose, onChosen }: Props) {
+  const account = useAccount()
   const link = (address: keyof typeof LINKS): ReactNode => (
     <a
       className="place"
@@ -48,8 +53,30 @@ export function Sidebar({ page, closer, onClose, onChosen }: Props) {
       </div>
       {link('#')}
       {link('#my-papers')}
-      {page === '#my-papers' && <Shelves onChosen={onChosen} />}
-      <div className="sidebar-bottom">{link('#settings')}</div>
+      {page === '#my-papers' && !isVisitor(account) && <Shelves onChosen={onChosen} />}
+      <div className="sidebar-bottom">
+        {link('#settings')}
+        {account.is_signed_in && (
+          <a className="place person" href="#settings" title={account.email} onClick={onChosen}>
+            <Icon shape={PERSON} />
+            <span>{account.name}</span>
+          </a>
+        )}
+        {isVisitor(account) && (
+          <button
+            type="button"
+            className="place"
+            aria-current={page === '#sign-in' ? 'page' : undefined}
+            onClick={() => {
+              goToSignIn('#sign-in')
+              onChosen()
+            }}
+          >
+            <Icon shape={PERSON} />
+            Sign in
+          </button>
+        )}
+      </div>
     </nav>
   )
 }

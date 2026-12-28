@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useAccount } from './account.ts'
 import { correctPdf, Problem, type UploadReply } from './api.ts'
 import { PaperCard } from './PaperCard.tsx'
 
@@ -8,6 +9,7 @@ type Props = { upload: UploadReply; onChanged: (upload: UploadReply) => void }
 
 export function UploadedPaper({ upload, onChanged }: Props) {
   const [isCorrecting, setIsCorrecting] = useState(false)
+  const { is_online } = useAccount()
 
   if (!upload.recognised || isCorrecting) {
     return (
@@ -25,7 +27,7 @@ export function UploadedPaper({ upload, onChanged }: Props) {
   }
   return (
     <>
-      <p>Episteme keeps a copy of your PDF on this computer. It looks like this paper:</p>
+      <p>Episteme keeps a copy of your PDF{is_online ? '' : ' on this computer'}. It looks like this paper:</p>
       <PaperCard paper={upload.paper} />
       <button type="button" className="link" onClick={() => setIsCorrecting(true)}>
         Not the right paper?
@@ -35,6 +37,7 @@ export function UploadedPaper({ upload, onChanged }: Props) {
 }
 
 function CorrectionForm({ upload, onChanged }: Props) {
+  const { is_online } = useAccount()
   const [text, setText] = useState(upload.recognised ? '' : upload.paper.title)
   const [isSending, setIsSending] = useState(false)
   const [message, setMessage] = useState(upload.problem)
@@ -59,7 +62,7 @@ function CorrectionForm({ upload, onChanged }: Props) {
       <h2>Which paper is this?</h2>
       <p>
         {!upload.recognised &&
-          'Episteme keeps a copy of your PDF on this computer, but does not know which paper it is. '}
+          `Episteme keeps a copy of your PDF${is_online ? '' : ' on this computer'}, but does not know which paper it is. `}
         Type its exact title, or paste a link to it. Only what you type here is sent to OpenAlex,
         never the PDF.
       </p>

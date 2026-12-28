@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useAccount } from './account.ts'
 import { Screenshot, type ScreenshotName } from './Screenshot.tsx'
 
 type Part = {
@@ -83,6 +84,7 @@ const PARTS: Part[] = [
 /** Tells a newcomer what Episteme does, one step at a time, below the search on the first page. */
 export function HomeStory({ onSearch }: { onSearch: () => void }) {
   const story = useRef<HTMLDivElement>(null)
+  const { is_online } = useAccount()
   useComeIn(story)
 
   return (
@@ -108,12 +110,28 @@ export function HomeStory({ onSearch }: { onSearch: () => void }) {
           What you need
         </h3>
         <div className="needs">
-          <div>
-            <h4>Nothing, to search and save</h4>
-            <p>
-              Search, save papers and take notes right away. What you save stays on this computer.
-            </p>
-          </div>
+          {is_online ? (
+            <>
+              <div>
+                <h4>Nothing, to search</h4>
+                <p>Anyone can search for papers without signing in.</p>
+              </div>
+              <div>
+                <h4>A Google account, to save</h4>
+                <p>
+                  Sign in with Google to save papers, notes and tags. They are there on all your
+                  devices.
+                </p>
+              </div>
+            </>
+          ) : (
+            <div>
+              <h4>Nothing, to search and save</h4>
+              <p>
+                Search, save papers and take notes right away. What you save stays on this computer.
+              </p>
+            </div>
+          )}
           <div>
             <h4>Your own free key, for the AI</h4>
             <p>

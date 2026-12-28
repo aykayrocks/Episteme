@@ -187,7 +187,6 @@ def topic(website: FakeOpenAlex, monkeypatch: pytest.MonkeyPatch) -> FakeTopic:
     class OneAtATime:
         """The stand-in website knows only its last request, so requests must not overlap."""
 
-        def __init__(self, max_workers: int) -> None: ...
         def __enter__(self) -> "OneAtATime":
             return self
 
@@ -199,7 +198,7 @@ def topic(website: FakeOpenAlex, monkeypatch: pytest.MonkeyPatch) -> FakeTopic:
 
         map = staticmethod(map)
 
-    monkeypatch.setattr("episteme.trends.ThreadPoolExecutor", OneAtATime)
+    monkeypatch.setattr("episteme.trends.make_helpers", lambda _: OneAtATime())
     return FakeTopic(website)
 
 

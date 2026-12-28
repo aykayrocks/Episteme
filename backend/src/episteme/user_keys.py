@@ -6,8 +6,8 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, SecretStr, StringConstraints
 from sqlalchemy import update
 
-from episteme import keys
 from episteme.errors import SourceError, explain, refuse
+from episteme.keys import KeyPlace, KeyStoreError
 from episteme.models import Paper
 from episteme.people import person_of
 from episteme.settings import use_groq
@@ -28,8 +28,9 @@ class NewKey(BaseModel):
 
 
 @router.get("/{service}")
-def get_status(service: Service) -> KeyStatus:
-    return KeyStatus(saved=keys.read_key(service) is not None)
+def get_status(service: Service, request: Request) -> KeyStatus:
+    place: KeyPlace = request.app.state.keys
+    return KeyStatus(saved=place.read_key(service) is not None)
 
 
 @router.put("/{service}")
@@ -39,7 +40,7 @@ def save(service: Service, new: NewKey, request: Request) -> KeyStatus:
         raise refuse(422, "key_refused", "That does not look like a key.")
     try:
         getattr(request.app.state, service).check_key(key)
-        keys.save_key(service, key)
+        request.app.state.keys.save_key(service, key)
         if service == "groq":
             use_groq(person_of(request), on=True)
         if service == "openalex":
@@ -49,7 +50,7 @@ def save(service: Service, new: NewKey, request: Request) -> KeyStatus:
                 session.commit()
     except SourceError as error:
         raise explain(error) from error
-    except keys.KeyStoreError as error:
+    except KeyStoreError as error:
         message = "This computer's password store did not accept the key."
         raise refuse(503, "key_store", message) from error
     return KeyStatus(saved=True)
@@ -58,10 +59,10 @@ def save(service: Service, new: NewKey, request: Request) -> KeyStatus:
 @router.delete("/{service}")
 def forget(service: Service, request: Request) -> KeyStatus:
     try:
-        keys.delete_key(service)
+        request.app.state.keys.delete_key(service)
         if service == "groq":
             use_groq(person_of(request), on=False)
-    except keys.KeyStoreError as error:
+    except KeyStoreError as error:
         message = "This computer's password store could not remove the key."
         raise refuse(503, "key_store", message) from error
-    return get_status(service)
+    return get_status(service, request)

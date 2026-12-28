@@ -6,7 +6,6 @@ share in an early period can be compared with a share in a late one. This uses n
 """
 
 import math
-from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from itertools import combinations
 from typing import Annotated, Literal
@@ -21,6 +20,7 @@ from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import TrendReport, now
 from episteme.openalex import OpenAlex, Topic, TopicPaper
 from episteme.people import person_of
+from episteme.threads import make_helpers
 from episteme.trends_check import Check, Checker
 from episteme.trends_count import Found, PlaceFinder, Reader, Thing, find_names, simplify
 from episteme.trends_ideas import (
@@ -226,7 +226,7 @@ def explore(openalex: OpenAlex, topic: Topic) -> Result:
     parts = [Topic(topic.words, start, start + length - 1, topic.field) for start in starts]
     everything = Topic("", topic.year_from, topic.year_to, topic.field)
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with make_helpers(3) as pool:
         # First only one request, so a wrong key or a rare topic does not cost eight.
         by_year = openalex.count_topic(topic, "year")
         total = sum(by_year.values())
