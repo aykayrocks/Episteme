@@ -7,6 +7,7 @@ import {
   type Comparison,
   type SavedGap,
 } from './api.ts'
+import { DownloadButton } from './DownloadButton.tsx'
 import { focusNextTo } from './focusNextTo.ts'
 import { Proof } from './Proof.tsx'
 
@@ -57,6 +58,14 @@ export function SavedGaps() {
           You have not saved a gap yet. Compare some papers, then press “Save for later” under a gap in{' '}
           <a href="#gaps">Gaps</a>.
         </p>
+      )}
+      {gaps && gaps.length > 0 && (
+        <DownloadButton
+          title="Saved gaps"
+          describe={async () =>
+            (await import('./download/gapsFile.ts')).describeGaps(gaps, comparisons)
+          }
+        />
       )}
       {gaps?.map((gap) => (
         <article key={gap.id} className="gap">

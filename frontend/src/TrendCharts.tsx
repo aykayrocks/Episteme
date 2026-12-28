@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import type { TrendCell, TrendPaper, TrendReport, TrendRow } from './api.ts'
 import { EvidenceList } from './TrendEvidence.tsx'
+import { number, sayChange, showShare, showShares, showYears } from './trendWords.ts'
 
 type Result = TrendReport['result']
 type Period = Result['periods'][number]
-
-const number = (value: number) => value.toLocaleString('en')
-const percent = (part: number, whole: number) => (whole ? Math.round((100 * part) / whole) : 0)
 
 /** One column for each year. The last year is paler, because it was not over yet. */
 export function YearChart({ years }: { years: Result['years'] }) {
@@ -61,37 +59,11 @@ export function YearChart({ years }: { years: Result['years'] }) {
   )
 }
 
-const showShare = (share: number) =>
-  share >= 10 ? number(Math.round(share)) : share.toFixed(1)
-
-/** Research as a whole grows every year, so more papers alone do not make a topic more popular. */
-export function Growth({ years }: { years: Result['years'] }) {
-  const [first] = years
-  // The last year is not over, so we use the one before it.
-  const last = years[years.length - 2]
-  const change = first.share > 0 ? last.share / first.share : null
-  const verdict =
-    change === null
-      ? ''
-      : change > 1.2
-        ? 'So it grew faster than research as a whole.'
-        : change < 0.8
-          ? 'So it grew more slowly than research as a whole.'
-          : 'So it kept pace with research as a whole.'
-  return (
-    <p>
-      In {first.year}, {showShare(first.share)} of every 100,000 papers in OpenAlex were about this.
-      In {last.year}, it was {showShare(last.share)}. {verdict}
-    </p>
-  )
-}
-
 type RowsProps = { rows: TrendRow[]; periods: Period[]; papers: TrendPaper[] }
 
 /** One line for each thing, with its share of the papers in each period. Each line opens. */
 export function PeriodRows({ rows, periods, papers }: RowsProps) {
-  const shares = rows.map((row) => row.periods.map((count, i) => percent(count, periods[i].papers)))
-  const most = Math.max(1, ...shares.flat())
+  const shares = showShares(rows, periods)
   return (
     <div className="trend-rows">
       <div className="trend-row trend-head" aria-hidden="true">
@@ -105,22 +77,19 @@ export function PeriodRows({ rows, periods, papers }: RowsProps) {
         <details key={row.name}>
           <summary className="trend-row" title={`${row.count} of ${papers.length} papers`}>
             <span className="bar-name">{row.name}</span>
-            {shares[place].map((share, i) => (
+            {shares[place].map(({ text, strength }, i) => (
               <span
                 key={periods[i].year_from}
                 className="trend-cell"
                 title={`${showYears(periods[i])}: ${row.periods[i]} of ${periods[i].papers} papers`}
                 // At most half of the accent colour, so the number on it stays easy to read.
-                style={{ '--strength': `${(share / most) * 50}%` } as React.CSSProperties}
+                style={{ '--strength': `${strength * 50}%` } as React.CSSProperties}
               >
                 <span className="for-screen-readers">{showYears(periods[i])}: </span>
-                {share === 0 && row.periods[i] > 0 ? '<1' : share}%
+                {text}
               </span>
             ))}
-            <span className="trend-change">
-              {row.change === 'up' && '▲ more'}
-              {row.change === 'down' && '▼ less'}
-            </span>
+            <span className="trend-change">{sayChange(row)}</span>
           </summary>
           <EvidenceList evidence={row.evidence} papers={papers} count={row.count} />
         </details>
@@ -128,8 +97,6 @@ export function PeriodRows({ rows, periods, papers }: RowsProps) {
     </div>
   )
 }
-
-const showYears = ({ year_from, year_to }: Period) => `${year_from}–${String(year_to).slice(-2)}`
 
 type BarsProps = { rows: { name: string; count: number }[] }
 

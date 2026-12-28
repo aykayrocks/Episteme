@@ -226,4 +226,12 @@ test('keeps what the authors want studied next, and which papers a saved gap is 
     'Study 3',
     'Study 4',
   ])
+  fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+  expect(screen.getAllByRole('button', { name: /^(Word|PDF|Excel)$/ })).toHaveLength(2)
+})
+
+test('has nothing to download before a gap is saved', async () => {
+  render(<SavedGaps />)
+  expect(await screen.findByText(/You have not saved a gap yet/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Download' })).toBeNull()
 })

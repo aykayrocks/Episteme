@@ -5,9 +5,10 @@ import robotoItalic from 'pdfmake/fonts/Roboto/Roboto-Italic.ttf?url'
 import robotoMedium from 'pdfmake/fonts/Roboto/Roboto-Medium.ttf?url'
 import roboto from 'pdfmake/fonts/Roboto/Roboto-Regular.ttf?url'
 import pdfMake from 'pdfmake/build/pdfmake'
-import type { Content, ContentStack, ContentText } from 'pdfmake/interfaces'
+import type { Content, ContentStack, ContentText, CustomTableLayout } from 'pdfmake/interfaces'
 import { Problem } from '../api.ts'
 import { clean, FOOT, holdTogether, type Block, type FileContent, type Piece } from './content.ts'
+import { drawYears, PICTURE, tint } from './drawing.ts'
 import { chooseFonts, findImpossible, type HasLetter } from './letters.ts'
 
 const TEXT = '#1B2226'
@@ -17,6 +18,10 @@ const LINE = '#D8DEE2'
 const RAISED = '#E6ECEF'
 const TABLE_WIDTH = 742
 const FIRST_COLUMN = 75
+// The same two for the table with numbers, on a page that stands upright.
+const NUMBERS_WIDTH = 495
+const NAMES = 150
+const WIDEST_NUMBER = 70
 
 const FILES = {
   'Roboto-Regular.ttf': roboto,
@@ -24,6 +29,18 @@ const FILES = {
   'Roboto-Italic.ttf': robotoItalic,
   'DejaVuSans.ttf': dejaVu,
   'DejaVuSans-Bold.ttf': dejaVuBold,
+}
+
+const SIDE = 4.5
+const GRID: CustomTableLayout = {
+  hLineColor: () => LINE,
+  vLineColor: () => LINE,
+  hLineWidth: () => 0.5,
+  vLineWidth: () => 0.5,
+  paddingTop: () => 3,
+  paddingBottom: () => 3,
+  paddingLeft: () => SIDE,
+  paddingRight: () => SIDE,
 }
 
 type Margins = [number, number, number, number]
@@ -114,7 +131,7 @@ function writePart(
   for (let i = 0; i < blocks.length; ) {
     // A heading at the foot of a page would have its text on the next one.
     let last = i
-    while (staysWithNext(blocks[last]) && last + 1 < blocks.length && blocks[last + 1].kind !== 'table') {
+    while (staysWithNext(blocks[last]) && last + 1 < blocks.length && !isTable(blocks[last + 1])) {
       last += 1
     }
     const group = blocks.slice(i, last + 1).map((block) => writeBlock(block, isUsual))
@@ -129,6 +146,9 @@ function writePart(
   }
   return [start, ...written.slice(1)]
 }
+
+// It may be longer than a page, so it cannot stay in one piece.
+const isTable = ({ kind }: Block) => kind === 'table' || kind === 'numbers'
 
 const staysWithNext = (block: Block) =>
   block.kind === 'title' ||
@@ -151,7 +171,9 @@ function writeBlock(block: Block, isUsual: HasLetter): Content {
       return { text: write(block.pieces), fontSize: 8.8, color: QUIET, margin: [0, 0, 0, 6] }
     case 'quote': {
       const words = write([{ text: `“${block.text}”  ` }], { fontSize: 9, italics: true })
-      const from = write([holdTogether(block.from)], { fontSize: 8.4, color: QUIET })
+      const from = block.from
+        ? write([holdTogether(block.from)], { fontSize: 8.4, color: QUIET })
+        : []
       // A table with one cell, because only a table can have an edge.
       return {
         unbreakable: true,
@@ -172,7 +194,6 @@ function writeBlock(block: Block, isUsual: HasLetter): Content {
       }
     }
     case 'table': {
-      const side = 4.5
       const width = (TABLE_WIDTH - FIRST_COLUMN) / block.head.length
       const named = (piece: Piece) => ({
         text: write([{ ...piece, isBold: true }]),
@@ -183,7 +204,7 @@ function writeBlock(block: Block, isUsual: HasLetter): Content {
         table: {
           headerRows: 1,
           dontBreakRows: true,
-          widths: [FIRST_COLUMN, ...block.head.map(() => width)].map((one) => one - 2 * side - 0.5),
+          widths: [FIRST_COLUMN, ...block.head.map(() => width)].map((one) => one - 2 * SIDE - 0.5),
           body: [
             [named({ text: '' }), ...block.head.map(named)],
             ...block.rows.map(({ name, cells }) => [
@@ -192,18 +213,35 @@ function writeBlock(block: Block, isUsual: HasLetter): Content {
             ]),
           ],
         },
-        layout: {
-          hLineColor: () => LINE,
-          vLineColor: () => LINE,
-          hLineWidth: () => 0.5,
-          vLineWidth: () => 0.5,
-          paddingTop: () => 3,
-          paddingBottom: () => 3,
-          paddingLeft: () => side,
-          paddingRight: () => side,
-        },
+        layout: GRID,
       }
     }
+    case 'numbers': {
+      const width = Math.min(WIDEST_NUMBER, (NUMBERS_WIDTH - NAMES) / block.head.length)
+      const named = (text: string) => ({ text: write([{ text, isBold: true }]), fillColor: RAISED })
+      return {
+        fontSize: 9,
+        margin: [0, 2, 0, 8],
+        table: {
+          headerRows: 1,
+          dontBreakRows: true,
+          widths: [NAMES, ...block.head.map(() => width)].map((one) => one - 2 * SIDE - 0.5),
+          body: [
+            ['', ...block.head].map(named),
+            ...block.rows.map(({ name, cells }) => [
+              named(name),
+              ...cells.map(({ text, strength = 0 }) => ({
+                text: write([{ text }]),
+                fillColor: `#${tint(strength)}`,
+              })),
+            ]),
+          ],
+        },
+        layout: GRID,
+      }
+    }
+    case 'years':
+      return { image: drawYears(block.years), width: PICTURE.width * 0.8, margin: [0, 2, 0, 6] }
   }
 }
 

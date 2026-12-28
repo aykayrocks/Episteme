@@ -4,8 +4,8 @@ Date: 2026-12-27
 
 ## The question
 
-Students want to keep what they made in Episteme: profiles, comparisons and notes. Which types of file
-should they get, and which part of Episteme should make them?
+Students want to keep what they made in Episteme: profiles, comparisons, notes, reports about a
+field and saved gaps. Which types of file should they get, and which part of Episteme should make them?
 
 ## The decision
 
@@ -16,6 +16,8 @@ should they get, and which part of Episteme should make them?
   (`sayInWords.ts`), so a backend that made files would need the same rules a second time.
 - Word and PDF are written from one description of the content (`download/content.ts`), so they always
   say the same.
+- The chart in a report is a picture that the browser draws, because Word and a PDF can both show one.
+  The tables behind the other charts are real tables, so students can copy the numbers.
 
 | Part | We use | Why not the alternative |
 |---|---|---|

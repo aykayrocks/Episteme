@@ -1,8 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { getTrendReport, Problem, type TrendIdea, type TrendReport } from './api.ts'
-import { nameField } from './fields.ts'
-import { CountBars, Growth, MethodGrid, PeriodRows, YearChart } from './TrendCharts.tsx'
+import { DownloadButton } from './DownloadButton.tsx'
+import { CountBars, MethodGrid, PeriodRows, YearChart } from './TrendCharts.tsx'
 import { EvidenceList } from './TrendEvidence.tsx'
+import {
+  countBehind,
+  describeIdea,
+  listIdeas,
+  number,
+  sayChecked,
+  sayGrowth,
+  sayTotal,
+} from './trendWords.ts'
 
 type Result = TrendReport['result']
 
@@ -27,24 +36,17 @@ export function TrendReportPage({ id }: { id: number }) {
 
   const { result } = report
   const { papers, periods } = result
-  // Older reports have method pairs that Episteme would not suggest any more.
-  const ideas = result.ideas.filter(
-    ({ kind }) => result.ideas_dropped !== null || kind !== 'combination',
-  )
-  const first = result.years[0].year
-  const last = result.years[result.years.length - 1].year
   return (
     <div className="report">
       <p>
         <a href="#trends">All reports</a>
       </p>
       <h2 className="page-title handwritten">Trends in “{report.words}”</h2>
-      <p>
-        OpenAlex has {result.total.toLocaleString('en')} papers from {first} to {last} with these
-        words in the title or abstract{report.field && `, in ${nameField(report.field)}`}. Episteme
-        read the abstracts of {papers.length.toLocaleString('en')} of them, the best matches from
-        each period.
-      </p>
+      <p>{sayTotal(report)}</p>
+      <DownloadButton
+        title={`Trends in “${report.words}”`}
+        describe={async () => (await import('./download/trendsFile.ts')).describeTrends(report)}
+      />
 
       <Section title="Where there may be a gap">
         <p className="facts">
@@ -53,7 +55,7 @@ export function TrendReportPage({ id }: { id: number }) {
           work.
         </p>
         <Checked result={result} words={report.words} />
-        {ideas.map((idea) => (
+        {listIdeas(result).map((idea) => (
           <Idea key={idea.kind + idea.names.join()} idea={idea} result={result} />
         ))}
       </Section>
@@ -73,7 +75,7 @@ export function TrendReportPage({ id }: { id: number }) {
 
       <Section title="How many papers">
         <YearChart years={result.years} />
-        <Growth years={result.years} />
+        <p>{sayGrowth(result.years)}</p>
       </Section>
 
       <Section title="Themes over time">
@@ -139,8 +141,8 @@ export function TrendReportPage({ id }: { id: number }) {
         )}
         <h3>Countries where the authors work</h3>
         <p className="facts">
-          From all {result.total.toLocaleString('en')} papers. A paper with authors in two countries
-          counts for both.
+          From all {number(result.total)} papers. A paper with authors in two countries counts for
+          both.
         </p>
         <CountBars rows={result.author_countries.map(([name, count]) => ({ name, count }))} />
       </Section>
@@ -178,10 +180,10 @@ function HowToRead({ what }: { what: string }) {
 }
 
 function Idea({ idea, result }: { idea: TrendIdea; result: Result }) {
-  const { title, reason } = describe(idea, result)
+  const { title, reason } = describeIdea(idea, result)
   return (
     <article className="trend-idea">
-      <h3>{title[0].toUpperCase() + title.slice(1)}</h3>
+      <h3>{title}</h3>
       <p>{reason}</p>
       {idea.evidence.length > 0 && (
         <details>
@@ -189,7 +191,7 @@ function Idea({ idea, result }: { idea: TrendIdea; result: Result }) {
           <EvidenceList
             evidence={idea.evidence}
             papers={result.papers}
-            count={idea.kind === 'combination' ? idea.counts[1] : idea.counts[0]}
+            count={countBehind(idea)}
           />
         </details>
       )}
@@ -199,73 +201,15 @@ function Idea({ idea, result }: { idea: TrendIdea; result: Result }) {
 
 /** What happened when Episteme looked for each idea in all of OpenAlex. */
 function Checked({ result, words }: { result: Result; words: string }) {
-  const { ideas, ideas_dropped: dropped, ideas_unchecked: unchecked } = result
-  if (dropped === null) {
-    return (
-      <p>
-        This report is from before Episteme checked its ideas in all of OpenAlex. To check them,{' '}
-        <a href="#trends">explore “{words}” again</a>.
-      </p>
-    )
-  }
-  const all = ideas.length + dropped
-  return (
-    <>
-      {all > 0 && (
-        <p>
-          Episteme looked for {all === 1 ? 'one idea' : `${all} ideas`} in all{' '}
-          {number(result.total)} papers on this topic.{' '}
-          {dropped === 0 ? 'All of them held up.' : `It left out ${dropped} that did not hold up.`}
-        </p>
+  return sayChecked(result).map((text) => (
+    <p key={text}>
+      {text}
+      {result.ideas_dropped === null && (
+        <>
+          {' '}
+          To check them, <a href="#trends">explore “{words}” again</a>.
+        </>
       )}
-      {unchecked > 0 && (
-        <p>
-          {unchecked === 1 ? 'One more idea' : `${unchecked} more ideas`} could not be checked, so{' '}
-          {unchecked === 1 ? 'it is' : 'they are'} not shown. Explore the topic again tomorrow.
-        </p>
-      )}
-      {ideas.length === 0 && (
-        <p>
-          Nothing is left to suggest. Try a broader topic, or look at what authors say is still
-          unknown.
-        </p>
-      )}
-    </>
-  )
-}
-
-const number = (value: number) => value.toLocaleString('en')
-
-function describe(idea: TrendIdea, result: Result) {
-  const { kind, names, counts, similar, in_openalex: found, expected, earlier } = idea
-  const [one, two] = names
-  const recent = result.periods[3].year_from
-  // Only reports from before the check have no number here.
-  const inAll = (what: string) =>
-    found === null
-      ? ''
-      : ` In all of OpenAlex, ${number(found)} of the ${number(result.total)} papers on this topic ${what}`
-  if (kind === 'asked') {
-    return {
-      title: `Open questions about ${one}`,
-      reason: `Among the papers analysed, ${counts[0]} since ${recent} say that something about it is unknown or needs more research.${inAll('mention it.')}`,
-    }
-  }
-  if (kind === 'combination') {
-    return {
-      title: `${one} together with ${two}`,
-      reason: `Papers on this topic rarely mention both.${inAll(`do. If the two had nothing to do with each other, it would be about ${number(expected ?? 0)}.`)} It may still be worth a look: among the papers analysed, ${counts[1]} mention ${two} with methods that often appear beside ${one}, such as ${similar.join(', ')}.`,
-    }
-  }
-  if (kind === 'new_method') {
-    const before = earlier === 0 ? 'none' : `only ${number(earlier ?? 0)}`
-    return {
-      title: `Rare and recent here: ${one}`,
-      reason: `Only ${counts[0]} of the ${result.papers.length} papers analysed mention it, all since ${recent}.${inAll(`mention it, ${before} of them from before ${recent}.`)}`,
-    }
-  }
-  return {
-    title: `Studies in ${one}`,
-    reason: `Of the ${counts[1]} papers analysed that name a country, ${counts[0] === 0 ? 'none names' : counts[0] === 1 ? 'only 1 names' : `only ${counts[0]} name`} one in ${one}.${inAll('name one.')}`,
-  }
+    </p>
+  ))
 }
