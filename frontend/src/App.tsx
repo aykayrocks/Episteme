@@ -17,9 +17,11 @@ import { FreePdfPage } from './FreePdfPage.tsx'
 import { GapsPage, GapTabs } from './GapsPage.tsx'
 import { HistoryPage } from './History.tsx'
 import { useLibrary } from './library.ts'
+import { choose } from './libraryChoices.ts'
 import { LibraryPage } from './LibraryPage.tsx'
 import { LibraryProvider } from './LibraryProvider.tsx'
 import { Logo } from './Logo.tsx'
+import { News } from './News.tsx'
 import { PaperPanel } from './PaperPanel.tsx'
 import { PickedPapers } from './PickedPapers.tsx'
 import { SearchPage } from './SearchPage.tsx'
@@ -136,6 +138,7 @@ export function App() {
         </div>
       </div>
       {paper && <PaperPanel key={paper} paperId={Number(paper)} closeTo={under || '#'} />}
+      <News />
     </LibraryProvider>
   )
 }
@@ -144,6 +147,7 @@ const STEPS = [
   [QUESTION, 'Question'],
   [COMPARE, 'Compare'],
   [GAPS, 'Gaps'],
+  [MY_PAPERS, 'My papers'],
 ]
 
 type HeaderProps = {
@@ -153,7 +157,7 @@ type HeaderProps = {
   onOpen: () => void
 }
 
-/** The three steps from a question to a gap, and the way back to a closed sidebar. */
+/** The steps from a question to a gap, what the user kept, and the way to a closed sidebar. */
 function Header({ step, isSidebarOpen, opener, onOpen }: HeaderProps) {
   const picked = useLibrary().listed?.length ?? 0
   return (
@@ -176,7 +180,12 @@ function Header({ step, isSidebarOpen, opener, onOpen }: HeaderProps) {
         <ol>
           {STEPS.map(([address, name]) => (
             <li key={address}>
-              <a href={address} aria-current={step === address ? 'page' : undefined}>
+              <a
+                href={address}
+                aria-current={step === address ? 'page' : undefined}
+                // It opens everything, also from inside one list.
+                onClick={address === MY_PAPERS ? () => choose({ view: 'all' }) : undefined}
+              >
                 {name}
                 {address === COMPARE && picked > 0 && ` (${picked})`}
               </a>

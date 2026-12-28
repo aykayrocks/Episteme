@@ -22,11 +22,10 @@ const paper: Paper = {
   is_listed: false,
   collection_ids: [],
   has_profile: false,
-  note: null,
+  notes: [],
   saved_method: null,
   tags: [],
   reading_status: null,
-  reading_page: null,
   reading_since: null,
   field_ids: [17],
   indexed_in: null,
@@ -104,7 +103,7 @@ test('compares a paper without saving it', async () => {
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Compare' }))
 
   const compare = await screen.findByRole('checkbox', { name: 'Compare', checked: true })
-  expect(screen.getByText('Save, cite and more')).toBeTruthy()
+  expect(screen.getByText('Cite and more')).toBeTruthy()
   fireEvent.click(compare)
 
   expect(await screen.findByRole('checkbox', { name: 'Compare', checked: false })).toBeTruthy()

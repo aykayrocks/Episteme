@@ -1,4 +1,5 @@
 import type { Comparison } from './api.ts'
+import * as dates from './dates.ts'
 
 /** What we call a comparison in a list: its first paper, and how many others there are. */
 export function nameOf({ result }: Comparison): string {
@@ -6,5 +7,4 @@ export function nameOf({ result }: Comparison): string {
   return `${result.papers[0].title} and ${others} other ${others === 1 ? 'paper' : 'papers'}`
 }
 
-export const dayOf = ({ made_at }: Comparison) =>
-  new Date(made_at).toLocaleDateString('en', { dateStyle: 'medium' })
+export const dayOf = ({ made_at }: Comparison) => dates.dayOf(made_at)

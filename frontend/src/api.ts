@@ -4,6 +4,9 @@ import { neededSources } from './sources.ts'
 const LARGEST_PDF = 50 * 1024 * 1024
 const STOPPED = 'Episteme has stopped. Start it again, then try once more.'
 
+/** One of the user's own notes. A note from before a paper could have several has no date. */
+export type Note = { id: number; text: string; written_at: string | null }
+
 /** One paper. It must match the PaperReply class in the backend's search.py. */
 export type Paper = {
   id: number
@@ -34,12 +37,12 @@ export type Paper = {
   is_listed: boolean
   collection_ids: number[]
   has_profile: boolean
-  note: string | null
+  /** The newest first. */
+  notes: Note[]
   saved_method: Answer | null
   tags: string[]
   // null means that the user did not plan to read it.
   reading_status: ReadingStatus | null
-  reading_page: number | null
   // When the status last changed.
   reading_since: string | null
 }
@@ -175,6 +178,7 @@ export type TrendReport = TrendReportLine & {
   }
 }
 
+/** The page calls this a list. */
 export type Collection = {
   id: number
   name: string
@@ -351,15 +355,21 @@ export const forgetQuestion = (paperId: number, text: string) =>
     method: 'DELETE',
   })
 
-export const writeNote = (paperId: number, text: string) =>
-  ask<Paper>(`/api/papers/${paperId}/note`, withJson('PUT', { text }))
+export const addNote = (paperId: number, text: string) =>
+  ask<Paper>(`/api/papers/${paperId}/notes`, withJson('POST', { text }))
+
+export const changeNote = (paperId: number, noteId: number, text: string) =>
+  ask<Paper>(`/api/papers/${paperId}/notes/${noteId}`, withJson('PUT', { text }))
+
+export const deleteNote = (paperId: number, noteId: number) =>
+  ask<Paper>(`/api/papers/${paperId}/notes/${noteId}`, { method: 'DELETE' })
 
 /** Replace all tags of a paper. */
 export const setTags = (paperId: number, tags: string[]) =>
   ask<Paper>(`/api/papers/${paperId}/tags`, withJson('PUT', { tags }))
 
-export const setReading = (paperId: number, status: ReadingStatus | null, page: number | null) =>
-  ask<Paper>(`/api/papers/${paperId}/reading`, withJson('PUT', { status, page }))
+export const setReading = (paperId: number, status: ReadingStatus | null) =>
+  ask<Paper>(`/api/papers/${paperId}/reading`, withJson('PUT', { status }))
 
 export const citePapers = (paperIds: number[], format: CitationFormat) =>
   ask<Citations>('/api/citations', withJson('POST', { paper_ids: paperIds, format }))

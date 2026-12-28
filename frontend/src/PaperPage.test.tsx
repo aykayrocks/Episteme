@@ -22,11 +22,10 @@ const paper: Paper = {
   is_listed: false,
   collection_ids: [],
   has_profile: false,
-  note: null,
+  notes: [],
   saved_method: null,
   tags: [],
   reading_status: null,
-  reading_page: null,
   reading_since: null,
   field_ids: [17],
   indexed_in: null,
@@ -107,7 +106,14 @@ beforeEach(() => {
       }
       return Promise.resolve(Response.json(current.paper))
     }
-    if (address.endsWith('/note')) return Promise.resolve(Response.json(current.paper))
+    if (address.includes('/notes')) {
+      const { text } = JSON.parse(String(options?.body ?? '{}')) as { text?: string }
+      const id = Number(address.split('/notes/')[1]) || current.paper.notes.length + 1
+      const others = current.paper.notes.filter((note) => note.id !== id)
+      const notes = text ? [{ id, text, written_at: '2026-12-28T10:00:00Z' }, ...others] : others
+      current = { ...current, paper: { ...current.paper, notes } }
+      return Promise.resolve(Response.json(current.paper))
+    }
     return Promise.resolve(Response.json(current))
   })
 })
@@ -192,7 +198,7 @@ test('asks a suggested question once', async () => {
   expect(screen.queryByRole('button', { name: 'Why forty students?' })).toBeNull()
 })
 
-test('saves the methodology and a note', async () => {
+test('saves the methodology', async () => {
   current = { ...current, profile }
   show()
 
@@ -201,16 +207,40 @@ test('saves the methodology and a note', async () => {
     await screen.findByRole('button', { name: 'Remove from saved methodologies' }),
   ).toBeTruthy()
 
-  fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'Read again.' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
-  expect(await screen.findByText('Saved', { selector: '.facts' })).toBeTruthy()
-  await waitFor(() =>
-    expect(sent).toEqual(['PUT /api/papers/7/saved-method', 'PUT /api/papers/7/note']),
-  )
+  expect(sent).toEqual(['PUT /api/papers/7/saved-method'])
 })
 
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+test('adds several notes, changes one and asks before deleting one', async () => {
+  show()
+  for (const text of ['Read again.', 'Few students.']) {
+    fireEvent.change(await screen.findByLabelText('A new note'), { target: { value: text } })
+    press('Add note')
+    await screen.findByText(text, { selector: '.note' })
+  }
+  const shown = () => [...document.querySelectorAll('.notes .note')].map((one) => one.textContent)
+  expect(shown()).toEqual(['Few students.', 'Read again.'])
+  expect(screen.getAllByText('Dec 28, 2026')).toHaveLength(2)
+  expect(screen.getByLabelText<HTMLTextAreaElement>('A new note').value).toBe('')
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+  fireEvent.change(screen.getByLabelText('Change this note'), { target: { value: 'Only 40.' } })
+  press('Save note')
+  await screen.findByText('Only 40.', { selector: '.note' })
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[1])
+  expect(screen.getByText('Delete this note?')).toBeTruthy()
+  press('Delete it')
+  await waitFor(() => expect(shown()).toEqual(['Only 40.']))
+  const at = '/api/papers/7/notes'
+  expect(sent).toEqual([`POST ${at}`, `POST ${at}`, `PUT ${at}/2`, `DELETE ${at}/1`])
+})
+
+const good = { id: 1, text: 'Good.', written_at: null }
+
 test('Escape answers the question about removing, and does not close the window', async () => {
-  current = { ...current, paper: { ...paper, note: 'Good.' }, profile }
+  current = { ...current, paper: { ...paper, notes: [good] }, profile }
   const close = vi.fn()
   render(
     <LibraryProvider>
@@ -220,6 +250,7 @@ test('Escape answers the question about removing, and does not close the window'
     </LibraryProvider>,
   )
   fireEvent.click(await screen.findByRole('button', { name: 'Saved' }))
+  press('Remove from My papers')
   fireEvent.keyDown(screen.getByRole('button', { name: 'Keep it' }), { key: 'Escape' })
   expect(screen.queryByRole('alertdialog')).toBeNull()
   expect(close).not.toHaveBeenCalled()
@@ -227,32 +258,33 @@ test('Escape answers the question about removing, and does not close the window'
 })
 
 test('empties the page when the user removes the paper', async () => {
-  current = { ...current, paper: { ...paper, note: 'Good.' }, profile }
+  current = { ...current, paper: { ...paper, notes: [good] }, profile }
   show()
   await screen.findByText('Students kept a diary.')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
+  press('Saved')
+  press('Remove from My papers')
   expect(screen.getByText(/^This also deletes your note and Episteme’s copy of your PDF/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Keep it' }))
+  press('Keep it')
   expect(sent).toEqual([])
 
-  fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Remove it' }))
+  press('Remove from My papers')
+  press('Remove it')
 
   await waitFor(() => expect(screen.queryByText('Students kept a diary.')).toBeNull())
   // A note is only for a saved paper.
   expect(await screen.findByText('Save this paper to add notes')).toBeTruthy()
-  expect(screen.queryByRole('textbox', { name: 'Your note' })).toBeNull()
+  expect(screen.queryByRole('textbox', { name: 'A new note' })).toBeNull()
 })
 
 test('keeps a note that is not saved yet when the user visits another page', async () => {
   show()
-  fireEvent.change(await screen.findByLabelText('Your note'), { target: { value: 'Half a tho' } })
+  fireEvent.change(await screen.findByLabelText('A new note'), { target: { value: 'Half a tho' } })
   cleanup()
 
   show()
 
-  const note = await screen.findByLabelText<HTMLTextAreaElement>('Your note')
+  const note = await screen.findByLabelText<HTMLTextAreaElement>('A new note')
   expect(note.value).toBe('Half a tho')
   expect(screen.getByText('Not saved yet')).toBeTruthy()
 })

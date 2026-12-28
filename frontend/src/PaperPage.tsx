@@ -11,7 +11,6 @@ import {
   makeProfile,
   Problem,
   saveMethod,
-  writeNote,
   type Paper,
   type Profile,
   type ProfileReply,
@@ -23,17 +22,16 @@ import { hasWord } from './words.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { MorePapers } from './MorePapers.tsx'
+import { YourNotes } from './Notes.tsx'
 import { PaperCard } from './PaperCard.tsx'
 import { PART_TITLES } from './profileParts.ts'
 import { scholarLink } from './scholar.ts'
-
-// Notes that are not saved yet, by paper, so that visiting another page does not lose them.
-const unsavedNotes = new Map<number, string>()
+import { unsavedNotes } from './unsavedNotes.ts'
 
 const explain = (error: unknown) =>
   error instanceof Problem ? error.message : 'Something went wrong.'
 
-/** Everything about one paper: its profile, the user's questions, note and saved methodology. */
+/** Everything about one paper: its profile, the user's questions, notes and saved methodology. */
 export function PaperPage({ paperId }: { paperId: number }) {
   const { reload } = useLibrary()
   const [reply, setReply] = useState<ProfileReply | null>(null)
@@ -245,7 +243,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
           ))}
         </section>
       )}
-      <YourNote paper={paper} />
+      <YourNotes paper={paper} />
     </>
   )
 }
@@ -377,9 +375,10 @@ function ProfileParts({ paper: given, profile, questions, onRemake, onChoosePdf 
 
   async function describe() {
     const { describeProfile } = await import('./download/profileFile.ts')
-    // The user may have typed a note without saving it yet.
-    const note = unsavedNotes.get(paper.id) ?? paper.note ?? ''
-    return describeProfile({ paper, profile, questions, note })
+    // The user may have typed a note without adding it yet.
+    const draft = unsavedNotes.get(paper.id)
+    const notes = [...(draft ? [draft] : []), ...paper.notes.map((note) => note.text)]
+    return describeProfile({ paper, profile, questions, notes })
   }
 
   return (
@@ -469,68 +468,6 @@ function QuestionForm({ isBusy, onAsk }: QuestionProps) {
       <button type="submit" disabled={isBusy || text.trim().length < 3}>
         Ask
       </button>
-    </form>
-  )
-}
-
-/** A note is only for a paper in My papers, where the user finds it again. */
-function YourNote({ paper: given }: { paper: Paper }) {
-  const paper = useLibrary().withLatest(given)
-  if (paper.is_saved) return <NoteForm paper={paper} />
-  return (
-    <section className="answer" aria-labelledby="note-title">
-      <h2 id="note-title">Your note</h2>
-      <p className="facts">Save this paper to add notes</p>
-    </section>
-  )
-}
-
-function NoteForm({ paper }: { paper: Paper }) {
-  const { reload } = useLibrary()
-  const [text, setText] = useState(unsavedNotes.get(paper.id) ?? paper.note ?? '')
-  const [saved, setSaved] = useState(paper.note ?? '')
-  const [problem, setProblem] = useState('')
-
-  function save(event: FormEvent) {
-    event.preventDefault()
-    setProblem('')
-    writeNote(paper.id, text)
-      .then(() => {
-        setSaved(text)
-        if (unsavedNotes.get(paper.id) === text) unsavedNotes.delete(paper.id)
-        return reload()
-      })
-      .catch((error: unknown) => setProblem(explain(error)))
-  }
-
-  return (
-    <form onSubmit={save} className="answer">
-      <h2>
-        <label htmlFor="note">Your note</label>
-      </h2>
-      <textarea
-        id="note"
-        rows={4}
-        maxLength={20_000}
-        placeholder="Only you see this. It stays on this computer."
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value)
-          unsavedNotes.set(paper.id, event.target.value)
-        }}
-      />
-      <div className="row">
-        <button type="submit" className="small" disabled={text === saved}>
-          Save note
-        </button>
-        {saved && text === saved && <span className="facts">Saved</span>}
-        {text !== saved && <span className="facts">Not saved yet</span>}
-      </div>
-      {problem && (
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-      )}
     </form>
   )
 }

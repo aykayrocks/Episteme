@@ -419,7 +419,7 @@ def test_the_user_can_save_a_paper_while_a_search_is_waiting(
     def answer() -> httpx2.Response:
         # Another part of Episteme changes the database before OpenAlex answers.
         with sqlite3.connect(database_path, timeout=0) as other:
-            other.execute("UPDATE papers SET note = 'Read this'")
+            other.execute("UPDATE papers SET tags = '[\"sleep\"]'")
         return httpx2.Response(200, json=RECORDED)
 
     website.answer = answer

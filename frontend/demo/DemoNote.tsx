@@ -58,7 +58,7 @@ export function DemoNote() {
           made by running Episteme on the papers’ full text, and recorded. The
           demo has no AI and no server behind it, so it cannot read new papers or answer new
           questions. Lists of cited papers show only
-          those with a free licence, and the report on a topic shows sentences only from such papers. The collection, tags, reading list and note are examples. What you change stays
+          those with a free licence, and the report on a topic shows sentences only from such papers. The list, tags, reading progress and note are examples. What you change stays
           in this tab, and reloading the page resets it.
         </p>
       </details>
