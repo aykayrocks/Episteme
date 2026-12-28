@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import { CROSS, Icon } from './Icon.tsx'
+import { choose } from './libraryChoices.ts'
 import { Logo } from './Logo.tsx'
 import { Shelves } from './Shelves.tsx'
 
@@ -25,7 +26,10 @@ export function Sidebar({ page, closer, onClose, onChosen }: Props) {
       className="place"
       href={address}
       aria-current={page === address ? 'page' : undefined}
-      onClick={onChosen}
+      onClick={() => {
+        if (address === '#my-papers') choose({ view: 'all' })
+        onChosen()
+      }}
     >
       <Icon shape={LINKS[address].icon} />
       {LINKS[address].name}

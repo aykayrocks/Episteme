@@ -24,7 +24,7 @@ const [first, second] = comparison.result.papers.map(({ id }) => id)
 function replyOf(id: number): ProfileReply {
   const { profile, questions } = samples.profiles[id]
   const facts = samples.papers.find((one) => one.id === id)!
-  const paper = { ...facts, note: null, tags: [], saved_method: null } as unknown as Paper
+  const paper = { ...facts, notes: [], tags: [], saved_method: null } as unknown as Paper
   return { paper, profile, questions, is_outdated: false }
 }
 const profiles: Profiles = new Map(comparison.result.papers.map(({ id }) => [id, replyOf(id)]))
@@ -58,13 +58,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('a profile has every quote, a link to the paper, the questions and the note', async () => {
+test('a profile has every quote, a link to the paper, the questions and the notes', async () => {
   const { paper, profile, questions } = replyOf(second)
   const content = await describeProfile({
     paper,
     profile: profile!,
     questions,
-    note: 'Too short.\nAsk about it.',
+    notes: ['Too short.\nAsk about it.', 'Read again.'],
   })
   const answers = [...Object.values(profile!.answers), ...questions.map((one) => one.answer)]
   const expected = answers.flatMap((answer) => answer.quotes.map((quote) => quote.text))
@@ -76,6 +76,7 @@ test('a profile has every quote, a link to the paper, the questions and the note
   })
   expect(textOf(content)).toContain('An AI can misunderstand a paper')
   expect(blocksOf(content)).toContainEqual({ kind: 'text', pieces: [{ text: 'Ask about it.' }] })
+  expect(textOf(content)).toContain('Read again.')
   // Only the citations need the backend, and nothing asks an AI.
   expect(asked).toEqual(['/api/citations'])
 })
@@ -88,18 +89,18 @@ test('an answer without proof stays out of the file', async () => {
       paper,
       profile: { ...profile!, answers: { ...profile!.answers, findings } },
       questions: [],
-      note: '',
+      notes: [],
     }),
   )
   expect(text).not.toContain('It cures all.')
   expect(text).toContain('could not find its proof')
-  expect(text).not.toContain('Your note')
+  expect(text).not.toContain('Your notes')
 })
 
 test('a file is still made when the citations fail', async () => {
   citing = () => Response.json({ detail: { code: 'busy', message: 'It is busy.' } }, { status: 503 })
   const { paper, profile } = replyOf(first)
-  const content = await describeProfile({ paper, profile: profile!, questions: [], note: '' })
+  const content = await describeProfile({ paper, profile: profile!, questions: [], notes: [] })
   expect(textOf(content)).toContain('could not write the citations this time. It is busy.')
 })
 
@@ -128,23 +129,26 @@ test('many papers get several tables, and a removed paper keeps its title', asyn
   expect(asked).toEqual([])
 })
 
-test('the notes have the tags, the page and the saved methodology', () => {
+test('the notes have the tags, the reading progress and the saved methodology', () => {
   const { paper, profile } = replyOf(first)
   const methodology = profile!.answers.methodology
   const text = textOf(
     describeNotes('My papers and notes', [
       {
         ...paper,
-        note: 'Read again.',
+        notes: [
+          { id: 2, text: 'Few regions.', written_at: '2026-12-28T10:00:00Z' },
+          { id: 1, text: 'Read again.', written_at: null },
+        ],
         tags: ['thesis', 'maps'],
         reading_status: 'reading',
-        reading_page: 6,
         saved_method: methodology,
       },
       { ...paper, id: 99, title: 'Other', reading_status: null },
     ]),
   )
-  for (const part of ['2 papers', 'Read again.', 'thesis, maps', 'Reading now, page 6', 'No note yet.']) {
+  const parts = ['2 papers', 'thesis, maps', 'Reading now', 'No notes yet.']
+  for (const part of [...parts, 'Few regions.', 'Dec 28, 2026', 'Read again.']) {
     expect(text).toContain(part)
   }
   expect(text).toContain(JSON.stringify(methodology.quotes[0].text))

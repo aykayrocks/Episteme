@@ -1,10 +1,19 @@
 import { useSyncExternalStore } from 'react'
 import type { Paper } from './api.ts'
 
-// A number is the ID of a collection.
-export type View = 'all' | 'reading' | 'finished' | 'pdfs' | 'methods' | 'gaps' | number
+// A number is the ID of one of the user's own lists.
+export type View =
+  | 'all'
+  | 'to_read'
+  | 'reading'
+  | 'finished'
+  | 'pdfs'
+  | 'methods'
+  | 'gaps'
+  | number
 
-export type Order = 'saved' | 'newest' | 'cited' | 'title'
+// The last three put the papers with that reading progress first.
+export type Order = 'saved' | 'newest' | 'cited' | 'title' | 'to_read' | 'reading' | 'finished'
 
 /** What the user chose to see in My papers. */
 export type Choices = {
@@ -45,12 +54,12 @@ function follow(onChange: () => void) {
 /** The sidebar and the page both read the choices from here, so they always agree. */
 export const useChoices = () => useSyncExternalStore(follow, () => choices)
 
-/** Every word must be somewhere in the paper's title, authors, tags or note, in any order. */
+/** Every word must be somewhere in the paper's title, authors, tags or notes, in any order. */
 export function findPapers(papers: Paper[], words: string): Paper[] {
   const wanted = simplify(words).split(/\s+/).filter(Boolean)
   if (wanted.length === 0) return papers
-  return papers.filter(({ title, authors, tags, note }) => {
-    const text = simplify([title, ...authors, ...tags, note ?? ''].join('\n'))
+  return papers.filter(({ title, authors, tags, notes }) => {
+    const text = simplify([title, ...authors, ...tags, ...notes.map((note) => note.text)].join('\n'))
     return wanted.every((word) => text.includes(word))
   })
 }

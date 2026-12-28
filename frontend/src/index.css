@@ -609,14 +609,6 @@ button:disabled {
 }
 
 .reading select,
-.reading input {
-  padding: 0.2rem 0.5rem;
-}
-
-.reading input {
-  width: 5rem;
-}
-
 .citations {
   box-sizing: border-box;
   width: 100%;
@@ -1188,6 +1180,33 @@ legend {
   background: var(--line);
 }
 
+/* "All papers" holds the lists by reading progress, which an arrow shows and hides. */
+.with-fold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.with-fold > ul {
+  grid-column: 1 / -1;
+  margin: 0.1rem 0 0.3rem 0.8rem;
+}
+
+.shelves li .fold {
+  width: auto;
+  padding: 0.3rem;
+}
+
+.fold .icon {
+  width: 1rem;
+  height: 1rem;
+  transition: transform 0.15s;
+}
+
+.fold[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
 .shelves h2 {
   margin: 0.6rem 0 0.1rem;
   padding: 0 0.7rem;
@@ -1199,9 +1218,6 @@ legend {
 }
 
 .shelves form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.4rem;
   margin: 0.6rem 0 0 0.7rem;
 }
 
@@ -1286,6 +1302,15 @@ legend {
 
   .top {
     gap: 0.5rem;
+  }
+
+  /* "Menu" stands above the steps, which need the whole width. */
+  .top {
+    flex-wrap: wrap;
+  }
+
+  .steps {
+    flex-basis: 100%;
   }
 
   /* The longest name gets the most room. */
@@ -1586,9 +1611,19 @@ main .story {
   align-items: start;
 }
 
-.paper > .button {
+.paper-do {
+  display: grid;
   grid-column: 3;
   grid-row: 1;
+  gap: 0.6rem;
+}
+
+.paper-do > * {
+  text-align: center;
+}
+
+.paper-do > [aria-pressed='true'] {
+  background: var(--raised);
 }
 
 .paper > .paper-text {
@@ -1638,6 +1673,345 @@ main .story {
 
 .picked .facts {
   display: block;
+}
+
+/* My papers: each paper is a card, below the user's lists as tiles */
+.page-title + section > .boards {
+  margin-top: 1.75rem;
+}
+
+.boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1.25rem;
+  max-width: none;
+  margin: 0 0 2.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.boards li {
+  display: grid;
+  max-width: none;
+}
+
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  text-align: left;
+  background: var(--surface);
+  border-color: var(--line);
+  border-radius: var(--softer);
+}
+
+.board:hover {
+  border-color: var(--accent);
+}
+
+.board-in {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  height: 6.2rem;
+  margin-bottom: 0.7rem;
+}
+
+.board-in > span {
+  padding: 0.3rem 0.6rem;
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--raised);
+  border-radius: 0.4rem;
+}
+
+.board .handwritten {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.board small,
+.pick-name small {
+  color: var(--quiet);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.board-new {
+  align-items: center;
+  justify-content: center;
+  min-height: 7rem;
+  color: var(--quiet);
+  background: none;
+  border-color: var(--edge);
+  border-style: dashed;
+}
+
+.list-header {
+  margin: 0.9rem 0 1.75rem;
+}
+
+.cards {
+  margin-top: 2.25rem;
+}
+
+.cards > li {
+  margin: 0 0 1.5rem;
+  padding: 1.6rem 1.75rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--softer);
+}
+
+.cards .paper-text > * {
+  margin-block: 0.6rem 0;
+}
+
+.cards .paper-text > h2 {
+  margin-top: 0;
+}
+
+.cards .actions {
+  margin-top: 1rem;
+}
+
+.cards .reading {
+  margin-top: 0;
+}
+
+.boards + h2 {
+  margin-bottom: 1.5rem;
+}
+
+.cards .choices {
+  background: var(--raised);
+}
+
+/* In a list, a long note must not push the next paper far away. */
+.paper .note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.notes ol {
+  max-width: none;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notes form {
+  margin-top: 0.75rem;
+}
+
+.notes li {
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.notes li p {
+  margin: 0 0 0.4rem;
+}
+
+.notes li .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  margin: 0;
+}
+
+.notes .link {
+  margin: 0;
+  font-size: inherit;
+}
+
+/* A small box beside the button that opened it, such as the lists under Save */
+.popup {
+  position: fixed;
+  z-index: 6;
+  inset: auto;
+  box-sizing: border-box;
+  width: 21rem;
+  max-width: calc(100vw - 1rem);
+  max-height: min(28rem, 100vh - 1rem);
+  margin: 0;
+  padding: 1rem;
+  overflow: auto;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--softer);
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 35%);
+}
+
+.popup-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+}
+
+.popup .popup-top .close {
+  position: static;
+  float: none;
+  display: grid;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0.35rem;
+}
+
+.popup .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.popup [type='search'],
+.new-list input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.popup ul {
+  max-width: none;
+  max-height: 15rem;
+  margin: 0 -0.4rem;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.popup li {
+  max-width: none;
+}
+
+.pick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+  background: none;
+  border-color: transparent;
+}
+
+.pick-row:is(:hover, :focus-visible) {
+  background: var(--raised);
+}
+
+.pick-name {
+  display: grid;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pick-do {
+  flex: none;
+  padding: 0.25rem 0.8rem;
+  color: var(--on-accent);
+  font-size: 0.9rem;
+  background: var(--accent);
+  border-radius: var(--soft);
+}
+
+.pick-row[aria-pressed='true'] .pick-do {
+  color: var(--text);
+  background: var(--line);
+}
+
+.popup-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.popup-end .link {
+  margin: 0;
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+.new-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  justify-items: stretch;
+}
+
+.new-list label {
+  text-align: left;
+}
+
+.popup .new-list .row {
+  justify-content: flex-end;
+}
+
+/* What has just happened */
+.news {
+  position: fixed;
+  z-index: 6;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  max-width: min(24rem, 100vw - 2.5rem);
+  margin: 0;
+  padding: 0.7rem 1rem;
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: var(--soft);
+  box-shadow: 0 0.75rem 2.5rem rgb(0 0 0 / 35%);
+}
+
+.news:empty {
+  padding: 0;
+  border: none;
+}
+
+@media (max-width: 55rem) {
+  /* The bottom belongs to the picked papers. */
+  .news {
+    top: 1rem;
+    right: 1rem;
+    bottom: auto;
+  }
+
+  .popup {
+    /* Popup.tsx sets the place for a bigger screen. */
+    inset: auto 0.5rem 0.5rem !important;
+    width: auto;
+    max-height: 70vh;
+  }
+
+  .boards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .board {
+    padding: 0.8rem;
+  }
+
+  .cards > li {
+    padding: 1.25rem 1rem;
+  }
 }
 
 /* A paper, in a window over the page that the user came from */
@@ -1719,17 +2093,6 @@ main .story {
   margin: 0;
   color: inherit;
   font: inherit;
-}
-
-.sure {
-  margin: 0.75rem 0;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--edge);
-  border-radius: var(--soft);
-}
-
-.sure p {
-  margin: 0 0 0.6rem;
 }
 
 .side-panel article h2 {
@@ -2350,10 +2713,11 @@ main ul.history li {
     grid-template-columns: 1.25rem minmax(0, 1fr);
   }
 
-  .paper > .button {
+  .paper-do {
+    display: flex;
+    flex-wrap: wrap;
     grid-column: 2;
     grid-row: 2;
-    justify-self: start;
   }
 }
 

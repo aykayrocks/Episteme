@@ -298,11 +298,11 @@ def test_adding_a_pdf_that_episteme_did_not_recognise_before_joins_the_two(
     found = client.get("/api/search", params={"q": "protein"}).json()["papers"][0]
     content = make_pdf(WORK["title"])
     unknown = send(client, content).json()["paper"]
-    client.put(f"/api/papers/{unknown['id']}/note", json={"text": "Read again."})
+    client.post(f"/api/papers/{unknown['id']}/notes", json={"text": "Read again."})
 
     paper = add(client, found["id"], content).json()
 
-    assert (paper["id"], paper["note"]) == (found["id"], "Read again.")
+    assert (paper["id"], paper["notes"][0]["text"]) == (found["id"], "Read again.")
     [stored] = (tmp_path / "pdfs").iterdir()
     assert stored.read_bytes() == content
     with Session(engine) as session:

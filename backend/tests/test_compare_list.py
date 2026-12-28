@@ -142,14 +142,15 @@ def test_a_slow_openalex_does_not_lock_the_database(
     other = add_paper(engine, "Sleep", "ANOVA")
 
     def answer() -> httpx2.Response:
-        client.put(f"/api/papers/{other}/note", json={"text": "Written meanwhile"})
+        client.post(f"/api/papers/{other}/notes", json={"text": "Written meanwhile"})
         return httpx2.Response(404)
 
     website.answer = answer
     upload(client, make_pdf("Draft", "doi: 10.1000/182"))
 
     assert website.requests
-    assert client.get(f"/api/papers/{other}/profile").json()["paper"]["note"] == "Written meanwhile"
+    [note] = client.get(f"/api/papers/{other}/profile").json()["paper"]["notes"]
+    assert note["text"] == "Written meanwhile"
 
 
 def test_the_same_pdf_twice_at_once_is_one_paper(

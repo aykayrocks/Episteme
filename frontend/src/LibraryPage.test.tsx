@@ -4,6 +4,7 @@ import type { Collection, Paper } from './api.ts'
 import { LibraryPage } from './LibraryPage.tsx'
 import { choose, FIRST_CHOICES } from './libraryChoices.ts'
 import { LibraryProvider } from './LibraryProvider.tsx'
+import { News } from './News.tsx'
 import { Shelves } from './Shelves.tsx'
 
 const air: Paper = {
@@ -24,11 +25,10 @@ const air: Paper = {
   is_listed: false,
   collection_ids: [5],
   has_profile: false,
-  note: null,
+  notes: [],
   saved_method: null,
   tags: [],
   reading_status: null,
-  reading_page: null,
   reading_since: null,
   field_ids: [17],
   indexed_in: null,
@@ -51,6 +51,7 @@ let changes: string[]
 let sentBodies: unknown[]
 
 beforeEach(() => {
+  localStorage.clear()
   choose(FIRST_CHOICES)
   papers = [draft, air]
   collections = [thesis]
@@ -75,6 +76,9 @@ beforeEach(() => {
     if (address === '/api/collections/6/papers/2') {
       papers = [{ ...draft, collection_ids: [6] }, air]
     }
+    if (address === '/api/collections/5/papers/2') {
+      papers = [{ ...draft, collection_ids: method === 'PUT' ? [5] : [] }, air]
+    }
     if (address === '/api/papers/2/tags') {
       papers = [{ ...draft, tags: (sentBodies.at(-1) as { tags: string[] }).tags }]
     }
@@ -93,6 +97,7 @@ function show() {
     <LibraryProvider>
       <Shelves />
       <LibraryPage />
+      <News />
     </LibraryProvider>,
   )
 }
@@ -102,9 +107,9 @@ const shownTitles = () =>
     .queryAllByRole('article')
     .map((article) => within(article).getByRole('heading').textContent)
 
-test('lists saved papers, PDFs and one collection', async () => {
+test('lists saved papers, PDFs and one list', async () => {
   show()
-  await screen.findByText('My draft')
+  await screen.findByRole('link', { name: 'My draft' })
   expect(shownTitles()).toEqual(['My draft', 'Clean air'])
   expect(screen.getByText('In Thesis')).toBeTruthy()
 
@@ -125,70 +130,126 @@ test('sorts the papers', async () => {
   expect(shownTitles()).toEqual(['Clean air', 'My draft'])
 })
 
+const openPicker = async () => {
+  const [saved] = await screen.findAllByRole('button', { name: 'Saved' })
+  fireEvent.click(saved)
+  return saved
+}
+const inPicker = () => within(screen.getByRole('dialog'))
+const press = (name: string) => fireEvent.click(inPicker().getByRole('button', { name }))
+
 test('asks before removing a paper with a PDF', async () => {
   show()
-  const [saved] = await screen.findAllByRole('button', { name: 'Saved' })
-
-  fireEvent.click(saved)
+  await openPicker()
+  press('Remove from My papers')
   expect(screen.getByText('This also deletes Episteme’s copy of your PDF.')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Keep it' }))
+  press('Keep it')
   expect(screen.queryByText(/This also deletes/)).toBeNull()
   expect(changes).toEqual([])
 
-  fireEvent.click(saved)
-  fireEvent.click(screen.getByRole('button', { name: 'Remove it' }))
+  press('Remove from My papers')
+  press('Remove it')
   await waitFor(() => expect(shownTitles()).toEqual(['Clean air']))
 })
 
 test('keeps the place of a keyboard user when a paper is removed', async () => {
   show()
-  const [saved] = await screen.findAllByRole('button', { name: 'Saved' })
-  fireEvent.click(saved)
+  const saved = await openPicker()
+  press('Remove from My papers')
   fireEvent.keyDown(screen.getByRole('button', { name: 'Keep it' }), { key: 'Escape' })
-  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
   expect(document.activeElement).toBe(saved)
   expect(changes).toEqual([])
 
-  fireEvent.click(saved)
-  fireEvent.click(screen.getByRole('button', { name: 'Remove it' }))
+  await openPicker()
+  press('Remove from My papers')
+  press('Remove it')
   await waitFor(() => expect(shownTitles()).toEqual(['Clean air']))
   expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Clean air' }))
 })
 
-test('puts a paper in a new collection', async () => {
+test('puts a paper in a new list', async () => {
   show()
-  const [choose] = await screen.findAllByRole('button', { name: 'Collections' })
-  fireEvent.click(choose)
-  fireEvent.change(screen.getByLabelText('Name of a new collection'), {
-    target: { value: 'Later' },
-  })
-  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  await openPicker()
+  press('+ Create list')
+  fireEvent.change(inPicker().getByLabelText('Name of the list'), { target: { value: 'Later' } })
+  press('Create')
 
   expect(await screen.findByText('In Later')).toBeTruthy()
   expect(changes).toEqual(['POST /api/collections', 'PUT /api/collections/6/papers/2'])
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByText('Saved to “Later”.')).toBeTruthy()
+
+  // The list used last comes first.
+  await openPicker()
+  const names = inPicker().getAllByRole('button', { name: /papers?/ })
+  expect(names[0].textContent).toBe('Later1 paperSaved')
 })
 
-test('makes a new collection in the sidebar', async () => {
+test('puts a paper in a list and takes it out again', async () => {
   show()
-  fireEvent.click(await screen.findByRole('button', { name: '+ New collection' }))
-  const create = () => fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+  await openPicker()
+  fireEvent.click(inPicker().getByRole('button', { name: /^Thesis/, pressed: false }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(await screen.findAllByText('In Thesis')).toHaveLength(2)
+
+  await openPicker()
+  fireEvent.click(inPicker().getByRole('button', { name: /^Thesis/, pressed: true }))
+  expect(await inPicker().findByRole('button', { name: /^Thesis/, pressed: false })).toBeTruthy()
+  expect(changes).toEqual(['PUT', 'DELETE'].map((one) => `${one} /api/collections/5/papers/2`))
+})
+
+test('offers to search the lists when there are many', async () => {
+  collections = ['A', 'B', 'C', 'D', 'E', 'Maps'].map((name, id) => ({ ...thesis, id, name }))
+  show()
+  await openPicker()
+  expect(inPicker().getAllByRole('listitem')).toHaveLength(6)
+  fireEvent.change(inPicker().getByLabelText('Find a list'), { target: { value: 'map' } })
+  expect(inPicker().getAllByRole('listitem')).toHaveLength(1)
+
+  fireEvent.pointerDown(document.body)
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('shows the lists as tiles', async () => {
+  collections = [thesis, { ...thesis, id: 6, name: 'Later' }]
+  show()
+  const tiles = within(await screen.findByRole('region', { name: 'Your lists' }))
+  expect(tiles.getAllByRole('button').map((tile) => tile.textContent)).toEqual([
+    'Clean airThesis1 paper',
+    'No papers yetLater0 papers',
+    '+ Create list',
+  ])
+
+  fireEvent.click(tiles.getByRole('button', { name: /Later/ }))
+  expect(screen.getByRole('heading', { name: 'My papers: Later' })).toBeTruthy()
+  expect(screen.getByText(/^This list is empty\./)).toBeTruthy()
+  expect(screen.queryByRole('region', { name: 'Your lists' })).toBeNull()
+})
+
+test('makes a new list in the sidebar', async () => {
+  show()
+  await screen.findAllByRole('article')
+  const shelves = within(document.querySelector<HTMLElement>('.shelves')!)
+  fireEvent.click(shelves.getByRole('button', { name: '+ Create list' }))
+  const create = () => fireEvent.click(shelves.getByRole('button', { name: 'Create' }))
   create()
   expect(screen.getByText('Type a name first.')).toBeTruthy()
 
-  fireEvent.change(screen.getByLabelText('Name of the collection'), { target: { value: 'Later ' } })
+  fireEvent.change(shelves.getByLabelText('Name of the list'), { target: { value: 'Later ' } })
   create()
 
-  expect(await screen.findByRole('button', { name: 'Later 0' })).toBeTruthy()
+  expect(await shelves.findByRole('button', { name: 'Later 0' })).toBeTruthy()
   expect(sentBodies).toEqual([{ name: 'Later' }])
-  expect(screen.queryByLabelText('Name of the collection')).toBeNull()
+  expect(screen.queryByLabelText('Name of the list')).toBeNull()
 })
 
-test('goes back to all papers when a collection is deleted', async () => {
+test('goes back to all papers when a list is deleted', async () => {
   vi.stubGlobal('confirm', () => true)
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Thesis 1' }))
 
-  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete list' }))
 
   await waitFor(() => expect(shownTitles()).toEqual(['My draft', 'Clean air']))
 })
@@ -202,41 +263,64 @@ test('can try again when the backend starts late', async () => {
   vi.stubGlobal('fetch', working)
   fireEvent.click(again)
 
-  expect(await screen.findByText('My draft')).toBeTruthy()
+  expect(await screen.findByRole('link', { name: 'My draft' })).toBeTruthy()
 })
 
-test('shows the reading list with the current paper first', async () => {
-  const waiting = { ...air, reading_status: 'to_read' as const, reading_since: '2026-01-01T00:00' }
-  const later = { ...air, id: 3, title: 'Later', reading_status: 'to_read' as const }
-  const current = { ...draft, reading_status: 'reading' as const, reading_page: 4 }
-  papers = [
-    { ...later, reading_since: '2026-02-01T00:00' },
-    waiting,
-    { ...current, reading_since: '2026-03-01T00:00' },
+const byReading: () => Paper[] = () => {
+  const waiting = { ...air, reading_status: 'to_read' as const }
+  return [
+    { ...waiting, id: 3, title: 'Later', reading_since: '2026-02-01T00:00' },
+    { ...waiting, reading_since: '2026-01-01T00:00' },
+    { ...draft, reading_status: 'reading', reading_since: '2026-03-01T00:00' },
     { ...air, id: 4, title: 'Done', reading_status: 'finished', reading_since: '2026-01-01T00:00' },
   ]
-  show()
-  fireEvent.click(await screen.findByRole('button', { name: 'Reading list 3' }))
-  expect(shownTitles()).toEqual(['My draft', 'Clean air', 'Later'])
-  expect((screen.getByLabelText('I am on page') as HTMLInputElement).value).toBe('4')
+}
 
+test('lists the papers by reading progress under all papers', async () => {
+  papers = byReading()
+  show()
+  const arrow = await screen.findByRole('button', { name: 'Show what you are reading' })
+  expect(screen.queryByRole('button', { name: 'To read 2' })).toBeNull()
+  fireEvent.click(arrow)
+
+  fireEvent.click(screen.getByRole('button', { name: 'To read 2' }))
+  expect(shownTitles()).toEqual(['Clean air', 'Later'])
+  fireEvent.click(screen.getByRole('button', { name: 'Reading now 1' }))
+  expect(shownTitles()).toEqual(['My draft'])
   fireEvent.click(screen.getByRole('button', { name: 'Finished 1' }))
   expect(shownTitles()).toEqual(['Done'])
 })
 
-test('saves the reading status and the page', async () => {
-  papers = [{ ...draft, reading_status: 'reading', reading_page: 4 }]
+test('sorts by reading progress', async () => {
+  papers = byReading()
   show()
-  const page = await screen.findByLabelText('I am on page')
-  fireEvent.change(page, { target: { value: '12' } })
-  expect(sentBodies).toEqual([])
-  fireEvent.blur(page)
-  await waitFor(() => expect(sentBodies).toEqual([{ status: 'reading', page: 12 }]))
+  const sort = await screen.findByLabelText('Sort by')
+  const firstBy = (name: string) => {
+    const option = within(sort).getByRole<HTMLOptionElement>('option', { name })
+    fireEvent.change(sort, { target: { value: option.value } })
+    return shownTitles()
+  }
+  expect(firstBy('To read first')).toEqual(['Later', 'Clean air', 'My draft', 'Done'])
+  expect(firstBy('Reading now first')).toEqual(['My draft', 'Later', 'Clean air', 'Done'])
+  expect(firstBy('Finished first')).toEqual(['Done', 'Later', 'Clean air', 'My draft'])
+})
 
-  await waitFor(() => expect(screen.getByLabelText('Reading').hasAttribute('disabled')).toBe(false))
-  fireEvent.change(screen.getByLabelText('Reading'), { target: { value: 'finished' } })
-  await waitFor(() => expect(sentBodies[1]).toMatchObject({ status: 'finished' }))
-  expect(changes[1]).toBe('PUT /api/papers/2/reading')
+test('saves the reading status', async () => {
+  papers = [{ ...draft, reading_status: 'reading' }]
+  show()
+  fireEvent.change(await screen.findByLabelText('Reading'), { target: { value: 'finished' } })
+  await waitFor(() => expect(sentBodies).toEqual([{ status: 'finished' }]))
+  expect(changes).toEqual(['PUT /api/papers/2/reading'])
+})
+
+test('shows the newest note, and a way to the others', async () => {
+  const notes = ['Newest', 'Middle', 'Oldest'].map((text, id) => ({ id, text, written_at: null }))
+  papers = [{ ...draft, notes }]
+  show()
+  expect(await screen.findByText('Newest')).toBeTruthy()
+  expect(screen.queryByText('Oldest')).toBeNull()
+  const all = screen.getByRole('link', { name: 'See all 3 notes' })
+  expect(all.getAttribute('href')).toBe('#paper/2')
 })
 
 test('filters by tag, and offers the tags of other papers', async () => {
@@ -295,7 +379,7 @@ test('shows a big library 50 papers at a time', async () => {
   expect(count()).toBe(100)
   fireEvent.click(screen.getByRole('button', { name: 'Show all 120' }))
   expect(count()).toBe(120)
-  expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Show (all )?\d/ })).toBeNull()
 
   cleanup() // The user opens a paper and comes back.
   show()
@@ -306,10 +390,10 @@ test('shows a big library 50 papers at a time', async () => {
   expect(count()).toBe(50)
 })
 
-test('finds papers by title, author, tag and note', async () => {
+test('finds papers by title, author, tag and notes', async () => {
   papers = [
     { ...draft, authors: ['Jessica Röhner'], tags: ['Sleep'] },
-    { ...air, note: 'Read this for chapter two' },
+    { ...air, notes: [1, 2].map((id) => ({ id, text: `Read chapter ${id}`, written_at: null })) },
   ]
   show()
   const box = await screen.findByLabelText('Find in My papers')
@@ -319,7 +403,7 @@ test('finds papers by title, author, tag and note', async () => {
     find(words)
     expect(shownTitles()).toEqual(['My draft'])
   }
-  find('chapter')
+  find('chapter 1')
   expect(shownTitles()).toEqual(['Clean air'])
   expect(screen.getByText('Found 1 of 2 papers here.')).toBeTruthy()
 
@@ -329,7 +413,7 @@ test('finds papers by title, author, tag and note', async () => {
   expect(shownTitles()).toEqual(['My draft', 'Clean air'])
 })
 
-test('searches inside a collection, and is still there after another page', async () => {
+test('searches inside a list, and is still there after another page', async () => {
   papers = [draft, air, { ...air, id: 3, title: 'Clean water' }]
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Thesis 2' }))

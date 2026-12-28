@@ -14,7 +14,7 @@ type Usage = {
   collectionIds: number[]
 } & Pick<
   Paper,
-  'note' | 'saved_method' | 'tags' | 'reading_status' | 'reading_page' | 'reading_since'
+  'notes' | 'saved_method' | 'tags' | 'reading_status' | 'reading_since'
 >
 
 type Handler = (request: {
@@ -81,11 +81,10 @@ export function createBackend() {
       hasProfile: false,
       questions: [],
       collectionIds: [],
-      note: null,
+      notes: [],
       saved_method: null,
       tags: [],
       reading_status: null,
-      reading_page: null,
       reading_since: null,
     }
     usages.set(id, fresh)
@@ -146,7 +145,7 @@ export function createBackend() {
       (one) => one.id !== id && one.name.toLowerCase() === name.toLowerCase(),
     )
     if (isTaken) {
-      throw new Refusal(409, 'name_taken', `You already have a collection called “${name}”.`)
+      throw new Refusal(409, 'name_taken', `You already have a list called “${name}”.`)
     }
     const description = String(body.description ?? '').trim() || null
     const collection = { id: id ?? ++clock, name, description }
@@ -181,8 +180,21 @@ export function createBackend() {
       Object.assign(usageOf(id), { listedAt, hasProfile: hasProfile && listedAt !== null })
       return show(id)
     },
-    'PUT /api/papers/:id/note': ({ ids: [id], body }) => {
-      keep(id).note = String(body.text).trim() || null
+    'POST /api/papers/:id/notes': ({ ids: [id], body }) => {
+      const note = { id: ++clock, text: String(body.text).trim(), written_at: new Date().toISOString() }
+      const mine = keep(id)
+      mine.notes = [note, ...mine.notes]
+      return show(id)
+    },
+    'PUT /api/papers/:id/notes/:id': ({ ids: [id, noteId], body }) => {
+      const mine = usageOf(id)
+      const text = String(body.text).trim()
+      mine.notes = mine.notes.map((note) => (note.id === noteId ? { ...note, text } : note))
+      return show(id)
+    },
+    'DELETE /api/papers/:id/notes/:id': ({ ids: [id, noteId] }) => {
+      const mine = usageOf(id)
+      mine.notes = mine.notes.filter((note) => note.id !== noteId)
       return show(id)
     },
     'PUT /api/papers/:id/tags': ({ ids: [id], body }) => {
@@ -197,7 +209,6 @@ export function createBackend() {
         mine.reading_since = status && new Date().toISOString()
       }
       mine.reading_status = status
-      mine.reading_page = status && (body.page as number | null)
       return show(id)
     },
     'PUT /api/papers/:id/saved-method': ({ ids: [id] }) => {
@@ -393,7 +404,7 @@ export function createBackend() {
     const compared = samples.comparison.result.papers.map((paper) => paper.id)
     const project = nameCollection(null, {
       name: 'Air quality project',
-      description: 'Sample collection: forecasting particulate matter in five countries.',
+      description: 'Sample list: forecasting particulate matter in five countries.',
     })
     for (const id of compared.toReversed()) {
       const mine = keep(id)
@@ -408,9 +419,14 @@ export function createBackend() {
     Object.assign(usageOf(first), {
       tags: ['deep learning', 'maps'],
       reading_status: 'reading',
-      reading_page: 4,
       reading_since: since,
-      note: 'Sample note: how does its grid of virtual stations compare with the LSTM papers?',
+      notes: [
+        {
+          id: 1,
+          text: 'Sample note: how does its grid of virtual stations compare with the LSTM papers?',
+          written_at: since,
+        },
+      ],
       saved_method: samples.profiles[first].profile.answers.methodology,
     })
     Object.assign(usageOf(second), {

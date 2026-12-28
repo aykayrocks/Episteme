@@ -67,8 +67,8 @@ const PARTS: Part[] = [
     text: (
       <>
         <p>
-          Press Save, and a paper goes into <strong>My papers</strong>. Sort them, add notes and
-          tags, and mark how far you have read.
+          Press Save and choose a list, such as Thesis. In <strong>My papers</strong> you add notes and
+          tags, and mark what you have read.
         </p>
         <p>
           When you write your own text, Episteme gives you the citations for Word, Zotero or LaTeX.
@@ -76,7 +76,7 @@ const PARTS: Part[] = [
       </>
     ),
     picture: 'mine',
-    alt: 'My papers, with a saved paper, its tags and a note',
+    alt: 'My papers, with a list called Air quality project and the papers saved in it',
   },
 ]
 

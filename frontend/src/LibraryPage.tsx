@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { changeCollection, deleteCollection, Problem, type Collection, type Paper } from './api.ts'
 import { AnswerText } from './AnswerText.tsx'
+import { Boards } from './Boards.tsx'
 import { Citations } from './Citations.tsx'
 import { DownloadChoices } from './DownloadButton.tsx'
 import { focusNextTo } from './focusNextTo.ts'
@@ -13,7 +14,7 @@ import {
   type Order,
   type View,
 } from './libraryChoices.ts'
-import { belongs, findView, LISTS } from './libraryViews.ts'
+import { belongs, findView, nameView, READING_LISTS } from './libraryViews.ts'
 import { PaperCard } from './PaperCard.tsx'
 import { SavedGaps } from './SavedGaps.tsx'
 
@@ -23,12 +24,18 @@ export function LibraryPage() {
   const [isCiting, setIsCiting] = useState(false)
   const [isDownloading, setIsDownloading] = useState(false)
   const list = useRef<HTMLOListElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
   const { order, words, most } = choices
 
   // The backend may have started after the page did.
   useEffect(() => {
     void reload()
   }, [reload])
+
+  // The tile or link that opened a list is gone then, and the user may have scrolled down.
+  useEffect(() => {
+    if (document.activeElement === document.body) title.current?.focus()
+  }, [choices.view])
 
   if (problem) {
     return (
@@ -45,8 +52,8 @@ export function LibraryPage() {
   // The lists themselves are in the sidebar, which a phone hides. So the title names the open one.
   const view = findView(choices.view, collections)
   const collection = collections.find((one) => one.id === view)
-  const listName = view === 'gaps' ? 'Saved gaps' : LISTS.find((one) => one.view === view)?.name
-  const isOneList = view !== 'all' && !collection
+  const listName = nameView(view, collections)
+  const isByReading = READING_LISTS.some((one) => one.view === view)
   // The last paper with the chosen tag may have lost it.
   const tags = listTags(papers)
   const tag = tags.includes(choices.tag) ? choices.tag : ''
@@ -56,8 +63,7 @@ export function LibraryPage() {
   const isSearching = words.trim() !== ''
   const shown = sortPapers(findPapers(inView, words), order, view)
 
-  const listed = collection?.name ?? (isOneList ? listName : undefined)
-  const fileTitle = `My papers and notes${listed ? `: ${listed}` : ''}`
+  const fileTitle = `My papers and notes${listName ? `: ${listName}` : ''}`
 
   const shelf = (
     <>
@@ -69,7 +75,7 @@ export function LibraryPage() {
             type="search"
             value={words}
             maxLength={200}
-            placeholder="A title, author, tag or word from your note"
+            placeholder="A title, author, tag or word from your notes"
             onChange={(event) => {
               choose({ words: event.target.value })
               // The citations would be made again after every letter.
@@ -78,8 +84,6 @@ export function LibraryPage() {
           />
         </div>
       )}
-      {collection && <CollectionHeader key={collection.id} collection={collection} />}
-
       <div className="filters">
         {shown.length > 1 && (
           <label>
@@ -89,6 +93,12 @@ export function LibraryPage() {
               <option value="newest">Newest</option>
               <option value="cited">Most cited</option>
               <option value="title">Title</option>
+              {!isByReading &&
+                READING_LISTS.map((one) => (
+                  <option key={one.view} value={one.view}>
+                    {one.name} first
+                  </option>
+                ))}
             </select>
           </label>
         )}
@@ -139,7 +149,7 @@ export function LibraryPage() {
       </p>
       {shown.length === 0 && isSearching && inView.length > 0 ? (
         <p>
-          No paper here has all of these words in its title, authors, tags or your note.{' '}
+          No paper here has all of these words in its title, authors, tags or your notes.{' '}
           <button type="button" className="link" onClick={() => choose({ words: '' })}>
             Clear the search
           </button>
@@ -147,7 +157,7 @@ export function LibraryPage() {
       ) : shown.length === 0 ? (
         <p>{tag ? `No paper here has the tag “${tag}”.` : explainEmpty(view)}</p>
       ) : (
-        <ol ref={list} className="papers">
+        <ol ref={list} className="papers cards">
           {shown.slice(0, most).map((paper, index) => (
             <li key={paper.id}>
               <PaperCard
@@ -179,27 +189,38 @@ export function LibraryPage() {
 
   return (
     <>
-      <h2 className="page-title handwritten">
-        My papers{isOneList && `: ${listName}`}
+      <h2 ref={title} tabIndex={-1} className="page-title handwritten">
+        My papers{listName && `: ${listName}`}
       </h2>
+      {collection && <ListHeader key={collection.id} list={collection} />}
+      {view === 'all' && (papers.length > 0 || collections.length > 0) && (
+        <>
+          <Boards papers={papers} />
+          <h2>All papers</h2>
+        </>
+      )}
       {view === 'gaps' ? <SavedGaps /> : shelf}
     </>
   )
 }
 
 function nameUsualOrder(view: View): string {
-  if (view === 'reading') return 'What to read next'
+  if (view === 'to_read') return 'What to read next'
+  if (view === 'reading') return 'Last started'
   return view === 'finished' ? 'Last finished' : 'Last saved'
 }
 
 /** The backend already sends the last saved paper first. A paper without a year goes last. */
 function sortPapers(papers: Paper[], order: Order, view: View): Paper[] {
+  if (order === 'to_read' || order === 'reading' || order === 'finished') {
+    const rank = (paper: Paper) => (paper.reading_status === order ? 0 : 1)
+    return papers.toSorted((a, b) => rank(a) - rank(b))
+  }
   if (order === 'saved') {
-    if (view === 'finished') return papers.toSorted((a, b) => compareDates(b, a))
-    if (view !== 'reading') return papers
-    // What the user is reading now, then what has waited longest.
-    const rank = (paper: Paper) => (paper.reading_status === 'reading' ? 0 : 1)
-    return papers.toSorted((a, b) => rank(a) - rank(b) || compareDates(a, b))
+    // What has waited longest.
+    if (view === 'to_read') return papers.toSorted(compareDates)
+    if (view === 'reading' || view === 'finished') return papers.toSorted((a, b) => compareDates(b, a))
+    return papers
   }
   return papers.toSorted((a, b) => {
     if (order === 'title') return a.title.localeCompare(b.title)
@@ -212,22 +233,46 @@ function compareDates(a: Paper, b: Paper): number {
   return Date.parse(a.reading_since ?? '') - Date.parse(b.reading_since ?? '')
 }
 
-function explainEmpty(view: View): string {
-  if (view === 'all') return 'Nothing here yet. Find a paper and press Save, or upload a PDF.'
-  if (view === 'reading') {
-    return 'Your reading list is empty. Under a saved paper, set Reading to “To read”.'
+function explainEmpty(view: View): ReactNode {
+  if (view === 'all') {
+    return (
+      <>
+        Nothing saved yet. Press Save beside a paper in <a href="#question">Question</a>, or upload a
+        PDF there.
+      </>
+    )
   }
-  if (view === 'finished') return 'You have not finished a paper yet.'
+  const allPapers = (
+    <button type="button" className="link" onClick={() => choose({ view: 'all' })}>
+      All papers
+    </button>
+  )
+  const status = READING_LISTS.find((one) => one.view === view)
+  if (status) {
+    return (
+      <>
+        No papers here yet. Open {allPapers} and choose “{status.name}” under a paper.
+      </>
+    )
+  }
   if (view === 'pdfs') return 'You have not uploaded a PDF yet.'
-  if (view === 'methods') return 'Open the profile of a paper to save its methodology here.'
-  return 'This collection is empty. Press Collections under a paper to add it.'
+  if (view === 'methods') {
+    return 'No saved methodologies yet. Open a paper, go to Methodology in its profile, and press “Save this methodology”.'
+  }
+  return (
+    <>
+      This list is empty. Press Save beside a paper in <a href="#question">Question</a> or{' '}
+      {allPapers}, and choose this list.
+    </>
+  )
 }
 
-function CollectionHeader({ collection }: { collection: Collection }) {
+/** What one of the user's own lists is for, and buttons to change or delete it. */
+function ListHeader({ list }: { list: Collection }) {
   const { reload } = useLibrary()
   const [isEditing, setIsEditing] = useState(false)
-  const [name, setName] = useState(collection.name)
-  const [description, setDescription] = useState(collection.description ?? '')
+  const [name, setName] = useState(list.name)
+  const [description, setDescription] = useState(list.description ?? '')
   const [message, setMessage] = useState('')
 
   async function run(work: () => Promise<unknown>) {
@@ -243,19 +288,18 @@ function CollectionHeader({ collection }: { collection: Collection }) {
 
   function save(event: FormEvent) {
     event.preventDefault()
-    void run(() => changeCollection(collection.id, name, description))
+    void run(() => changeCollection(list.id, name, description))
   }
 
   function remove() {
-    const question = `Delete the collection “${collection.name}”? Its papers stay in My papers.`
-    if (window.confirm(question)) void run(() => deleteCollection(collection.id))
+    const question = `Delete the list “${list.name}”? Its papers stay in My papers.`
+    if (window.confirm(question)) void run(() => deleteCollection(list.id))
   }
 
   return (
-    <section className="panel" aria-labelledby="collection-name">
-      <h2 id="collection-name">{collection.name}</h2>
+    <section className="list-header" aria-label="This list">
       {isEditing ? (
-        <form onSubmit={save}>
+        <form className="panel" onSubmit={save}>
           <label>
             Name
             <input
@@ -285,13 +329,13 @@ function CollectionHeader({ collection }: { collection: Collection }) {
         </form>
       ) : (
         <>
-          {collection.description && <p>{collection.description}</p>}
+          {list.description && <p>{list.description}</p>}
           <div className="row">
-            <button type="button" className="link" onClick={() => setIsEditing(true)}>
-              Edit
+            <button type="button" className="small" onClick={() => setIsEditing(true)}>
+              Rename
             </button>
-            <button type="button" className="link" onClick={remove}>
-              Delete
+            <button type="button" className="small" onClick={remove}>
+              Delete list
             </button>
           </div>
         </>

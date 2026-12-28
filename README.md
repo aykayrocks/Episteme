@@ -4,17 +4,17 @@ Episteme will help students and new researchers find, understand and compare aca
 runs on your own computer.
 
 **Status:** Paper discovery works: search any topic, paste a link or upload a PDF, then save
-papers and group them into collections. The paper profile works too: short answers about a paper,
+papers and group them into lists. The paper profile works too: short answers about a paper,
 each with a quote that Episteme has looked up in the paper, plus your questions, notes and saved
 methodologies. You can also compare up to 15 papers, saved or not: side by side in a
 table, and with charts of the methods, datasets, measures, regions and assumptions they share. My
-papers also has tags, a reading list with your progress, and citation export for Word, Zotero and
+papers also has tags, your reading progress, and citation export for Word, Zotero and
 LaTeX. The last step, Gaps, shows what the authors of the papers you compared call unknown, what none of
 those papers did, and how a whole topic changes over the years.
 
 **Home** explains what Episteme does and has a search box. A search leads to the first of three steps:
-**Question**, **Compare** and **Gaps**. The sidebar has **My papers**, with what you keep, and
-**Settings**, where you change your keys and choose a light or dark look. A paper opens in a panel at
+**Question**, **Compare** and **Gaps**. **My papers** has what you keep, with your lists as tiles at
+the top. The sidebar also has **Settings**, where you change your keys and choose a light or dark look. A paper opens in a panel at
 the side, so you keep your place in the list.
 
 ## How it fits together
@@ -99,7 +99,7 @@ find it again in My papers.
 When you export citations, `citations.py` writes them from what OpenAlex says about each paper. The
 AI has no part in it, because it could make up a page number.
 
-**Download** gives you a paper's profile with your questions and note, a comparison, your notes on the
+**Download** gives you a paper's profile with your questions and notes, a comparison, your notes on the
 papers in a list, a report about a whole field, or your saved gaps. You choose Word or PDF, and for a
 comparison also Excel. The page itself makes the file from what you already have, with the quotes and a
 link to each paper. This uses no Gemini request.
@@ -237,7 +237,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/src/episteme/health.py` | Answers `/api/health` |
 | `backend/src/episteme/search.py` | Answers `/api/search` and stores the papers |
 | `backend/src/episteme/uploads.py` | Keeps uploaded PDFs, finds which paper each one is, and adds a PDF to a paper |
-| `backend/src/episteme/library.py` | Saves papers, with their collections, tags and reading progress |
+| `backend/src/episteme/library.py` | Saves papers, with their lists, notes, tags and reading progress |
 | `backend/src/episteme/citations.py` | Writes citations as APA, RIS or BibTeX |
 | `backend/src/episteme/full_text.py` | Finds and downloads the free PDF of a paper, and finds a copy that opens in the browser |
 | `backend/src/episteme/manuscript.py` | Reads a paper that PubMed Central has only as text |
@@ -285,7 +285,8 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/SearchFilters.tsx` | The order and the filters of a search |
 | `frontend/src/LibraryPage.tsx` | My papers: everything the user saved |
 | `frontend/src/libraryChoices.ts`, `libraryViews.ts` | The lists and the search inside My papers, and what the user chose to see there |
-| `frontend/src/PaperPage.tsx`, `AnswerText.tsx` | The profile, questions and note of one paper |
+| `frontend/src/PaperPage.tsx`, `AnswerText.tsx` | The profile, questions of one paper |
+| `frontend/src/Notes.tsx`, `unsavedNotes.ts` | Your notes on one paper, also one that you have not added yet |
 | `frontend/src/ComparePage.tsx` | The comparison list, and the button that starts a comparison |
 | `frontend/src/CitedPapersPage.tsx` | Pick from the papers that a paper cites |
 | `frontend/src/MorePapers.tsx`, `KeyForm.tsx` | Ask for the user's own free keys |
@@ -302,8 +303,12 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/FreePdfPage.tsx` | Opens a free PDF, or explains that its website is down |
 | `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |
 | `frontend/src/library.ts`, `LibraryProvider.tsx` | Tell every part of the page what is saved |
-| `frontend/src/Choices.tsx` | The boxes to tick for collections and tags |
-| `frontend/src/ReadingProgress.tsx` | To read, reading now or finished, and the page |
+| `frontend/src/SaveButton.tsx`, `lastList.ts` | Save, which lets you pick one of your lists. The one used last comes first |
+| `frontend/src/Popup.tsx`, `NewListForm.tsx` | The small box beside a button, and the form that makes a list |
+| `frontend/src/Boards.tsx` | Your lists as tiles, at the top of My papers |
+| `frontend/src/News.tsx`, `news.ts` | Says in the corner what has just happened, such as “Saved to “Thesis”.” |
+| `frontend/src/Choices.tsx` | The boxes to tick for tags |
+| `frontend/src/ReadingProgress.tsx` | To read, reading now or finished |
 | `frontend/src/Citations.tsx` | Shows citations to copy or download |
 | `frontend/src/DownloadButton.tsx` | The choice between Word, PDF and Excel |
 | `frontend/src/download/` | Makes those files. `content.ts` describes what is in a file, `profileFile.ts`, `comparisonFile.ts`, `notesFile.ts`, `trendsFile.ts` and `gapsFile.ts` fill it, `drawing.ts` draws its chart, and `word.ts`, `pdf.ts` and `excel.ts` write it |

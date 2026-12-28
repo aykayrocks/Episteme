@@ -4,6 +4,7 @@ import { listAuthors } from './authors.ts'
 import { useLibrary } from './library.ts'
 import { PaperActions, type OpenPart } from './PaperActions.tsx'
 import { PaperPick } from './PaperPick.tsx'
+import { SaveButton } from './SaveButton.tsx'
 import { nameSources } from './sources.ts'
 import { TagLine } from './Tags.tsx'
 
@@ -76,20 +77,29 @@ export function PaperCard({ paper: given, isOpen, showsActions = !!isOpen, onRem
           isOpen={hasTagLine && open === 'tag line'}
           onToggle={() => setOpen(open === 'tag line' ? null : 'tag line')}
         />
-        {paper.note && <p className="note">{paper.note}</p>}
+        {/* In its own window, all notes stand below. */}
+        {!isOpen && paper.notes.length > 0 && <p className="note">{paper.notes[0].text}</p>}
+        {!isOpen && paper.notes.length > 1 && (
+          <p className="facts">
+            <a href={`#paper/${paper.id}`}>See all {paper.notes.length} notes</a>
+          </p>
+        )}
         {showsActions ? (
           actions
         ) : (
           <details className="more-actions">
-            <summary>{paper.is_saved ? 'Saved. Organise, cite and more' : 'Save, cite and more'}</summary>
+            <summary>{paper.is_saved ? 'Organise, cite and more' : 'Cite and more'}</summary>
             {actions}
           </details>
         )}
       </div>
       {!isOpen && (
-        <a className="button" href={`#paper/${paper.id}`} aria-describedby={title}>
-          Open paper
-        </a>
+        <div className="paper-do">
+          <a className="button" href={`#paper/${paper.id}`} aria-describedby={title}>
+            Open paper
+          </a>
+          <SaveButton paper={paper} titleId={title} onRemoved={onRemoved} />
+        </div>
       )}
     </article>
   )

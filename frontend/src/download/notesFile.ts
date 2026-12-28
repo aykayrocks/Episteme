@@ -1,4 +1,5 @@
 import type { Paper } from '../api.ts'
+import { dayOf } from '../dates.ts'
 import {
   aboutPaper,
   explainUnreadable,
@@ -28,11 +29,10 @@ export function describeNotes(title: string, papers: Paper[]): FileContent {
 }
 
 function describePaper(paper: Paper): Block[] {
-  const { note, tags, saved_method: method, reading_status: status, reading_page: page } = paper
+  const { notes, tags, saved_method: method, reading_status: status } = paper
   const pieces: Piece[] = []
   if (status) {
-    const where = status === 'reading' && page ? `, page ${page}` : ''
-    pieces.push({ text: 'Reading: ', isBold: true }, { text: `${READING[status]}${where}` })
+    pieces.push({ text: 'Reading: ', isBold: true }, { text: READING[status] })
   }
   if (tags.length > 0) {
     pieces.push({ text: `${status ? '   ' : ''}Tags: `, isBold: true }, { text: tags.join(', ') })
@@ -41,8 +41,12 @@ function describePaper(paper: Paper): Block[] {
     heading(paper.title),
     ...aboutPaper(paper),
     ...(pieces.length > 0 ? [{ kind: 'text', pieces } as const] : []),
-    subheading('Your note'),
-    ...(note?.trim() ? lines(note) : [small('No note yet.')]),
+    subheading('Your notes'),
+    ...notes.flatMap(({ text, written_at: day }) => [
+      ...(day ? [small(dayOf(day))] : []),
+      ...lines(text),
+    ]),
+    ...(notes.length === 0 ? [small('No notes yet.')] : []),
     ...(method
       ? [subheading('Methodology you saved (written by an AI)'), ...showAnswer(method, paper, false)]
       : []),

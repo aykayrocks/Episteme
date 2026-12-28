@@ -88,11 +88,12 @@ class Paper(Base):
     profile: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     questions: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     saved_method: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
-    note: Mapped[str | None] = mapped_column(Text)
+    # The user's own notes, the newest first: id, text and written_at. The date is None for a note
+    # from before a paper could have several.
+    notes: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default="[]")
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
     # "to_read", "reading" or "finished". None means that the user did not plan to read it.
     reading_status: Mapped[str | None] = mapped_column(String(20))
-    reading_page: Mapped[int | None]
     # When the status last changed. It decides the order of the reading list.
     reading_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -151,20 +152,23 @@ class Paper(Base):
         self.profile = other.profile or self.profile
         self.saved_method = other.saved_method or self.saved_method
         self.questions = [*(self.questions or []), *(other.questions or [])]
-        self.note = "\n\n".join(note for note in (self.note, other.note) if note) or None
+        # A stable sort, so notes without a date keep their order, below the others.
+        notes = [*(self.notes or []), *(other.notes or [])]
+        notes.sort(key=lambda note: note["written_at"] or "", reverse=True)
+        self.notes = [{**note, "id": len(notes) - i} for i, note in enumerate(notes)]
         self.tags = list(dict.fromkeys([*(self.tags or []), *(other.tags or [])]))
         if self.reading_status is None:
             self.reading_status = other.reading_status
-            self.reading_page = other.reading_page
             self.reading_since = other.reading_since
-        other.profile = other.saved_method = other.note = None
+        other.profile = other.saved_method = None
         other.questions = []
+        other.notes = []
         other.forget_organising()
 
     def forget_organising(self) -> None:
         """Remove the tags and the reading progress."""
         self.tags = []
-        self.reading_status = self.reading_page = self.reading_since = None
+        self.reading_status = self.reading_since = None
 
 
 class Collection(Base):

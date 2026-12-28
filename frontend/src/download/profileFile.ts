@@ -14,14 +14,14 @@ import {
   type FileContent,
 } from './content.ts'
 
-type Given = { paper: Paper; profile: Profile; questions: Question[]; note: string }
+type Given = { paper: Paper; profile: Profile; questions: Question[]; notes: string[] }
 
-/** One paper: its profile, the user's questions and the user's note. */
+/** One paper: its profile, the user's questions and the user's notes. */
 export async function describeProfile({
   paper,
   profile,
   questions,
-  note,
+  notes,
 }: Given): Promise<FileContent> {
   const { source, model } = profile
   const isAbstract = source.kind === 'abstract'
@@ -49,7 +49,8 @@ export async function describeProfile({
       ]),
     )
   }
-  if (note.trim()) blocks.push(heading('Your note'), ...lines(note))
+  const written = notes.filter((note) => note.trim())
+  if (written.length > 0) blocks.push(heading('Your notes'), ...written.flatMap(lines))
   blocks.push(...(await writeCitations([paper.id], 'How to cite this paper (APA)')))
   blocks.push(...explainUnreadable([{ isWide: false, blocks }]))
   return { title: paper.title, parts: [{ isWide: false, blocks }] }

@@ -48,11 +48,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       collection_ids: [],
       file_name: null,
       has_profile: false,
-      note: null,
+      notes: [],
       saved_method: null,
       tags: [],
       reading_status: null,
-      reading_page: null,
       reading_since: null,
     }
     const withLatest = (paper: Paper) =>

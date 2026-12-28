@@ -1,4 +1,7 @@
-"""The papers the user keeps, and the collections they are grouped in."""
+"""The papers the user keeps, and the collections they are grouped in.
+
+The page calls a collection a list.
+"""
 
 from pathlib import Path
 from typing import Annotated
@@ -30,8 +33,8 @@ class CollectionForm(BaseModel):
     description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
 
 
-class Note(BaseModel):
-    text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20_000)]
+class NoteForm(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000)]
 
 
 Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
@@ -44,7 +47,6 @@ class Tags(BaseModel):
 class Reading(BaseModel):
     # None takes the paper off the reading list.
     status: ReadingStatus | None
-    page: Annotated[int | None, Field(ge=1, le=99_999)] = None
 
 
 @router.get("/api/papers")
@@ -81,7 +83,8 @@ def remove_paper(paper_id: int, request: Request) -> PaperReply:
         file_hash = None if paper.is_listed else paper.file_hash
         paper.bookmarked_at = None
         paper.collections.clear()
-        paper.note = paper.saved_method = None
+        paper.notes = []
+        paper.saved_method = None
         paper.forget_organising()
         if not paper.is_listed:
             paper.file_hash = paper.file_name = paper.profile = None
@@ -91,13 +94,38 @@ def remove_paper(paper_id: int, request: Request) -> PaperReply:
         return PaperReply.model_validate(paper)
 
 
-@router.put("/api/papers/{paper_id}/note")
-def write_note(paper_id: int, note: Note, request: Request) -> PaperReply:
-    """Save the user's own note about a paper. An empty text removes it."""
+@router.post("/api/papers/{paper_id}/notes", status_code=201)
+def add_note(paper_id: int, form: NoteForm, request: Request) -> PaperReply:
+    """Add a note of the user's own. It never replaces another one."""
     with Session(request.app.state.engine) as session:
         paper = _get(session, Paper, paper_id)
-        paper.note = note.text or None
+        number = max((note["id"] for note in paper.notes), default=0) + 1
+        note = {"id": number, "text": form.text, "written_at": now().isoformat()}
+        paper.notes = [note, *paper.notes]
         paper.keep()
+        session.commit()
+        return PaperReply.model_validate(paper)
+
+
+@router.put("/api/papers/{paper_id}/notes/{note_id}")
+def change_note(paper_id: int, note_id: int, form: NoteForm, request: Request) -> PaperReply:
+    """Change the words of one note. It keeps its date and its place."""
+    with Session(request.app.state.engine) as session:
+        paper = _get(session, Paper, paper_id)
+        if all(note["id"] != note_id for note in paper.notes):
+            raise refuse(404, "not_found", "This note no longer exists. Reload the page.")
+        paper.notes = [
+            {**note, "text": form.text} if note["id"] == note_id else note for note in paper.notes
+        ]
+        session.commit()
+        return PaperReply.model_validate(paper)
+
+
+@router.delete("/api/papers/{paper_id}/notes/{note_id}")
+def delete_note(paper_id: int, note_id: int, request: Request) -> PaperReply:
+    with Session(request.app.state.engine) as session:
+        paper = _get(session, Paper, paper_id)
+        paper.notes = [note for note in paper.notes if note["id"] != note_id]
         session.commit()
         return PaperReply.model_validate(paper)
 
@@ -123,13 +151,12 @@ def set_tags(paper_id: int, form: Tags, request: Request) -> PaperReply:
 
 @router.put("/api/papers/{paper_id}/reading")
 def set_reading(paper_id: int, reading: Reading, request: Request) -> PaperReply:
-    """Put a paper on the reading list, or remember how far the user has read."""
+    """Put a paper on the reading list, or say that the user is reading or has finished it."""
     with Session(request.app.state.engine) as session:
         paper = _get(session, Paper, paper_id)
         if reading.status != paper.reading_status:
             paper.reading_since = now() if reading.status else None
         paper.reading_status = reading.status
-        paper.reading_page = reading.page if reading.status else None
         paper.keep()
         session.commit()
         return PaperReply.model_validate(paper)
@@ -219,7 +246,8 @@ def take_from_collection(collection_id: int, paper_id: int, request: Request) ->
 def _get[Row: (Paper, Collection)](session: Session, table: type[Row], id_: int) -> Row:
     row = session.get(table, id_)
     if row is None:
-        message = f"This {table.__name__.lower()} no longer exists. Reload the page."
+        name = "list" if table is Collection else "paper"
+        message = f"This {name} no longer exists. Reload the page."
         raise refuse(404, "not_found", message)
     return row
 
@@ -228,5 +256,5 @@ def _commit_name(session: Session, name: str) -> None:
     try:
         session.commit()
     except IntegrityError as error:
-        message = f"You already have a collection called “{name}”."
+        message = f"You already have a list called “{name}”."
         raise refuse(409, "name_taken", message) from error

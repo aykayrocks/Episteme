@@ -44,6 +44,13 @@ ReadingStatus = Literal["to_read", "reading", "finished"]
 router = APIRouter()
 
 
+class Note(BaseModel):
+    id: int
+    text: str
+    # Explained in models.py.
+    written_at: datetime | None
+
+
 class PaperReply(BaseModel):
     """What the page learns about one paper."""
 
@@ -71,11 +78,10 @@ class PaperReply(BaseModel):
     has_profile: bool
     # Explained in models.py.
     full_text: Literal["yours", "found", "online", "refused", "none"]
-    note: str | None
+    notes: list[Note]
     saved_method: Answer | None
     tags: list[str]
     reading_status: ReadingStatus | None
-    reading_page: int | None
     reading_since: datetime | None
 
 
