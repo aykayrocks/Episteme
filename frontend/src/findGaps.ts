@@ -1,4 +1,5 @@
 import type { Comparison, Gap, Quote, SharedItem } from './api.ts'
+import { CONTINENTS, countryOf } from './countries.ts'
 import type { Topic } from './topics.ts'
 import { hasWord } from './words.ts'
 
@@ -63,32 +64,32 @@ export function collectProof(result: Compared, items: SharedItem[], paperIds?: n
   return proof
 }
 
-/** How to say that papers have one of these things, and what to ask when two of them never meet. */
+/** What no paper did when two things never meet, and what to ask about it. */
 type Pair = {
   topics: [Topic, Topic]
-  title: (one: string, other: string) => string
+  did: (one: string, other: string) => string
   question: (one: string, other: string) => string
 }
 
 const PAIRS: Pair[] = [
   {
     topics: ['techniques', 'datasets'],
-    title: (one, other) => `${one} with ${other}`,
+    did: (one, other) => `used ${one} with ${other}`,
     question: (one, other) => `What would ${one} show when it is used with ${other}?`,
   },
   {
     topics: ['techniques', 'regions'],
-    title: (one, other) => `${one} with data from ${other}`,
+    did: (one, other) => `used ${one} with data from ${other}`,
     question: (one, other) => `Would ${one} give similar results with data from ${other}?`,
   },
   {
     topics: ['datasets', 'regions'],
-    title: (one, other) => `${one}, studied in ${other}`,
+    did: (one, other) => `studied ${one} in ${other}`,
     question: (one, other) => `Would a study of ${one} find the same in ${other}?`,
   },
   {
     topics: ['techniques', 'metrics'],
-    title: (one, other) => `${one}, judged by ${other}`,
+    did: (one, other) => `tested ${one} with ${other}`,
     question: (one, other) => `How good is ${one} when it is judged by ${other}?`,
   },
 ]
@@ -106,11 +107,66 @@ const MOST_GAPS = 5
 // Without this, one popular method would be in every gap.
 const MOST_FOR_ONE = 2
 
-/** A gap, and the words that look for it in all of OpenAlex. */
-export type FoundGap = Gap & { words: string }
+/** A gap, and the words that look for it in all of OpenAlex, if there are good ones. */
+export type FoundGap = Gap & { words: string | null }
+
+/** The start of a sentence about what no paper did. */
+export const noneOf = (papers: number) =>
+  papers === 2 ? 'Neither of the 2 papers' : `None of the ${papers} papers`
+
+const EITHER = new Intl.ListFormat('en', { type: 'disjunction' })
+
+/** What no paper did: first about places, which are easy to understand, then about other things. */
+export const findGaps = (comparison: Comparison): FoundGap[] => [
+  ...findPlaceGaps(comparison),
+  ...findPairGaps(comparison),
+]
+
+/** Countries and continents that are missing. We say so only if we know the country of every paper. */
+function findPlaceGaps({ id, result }: Comparison): FoundGap[] {
+  const { regions, datasets } = result.topics
+  const places = regions.map((region) => ({ region, place: countryOf(region.name) }))
+  const isClear =
+    papersOf(regions).size === result.papers.length && places.every(({ place }) => place)
+  if (!isClear) return []
+
+  const countriesOf = (paperId: number) =>
+    new Set(
+      places
+        .filter(({ region }) => region.mentions.some((mention) => mention.paper_id === paperId))
+        .map(({ place }) => place?.country),
+    )
+  const nobody = noneOf(result.papers.length)
+  const shared = { comparison_id: id, kind: 'papers' as const, proof: collectProof(result, regions) }
+  const gaps: FoundGap[] = []
+  if (result.papers.every((paper) => countriesOf(paper.id).size === 1)) {
+    gaps.push({
+      ...shared,
+      title: `${nobody} used data from more than one country.`,
+      why: `Among the ${result.papers.length} papers analysed, Episteme found one country in each.`,
+      question: 'Would the results be the same in another country?',
+      words: null,
+    })
+  }
+  const missing = CONTINENTS.filter((name) => places.every(({ place }) => place?.continent !== name))
+  if (missing.length > 0) {
+    // One thing that several papers studied says best what the search is about.
+    const [subject] = datasets
+      .filter((one) => papersOf([one]).size > 1)
+      .toSorted((a, b) => papersOf([b]).size - papersOf([a]).size)
+    gaps.push({
+      ...shared,
+      title: `${nobody} has data from ${EITHER.format(missing)}.`,
+      why: `Among the ${result.papers.length} papers analysed, the data comes from ${regions.map((one) => one.name).join(', ')}.`,
+      question: 'Would the results be the same there?',
+      words: subject ? `${subject.name} ${missing[0]}` : null,
+    })
+  }
+  return gaps
+}
 
 /** Things that several papers have, but never together. The most common things come first. */
-export function findGaps({ id, result }: Comparison): FoundGap[] {
+function findPairGaps({ id, result }: Comparison): FoundGap[] {
   const found = PAIRS.flatMap((pair) => {
     const [topic, otherTopic] = pair.topics
     return result.topics[topic].flatMap((one) =>
@@ -132,13 +188,14 @@ export function findGaps({ id, result }: Comparison): FoundGap[] {
     })
     .slice(0, MOST_GAPS)
   return chosen.map(({ pair, one, other }) => ({
-    title: pair.title(one.name, other.name),
+    title: `${noneOf(result.papers.length)} ${pair.did(one.name, other.name)}.`,
     why:
       `Among the ${result.papers.length} papers analysed, ` +
       `${count(one, pair.topics[0])}, and ${count(other, pair.topics[1])}. ` +
       'In none of them did Episteme find both.',
     question: pair.question(one.name, other.name),
     comparison_id: id,
+    kind: 'papers',
     proof: collectProof(result, [one, other]),
     words: `${one.name} ${other.name}`,
   }))

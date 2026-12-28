@@ -17,10 +17,16 @@ class Switch(BaseModel):
 
 
 def is_groq_on(engine: Engine) -> bool:
-    """True if the user lets short texts go to Groq. A key alone is not enough."""
+    """True if short texts may go to Groq. Adding a key turns it on, removing it turns it off."""
     with Session(engine) as session:
         setting = session.get(Setting, USE_GROQ)
         return setting is not None and setting.value == "yes"
+
+
+def use_groq(engine: Engine, *, on: bool) -> None:
+    with Session(engine) as session:
+        session.merge(Setting(key=USE_GROQ, value="yes" if on else "no"))
+        session.commit()
 
 
 @router.get("/groq")
@@ -30,7 +36,5 @@ def get_groq(request: Request) -> Switch:
 
 @router.put("/groq")
 def set_groq(switch: Switch, request: Request) -> Switch:
-    with Session(request.app.state.engine) as session:
-        session.merge(Setting(key=USE_GROQ, value="yes" if switch.on else "no"))
-        session.commit()
+    use_groq(request.app.state.engine, on=switch.on)
     return switch

@@ -1,4 +1,4 @@
-"""Check that nothing goes to Groq until the user says so."""
+"""Check that nothing goes to Groq when it is off."""
 
 import httpx2
 import pytest
@@ -21,7 +21,7 @@ def test_groq_is_off_until_the_user_turns_it_on(client: TestClient, engine: Engi
 
 
 @pytest.mark.parametrize("on", [True, False])
-def test_a_key_alone_is_not_enough(on: bool) -> None:
+def test_a_key_that_is_turned_off_is_not_used(on: bool) -> None:
     transport = httpx2.MockTransport(lambda _: httpx2.Response(200))
     groq = Groq(lambda: "groq-key", transport=transport, is_on=lambda: on)
 

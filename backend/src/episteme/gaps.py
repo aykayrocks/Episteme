@@ -4,7 +4,7 @@ The page finds them by counting in a finished comparison. We keep a copy with it
 gap still makes sense when the comparison or a paper is deleted.
 """
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, StringConstraints
@@ -33,6 +33,8 @@ class Gap(BaseModel):
     why: Text
     question: Text
     comparison_id: int
+    # "authors" is what the authors of one paper say, "papers" is what no compared paper did.
+    kind: Literal["papers", "authors"] = "papers"
     proof: Annotated[list[Proof], Field(max_length=2 * MOST_PAPERS)]
 
 

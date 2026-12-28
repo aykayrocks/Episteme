@@ -3,8 +3,8 @@ import { listComparisons, Problem, type Comparison } from './api.ts'
 
 type State = { comparison: Comparison | null; isLoading: boolean; problem: string }
 
-/** One finished comparison, or the newest if no ID is given. */
-export function useComparison(id: number | null): State {
+/** One finished comparison. */
+export function useComparison(id: number): State {
   const [state, setState] = useState<State>({ comparison: null, isLoading: true, problem: '' })
 
   useEffect(() => {
@@ -12,9 +12,8 @@ export function useComparison(id: number | null): State {
     listComparisons()
       .then((all) => {
         if (!isOpen) return
-        // The backend sends the newest first.
-        const comparison = (id === null ? all[0] : all.find((one) => one.id === id)) ?? null
-        const problem = id !== null && !comparison ? 'This comparison no longer exists.' : ''
+        const comparison = all.find((one) => one.id === id) ?? null
+        const problem = !comparison ? 'This comparison no longer exists.' : ''
         setState({ comparison, isLoading: false, problem })
       })
       .catch((error: unknown) => {

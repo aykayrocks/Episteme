@@ -34,22 +34,17 @@ export function TrendReportPage({ id }: { id: number }) {
   const first = result.years[0].year
   const last = result.years[result.years.length - 1].year
   return (
-    <>
+    <div className="report">
       <p>
         <a href="#trends">All reports</a>
       </p>
-      <h2>Trends in “{report.words}”</h2>
+      <h2 className="page-title handwritten">Trends in “{report.words}”</h2>
       <p>
         OpenAlex has {result.total.toLocaleString('en')} papers from {first} to {last} with these
         words in the title or abstract{report.field && `, in ${nameField(report.field)}`}. Episteme
         read the abstracts of {papers.length.toLocaleString('en')} of them, the best matches from
         each period.
       </p>
-
-      <Section title="How many papers">
-        <YearChart years={result.years} />
-        <Growth years={result.years} />
-      </Section>
 
       <Section title="Where there may be a gap">
         <p className="facts">
@@ -75,6 +70,11 @@ export function TrendReportPage({ id }: { id: number }) {
           </details>
         </Section>
       )}
+
+      <Section title="How many papers">
+        <YearChart years={result.years} />
+        <Growth years={result.years} />
+      </Section>
 
       <Section title="Themes over time">
         <HowToRead what="a theme" />
@@ -155,7 +155,7 @@ export function TrendReportPage({ id }: { id: number }) {
           from <a href="https://openalex.org">OpenAlex</a>.
         </p>
       </Section>
-    </>
+    </div>
   )
 }
 

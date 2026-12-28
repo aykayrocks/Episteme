@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { allowGroq, forgetKey, isGroqUsed, isKeySaved, Problem, type Service } from './api.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { setLook, useLook, type Look } from './look.ts'
@@ -19,12 +19,29 @@ const KEYS: { service: Service; name: string; why: string; limits?: string }[] =
   {
     service: 'groq',
     name: 'Groq',
-    why: 'A second AI that is faster with short texts.',
+    why: 'Optional. A second AI for short texts, used only when Gemini is slow. To stop using it, remove the key.',
   },
 ]
 
 export function SettingsPage() {
   const look = useLook()
+  const [saved, setSaved] = useState<Partial<Record<Service, boolean>>>({})
+  const change = (service: Service, isSaved: boolean) =>
+    setSaved((all) => ({ ...all, [service]: isSaved }))
+
+  useEffect(() => {
+    let isHere = true
+    for (const { service } of KEYS) {
+      isKeySaved(service).then(
+        (isSaved) => isHere && change(service, isSaved),
+        // The foot of the page says so when the backend has stopped.
+        () => undefined,
+      )
+    }
+    return () => {
+      isHere = false
+    }
+  }, [])
 
   return (
     <>
@@ -36,9 +53,9 @@ export function SettingsPage() {
         </div>
         <div>
           {KEYS.map((one) => (
-            <KeySetting key={one.service} {...one} />
+            <KeySetting key={one.service} {...one} isSaved={saved[one.service]} onChange={change} />
           ))}
-          <p className="facts">Your keys stay in this computer’s password store.</p>
+          <p className="facts key-note">(Your keys stay in this computer’s password store.)</p>
         </div>
       </section>
       <section className="setting" aria-labelledby="look">
@@ -62,29 +79,24 @@ export function SettingsPage() {
   )
 }
 
-function KeySetting({ service, name, why, limits }: (typeof KEYS)[number]) {
-  // null means that we do not know yet.
-  const [isSaved, setIsSaved] = useState<boolean | null>(null)
-  const [isOpen, setIsOpen] = useState(false)
-  const [message, setMessage] = useState('')
+type KeyProps = (typeof KEYS)[number] & {
+  /** undefined means that we do not know yet. */
+  isSaved: boolean | undefined
+  onChange: (service: Service, isSaved: boolean) => void
+}
 
-  useEffect(() => {
-    let isHere = true
-    isKeySaved(service).then(
-      (saved) => isHere && setIsSaved(saved),
-      // The foot of the page says so when the backend has stopped.
-      () => undefined,
-    )
-    return () => {
-      isHere = false
-    }
-  }, [service])
+function KeySetting({ service, name, why, limits, isSaved, onChange }: KeyProps) {
+  const [isOpen, setIsOpen] = useState(false)
+  // The form asks about a second key after the first one is saved, so it keeps what it was opened for.
+  const [isChange, setIsChange] = useState(false)
+  const [message, setMessage] = useState('')
+  const opener = useRef<HTMLButtonElement>(null)
 
   function remove() {
     if (!window.confirm(`Remove your ${name} key from this computer?`)) return
     setMessage('')
     forgetKey(service).then(
-      ({ saved }) => setIsSaved(saved),
+      ({ saved }) => onChange(service, saved),
       (error: unknown) =>
         setMessage(error instanceof Problem ? error.message : 'Something went wrong.'),
     )
@@ -96,17 +108,21 @@ function KeySetting({ service, name, why, limits }: (typeof KEYS)[number]) {
         <div>
           <strong>{name}</strong>{' '}
           <span className="facts" role="status">
-            {isSaved !== null && (isSaved ? 'Added' : 'Not added')}
+            {isSaved !== undefined && (isSaved ? 'Added' : 'Not added')}
           </span>
           <p className="facts">{why}</p>
           {limits && <p className="facts">{limits}</p>}
         </div>
         <div className="row">
           <button
+            ref={opener}
             type="button"
             aria-label={`${isSaved ? 'Change' : 'Add'} ${name} key`}
             aria-expanded={isOpen}
-            onClick={() => setIsOpen(!isOpen)}
+            onClick={() => {
+              setIsChange(isSaved === true)
+              setIsOpen(!isOpen)
+            }}
           >
             {isSaved ? 'Change key' : 'Add key'}
           </button>
@@ -117,7 +133,7 @@ function KeySetting({ service, name, why, limits }: (typeof KEYS)[number]) {
           )}
         </div>
       </div>
-      {service === 'groq' && <GroqChoice hasKey={isSaved === true} />}
+      {service === 'groq' && isSaved && <GroqOff />}
       {message && (
         <p className="problem" role="alert">
           {message}
@@ -126,11 +142,12 @@ function KeySetting({ service, name, why, limits }: (typeof KEYS)[number]) {
       {isOpen && (
         <KeyForm
           service={service}
-          isChange={isSaved === true}
+          isChange={isChange}
           takesFocus
+          onKey={(added) => onChange(added, true)}
           onSaved={() => {
-            setIsSaved(true)
             setIsOpen(false)
+            opener.current?.focus()
           }}
         />
       )}
@@ -138,16 +155,15 @@ function KeySetting({ service, name, why, limits }: (typeof KEYS)[number]) {
   )
 }
 
-/** A key alone sends nothing to Groq. The user decides that here. */
-function GroqChoice({ hasKey }: { hasKey: boolean }) {
-  // null means that we do not know yet.
-  const [isOn, setIsOn] = useState<boolean | null>(null)
+/** An older Episteme could keep a Groq key without using it. That stays so until the user says yes. */
+function GroqOff() {
+  const [isOff, setIsOff] = useState(false)
   const [message, setMessage] = useState('')
 
   useEffect(() => {
     let isHere = true
     isGroqUsed().then(
-      (on) => isHere && setIsOn(on),
+      (on) => isHere && setIsOff(!on),
       () => undefined,
     )
     return () => {
@@ -155,25 +171,24 @@ function GroqChoice({ hasKey }: { hasKey: boolean }) {
     }
   }, [])
 
-  function change(on: boolean) {
+  function turnOn() {
     setMessage('')
-    allowGroq(on).then(setIsOn, (error: unknown) =>
-      setMessage(error instanceof Problem ? error.message : 'Something went wrong.'),
+    allowGroq().then(
+      (on) => setIsOff(!on),
+      (error: unknown) =>
+        setMessage(error instanceof Problem ? error.message : 'Something went wrong.'),
     )
   }
 
+  if (!isOff) return null
   return (
     <>
-      <label className="use">
-        <input
-          type="checkbox"
-          checked={isOn === true}
-          disabled={isOn === null}
-          onChange={(event) => change(event.target.checked)}
-        />
-        Send short texts to Groq when Gemini is slow
-      </label>
-      {!hasKey && <p className="facts">It needs a Groq key.</p>}
+      <p className="row">
+        Episteme does not use this key yet.
+        <button type="button" onClick={turnOn}>
+          Use it
+        </button>
+      </p>
       {message && (
         <p className="problem" role="alert">
           {message}

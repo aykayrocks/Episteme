@@ -14,7 +14,7 @@ beforeEach(() => {
     const service = address.replace('/api/keys/', '')
     const method = options?.method ?? 'GET'
     if (address === '/api/settings/groq') {
-      if (method === 'PUT') isGroqOn = (JSON.parse(String(options?.body)) as { on: boolean }).on
+      if (method === 'PUT') isGroqOn = true
       return Promise.resolve(Response.json({ on: isGroqOn }))
     }
     if (method !== 'GET') {
@@ -68,14 +68,41 @@ test('changes the look, and keeps it', async () => {
   await screen.findByRole('button', { name: 'Change Gemini key' })
 })
 
-test('sends nothing to Groq until the user ticks the box', async () => {
+test('offers a Groq key after the first Gemini key, and takes no for an answer', async () => {
+  saved.gemini = false
   render(<SettingsPage />)
-  const box = screen.getByRole<HTMLInputElement>('checkbox', { name: /Send short texts to Groq/ })
-  await vi.waitFor(() => expect(box.disabled).toBe(false))
-  expect(box.checked).toBe(false)
+  fireEvent.click(await screen.findByRole('button', { name: 'Add Gemini key' }))
+  fireEvent.change(screen.getByLabelText('Gemini key'), { target: { value: 'my-key' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-  fireEvent.click(box)
+  expect(await screen.findByRole('heading', { name: /Add a Groq key too\?/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Change Gemini key' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
 
-  await vi.waitFor(() => expect(box.checked).toBe(true))
+  expect(screen.queryByLabelText('Groq key')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Add Groq key' })).toBeTruthy()
+  expect(sent).toEqual(['PUT gemini {"key":"my-key"}'])
+})
+
+test('shows that the Groq key is added when it comes right after the Gemini key', async () => {
+  saved.gemini = false
+  render(<SettingsPage />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Add Gemini key' }))
+  fireEvent.change(screen.getByLabelText('Gemini key'), { target: { value: 'my-key' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  fireEvent.change(await screen.findByLabelText('Groq key'), { target: { value: 'other' } })
+  isGroqOn = true
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('button', { name: 'Remove Groq key' })).toBeTruthy()
+  expect(sent).toEqual(['PUT gemini {"key":"my-key"}', 'PUT groq {"key":"other"}'])
+})
+
+test('does not use an older Groq key until the user says so', async () => {
+  saved.groq = true
+  render(<SettingsPage />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Use it' }))
+
+  await vi.waitFor(() => expect(screen.queryByText(/does not use this key yet/)).toBeNull())
   expect(isGroqOn).toBe(true)
 })

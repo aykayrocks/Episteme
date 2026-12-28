@@ -8,6 +8,7 @@ import {
   type TrendReportLine,
 } from './api.ts'
 import { FIELDS, nameField } from './fields.ts'
+import { focusNextTo } from './focusNextTo.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { useKeepFocus } from './useKeepFocus.ts'
 
@@ -53,10 +54,11 @@ export function TrendsPage() {
     setIsBusy(false)
   }
 
-  async function remove(report: TrendReportLine) {
+  async function remove(report: TrendReportLine, card: Element | null) {
     if (!window.confirm(`Delete the report about “${report.words}”?`)) return
     try {
       await deleteTrendReport(report.id)
+      focusNextTo(card, 'a')
       setReports((all) => all.filter((one) => one.id !== report.id))
     } catch (error) {
       setProblem(toProblem(error))
@@ -66,11 +68,8 @@ export function TrendsPage() {
   const needsKey = problem?.code === 'key_refused' || (problem?.code === 'limit_reached' && !hasKey)
 
   return (
-    <>
-      <p>
-        See how a topic changes over the years, which methods are common or rare, and what authors
-        say is still unknown. Two to four words work best as a topic.
-      </p>
+    <div className="trends">
+      <p>Type a topic to see how it changed over the years, and what is still rare or unknown in it.</p>
       <form className="search" onSubmit={explore}>
         <label htmlFor="trend-topic">Which topic?</label>
         <div className="search-row">
@@ -124,19 +123,17 @@ export function TrendsPage() {
           }}
         />
       )}
-      <p className="facts">
-        This uses no Gemini requests. It takes about as much of your OpenAlex allowance as 15
-        to 30 searches. Opening a report again is free.
-      </p>
       {reports.length > 0 && (
-        <>
-          <h2>Your reports</h2>
-          <ul className="picks">
+        <section aria-labelledby="reports">
+          <h2 id="reports" className="handwritten">
+            Your reports
+          </h2>
+          <ul className="history">
             {reports.map((report) => (
-              <li key={report.id} className="trend-report">
-                <div>
-                  <a href={`#trends/${report.id}`}>{report.words}</a>
-                  <span className="facts">
+              <li key={report.id}>
+                <a href={`#trends/${report.id}`}>{report.words}</a>
+                <p className="row facts">
+                  <span>
                     {[
                       report.field && nameField(report.field),
                       `${report.years} years`,
@@ -145,15 +142,20 @@ export function TrendsPage() {
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
-                </div>
-                <button type="button" className="small" aria-label={`Delete: ${report.words}`} onClick={() => void remove(report)}>
-                  Delete
-                </button>
+                  <button
+                    type="button"
+                    className="link"
+                    aria-label={`Delete: ${report.words}`}
+                    onClick={(event) => void remove(report, event.currentTarget.closest('li'))}
+                  >
+                    Delete
+                  </button>
+                </p>
               </li>
             ))}
           </ul>
-        </>
+        </section>
       )}
-    </>
+    </div>
   )
 }

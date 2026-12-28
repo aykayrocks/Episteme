@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from episteme import keys
 from episteme.errors import SourceError, explain, refuse
 from episteme.models import Paper
+from episteme.settings import use_groq
 
 router = APIRouter(prefix="/api/keys")
 
@@ -39,6 +40,8 @@ def save(service: Service, new: NewKey, request: Request) -> KeyStatus:
     try:
         getattr(request.app.state, service).check_key(key)
         keys.save_key(service, key)
+        if service == "groq":
+            use_groq(request.app.state.engine, on=True)
         if service == "openalex":
             # With a key, OpenAlex gives us PDFs that other websites refused. So look again.
             with Session(request.app.state.engine) as session:
@@ -53,9 +56,11 @@ def save(service: Service, new: NewKey, request: Request) -> KeyStatus:
 
 
 @router.delete("/{service}")
-def forget(service: Service) -> KeyStatus:
+def forget(service: Service, request: Request) -> KeyStatus:
     try:
         keys.delete_key(service)
+        if service == "groq":
+            use_groq(request.app.state.engine, on=False)
     except keys.KeyStoreError as error:
         message = "This computer's password store could not remove the key."
         raise refuse(503, "key_store", message) from error

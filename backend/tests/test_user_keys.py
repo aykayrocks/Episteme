@@ -12,7 +12,9 @@ from sqlalchemy import Engine
 
 from episteme import keys
 from episteme.app import create_app
+from episteme.groq import Groq
 from episteme.openalex import OpenAlex
+from episteme.settings import is_groq_on
 
 
 class MemoryStore(KeyringBackend):
@@ -53,7 +55,12 @@ def client(engine: Engine, tmp_path: Path, store: MemoryStore) -> Iterator[TestC
     openalex = OpenAlex(
         lambda: keys.read_key(keys.OPENALEX), transport=httpx2.MockTransport(website)
     )
-    app = create_app(engine, tmp_path / "pdfs", openalex)
+    groq = Groq(
+        lambda: None,
+        transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json={})),
+        is_on=lambda: False,
+    )
+    app = create_app(engine, tmp_path / "pdfs", openalex, groq=groq)
     with TestClient(app, base_url="http://127.0.0.1") as client:
         yield client
 
@@ -75,3 +82,15 @@ def test_does_not_save_a_bad_key(client: TestClient, store: MemoryStore, key: st
     assert response.status_code in {400, 422}
     assert response.json()["detail"]["code"] == "key_refused"
     assert store.saved == {}
+
+
+def test_a_groq_key_is_used_from_when_it_is_added_until_it_is_removed(
+    client: TestClient, engine: Engine
+) -> None:
+    assert not is_groq_on(engine)
+
+    client.put("/api/keys/groq", json={"key": "good-key"})
+    assert is_groq_on(engine)
+
+    client.delete("/api/keys/groq")
+    assert not is_groq_on(engine)
