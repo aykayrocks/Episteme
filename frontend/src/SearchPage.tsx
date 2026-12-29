@@ -37,8 +37,6 @@ type Results = {
 // What the user searched for just before they signed in.
 const SEARCH_BEFORE = takeSearch()
 
-const EXAMPLES = ['protein folding', 'air pollution prediction', 'sleep and memory']
-
 // The address of the page that shows the papers. It must match App.tsx.
 const RESULTS = '#question'
 
@@ -142,12 +140,6 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
     else if (hasSource) search(form, 1)
   }
 
-  function tryExample(words: string) {
-    const example = { ...EMPTY_FORM, words }
-    setForm(example)
-    search(example, 1)
-  }
-
   /**
    * Choosing from a list or ticking a box searches again, unless that would find the same papers.
    * Typing waits for the Search button.
@@ -243,17 +235,6 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
               onChoose={choosePdf}
             />
           </div>
-
-          {!isHome && !results && !upload && !isBusy && !problem && (
-            <p className="examples">
-              Try{' '}
-              {EXAMPLES.map((words) => (
-                <button key={words} type="button" className="chip" onClick={() => tryExample(words)}>
-                  {words}
-                </button>
-              ))}
-            </p>
-          )}
 
           {!isHome && (
             <>

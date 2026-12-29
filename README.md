@@ -275,7 +275,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/Logo.tsx` | The handwritten name |
 | `frontend/src/Background.tsx` | The slow light behind every page |
 | `frontend/src/SettingsPage.tsx`, `look.ts` | The user's keys, and the light or dark look |
-| `frontend/src/SystemStatus.tsx` | Says at the foot of the page whether the backend works |
+| `frontend/src/SystemStatus.tsx` | Says at the foot of the page when the backend does not work, and links to the licences |
 | `frontend/licences.ts`, `frontend/src/LicencesPage.tsx` | Collect the licences of the code and fonts by other people, and show them |
 | `frontend/src/index.css` | How everything looks, in light and dark |
 | `frontend/src/SearchPage.tsx` | The search on Home, and the Question page with the papers |
