@@ -2699,6 +2699,19 @@ main ul.history li {
   text-align: center;
 }
 
+.ask {
+  margin: auto;
+  color: inherit;
+}
+
+.ask::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.ask button {
+  width: 100%;
+}
+
 .card-news {
   margin: 0.75rem 0;
   padding: 0.4rem 0.9rem;

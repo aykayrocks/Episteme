@@ -2,8 +2,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { loadAccount } from './account.ts'
 import { savePaper } from './api.ts'
+import { AskForDrive } from './AskForDrive.tsx'
 import { SettingsPage } from './SettingsPage.tsx'
-import { goToSignIn, keepSearch, noteSearch, takeSearch } from './signIn.ts'
+import { goToSignIn, leaveForGoogle, noteSearch, takeSearch } from './signIn.ts'
 import { SignInPage } from './SignInPage.tsx'
 import { EMPTY_FORM } from './searchForm.ts'
 
@@ -81,7 +82,7 @@ test('says goodbye after the account is deleted', async () => {
 
 test('the last search is kept once', () => {
   noteSearch({ ...EMPTY_FORM, words: 'sleep' })
-  keepSearch()
+  leaveForGoogle()
   expect(takeSearch()?.words).toBe('sleep')
   expect(takeSearch()).toBeNull()
 })
@@ -134,4 +135,31 @@ test('asks before it deletes the account, and the safe answer has the focus', as
   fireEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }))
   expect((await screen.findByRole('alert')).textContent).toBe('It did not work.')
   expect(sent).toEqual(['DELETE /api/account'])
+})
+
+test('asks about Google Drive right after signing in without it, and only then', async () => {
+  account = { ...ANN, has_drive: false }
+  await loadAccount()
+  render(<AskForDrive />)
+  // Somebody who opens Episteme on another day is not asked.
+  expect(screen.queryByRole('dialog')).toBeNull()
+  cleanup()
+
+  leaveForGoogle()
+  render(<AskForDrive />)
+  const link = screen.getByRole('link', { name: 'Connect Google Drive' })
+  expect(link.getAttribute('href')).toContain('to=connect_drive')
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  cleanup()
+  render(<AskForDrive />)
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('does not ask about Google Drive if it is connected', async () => {
+  account = ANN
+  await loadAccount()
+  leaveForGoogle()
+  render(<AskForDrive />)
+  expect(screen.queryByRole('dialog')).toBeNull()
 })

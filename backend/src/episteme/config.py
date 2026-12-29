@@ -12,6 +12,11 @@ from episteme.lock import Lock
 from episteme.visits import Website
 
 
+def _read(name: str) -> str:
+    """A setting. Someone who pastes one easily adds a line break that they cannot see."""
+    return os.environ.get(name, "").strip()
+
+
 def get_data_dir() -> Path:
     """Return the folder that holds the user's database and PDFs.
 
@@ -33,7 +38,7 @@ def get_database_place() -> Path | URL:
 
     Only the website needs such an address, in EPISTEME_DATABASE_URL. It has a password in it.
     """
-    address = os.environ.get("EPISTEME_DATABASE_URL")
+    address = _read("EPISTEME_DATABASE_URL")
     return make_url(address) if address else get_database_path()
 
 
@@ -47,7 +52,7 @@ def read_website() -> Website | None:
     EPISTEME_ADDRESS makes the difference. EPISTEME_LOCK is the secret that locks the cookies.
     Raises ValueError if something is missing or wrong. The message never says what a secret is.
     """
-    address = os.environ.get("EPISTEME_ADDRESS", "").rstrip("/")
+    address = _read("EPISTEME_ADDRESS").rstrip("/")
     if not address:
         return None
     if not address.startswith(("https://", "http://localhost")):
@@ -59,7 +64,7 @@ def read_website() -> Website | None:
         "EPISTEME_GOOGLE_KEY",
         "EPISTEME_LOCK",
     )
-    values = [os.environ.get(name, "") for name in names]
+    values = [_read(name) for name in names]
     missing = [name for name, value in zip(names, values, strict=True) if not value]
     if missing:
         raise ValueError(f"The website also needs {', '.join(missing)}")
@@ -69,5 +74,5 @@ def read_website() -> Website | None:
     except ValueError:
         raise ValueError("EPISTEME_LOCK is not a secret made by Fernet.generate_key()") from None
     google = Google(google_id, google_secret)
-    free_key = os.environ.get("EPISTEME_FREE_KEY") or None
+    free_key = _read("EPISTEME_FREE_KEY") or None
     return Website(address, google, lock, Drive(google, lock), picker_key, contact, free_key)

@@ -1,5 +1,5 @@
 import { useAccount } from './account.ts'
-import { googleAddress, keepSearch } from './signIn.ts'
+import { googleAddress, leaveForGoogle } from './signIn.ts'
 
 const NEWS: Record<string, string> = {
   cancelled: 'You came back before Google was finished, so you are not signed in.',
@@ -59,15 +59,15 @@ export function SignInPage({ isNew = false, news }: Props) {
                 <li>You can try the AI {tries_left} times for free, without a key of your own.</li>
               )}
               <li>
-                Your PDFs stay in your own Google Drive. It is connected at the same time. You can also
-                say no to that.
+                Your PDFs stay in your own Google Drive. Tick its box on Google’s page to connect it. You can
+                also say no to that.
               </li>
             </ul>
           </>
         ) : (
           !isGone && <p>Your papers, notes and comparisons are where you left them.</p>
         )}
-        <a className="button primary" href={googleAddress()} onClick={keepSearch}>
+        <a className="button primary" href={googleAddress()} onClick={leaveForGoogle}>
           {isNew ? 'Continue with Google' : 'Sign in with Google'}
         </a>
         {isNew ? (

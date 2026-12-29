@@ -3,7 +3,7 @@ import { isVisitor, useAccount } from './account.ts'
 import { Problem } from './api.ts'
 import { pickFromDrive, type ChosenPdf } from './pdfs.ts'
 import { Popup } from './Popup.tsx'
-import { driveAddress, goToSignIn, keepSearch } from './signIn.ts'
+import { driveAddress, goToSignIn, leaveForGoogle } from './signIn.ts'
 
 type Props = {
   name: string
@@ -128,7 +128,7 @@ export function ConnectDrive() {
         Your PDFs stay in your own Google Drive, and yours is not connected. Episteme can open only
         the files that you pick, and the ones it puts there itself.
       </p>
-      <a className="button primary" href={driveAddress()} onClick={keepSearch}>
+      <a className="button primary" href={driveAddress()} onClick={leaveForGoogle}>
         Connect Google Drive
       </a>
     </div>

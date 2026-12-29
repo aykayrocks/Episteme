@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": false },
+  "regions": ["sin1"],
+  "services": {
+    "page": {
+      "root": "frontend/",
+      "framework": "vite",
+      "headers": [
+        {
+          "source": "/(.*)",
+          "headers": [
+            { "key": "X-Frame-Options", "value": "DENY" },
+            { "key": "X-Content-Type-Options", "value": "nosniff" }
+          ]
+        }
+      ]
+    },
+    "program": {
+      "root": "backend/",
+      "framework": "fastapi",
+      "entrypoint": "website:app",
+      "installCommand": "uv sync --active --locked --no-dev --extra online --no-editable",
+      "buildCommand": "python -m episteme.online",
+      "functions": { "website.py": { "maxDuration": 300 } }
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "program" } },
+    { "source": "/(.*)", "destination": { "service": "page" } }
+  ]
+}

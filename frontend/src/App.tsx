@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { isVisitor, loadAccount, useAccount } from './account.ts'
+import { AskForDrive } from './AskForDrive.tsx'
 import { Background } from './Background.tsx'
 import { CitedPapersPage } from './CitedPapersPage.tsx'
 import { ComparePage } from './ComparePage.tsx'
@@ -166,6 +167,7 @@ export function App() {
         </div>
       </div>
       {paper && <PaperPanel key={paper} paperId={Number(paper)} closeTo={under || '#'} />}
+      <AskForDrive />
       <News />
     </LibraryProvider>
   )
