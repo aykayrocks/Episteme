@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { App } from './App.tsx'
 
@@ -71,4 +71,18 @@ test('opens a paper on top of the page, and closes it again', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(window.location.hash).toBe('#my-papers')
   expect(page.closest('[inert]')).toBeNull()
+})
+
+test('has the same four pages at the top and in the sidebar', () => {
+  vi.stubGlobal('fetch', () => Promise.resolve(Response.json([])))
+  window.location.hash = '#gaps'
+  render(<App />)
+
+  for (const name of ['Steps', 'Main']) {
+    const menu = within(screen.getByRole('navigation', { name }))
+    for (const page of ['Question', 'Compare', 'Gaps', 'My papers']) {
+      expect(menu.getByRole('link', { name: page })).toBeTruthy()
+    }
+    expect(menu.getByRole('link', { current: 'page' }).textContent).toBe('Gaps')
+  }
 })

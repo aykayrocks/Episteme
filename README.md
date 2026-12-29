@@ -14,7 +14,8 @@ those papers did, and how a whole topic changes over the years.
 
 **Home** explains what Episteme does and has a search box. A search leads to the first of three steps:
 **Question**, **Compare** and **Gaps**. **My papers** has what you keep, with your lists as tiles at
-the top. The sidebar also has **Settings**, where you change your keys and choose a light or dark look. A paper opens in a panel at
+the top. All four are at the top of every page and in the sidebar. On a phone they are only in the sidebar,
+which **Menu** opens. The sidebar also has **Settings**, where you change your keys and choose a light or dark look. A paper opens in a panel at
 the side, so you keep your place in the list.
 
 ## How it fits together
@@ -270,7 +271,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/training/` | Prepares the sentences that our own model will learn from. Not part of the program |
 | `backend/tests/` | Backend tests |
 | `frontend/src/App.tsx` | The three steps at the top, and which page is open |
-| `frontend/src/Sidebar.tsx`, `Shelves.tsx` | Home, My papers with its lists, and Settings |
+| `frontend/src/Sidebar.tsx`, `Shelves.tsx` | Home, the steps, My papers with its lists, and Settings |
 | `frontend/src/Logo.tsx` | The handwritten name |
 | `frontend/src/Background.tsx` | The slow light behind every page |
 | `frontend/src/SettingsPage.tsx`, `look.ts` | The user's keys, and the light or dark look |
