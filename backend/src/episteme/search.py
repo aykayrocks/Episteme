@@ -360,7 +360,8 @@ def remove_unused_papers(session: Session, shelf: Shelf) -> None:
             paper.questions = []
     session.commit()
     for file_hash in files:
-        shelf.forget(file_hash)
+        shelf.forget(session, file_hash)
+    session.commit()
 
 
 def save_papers(session: Session, records: list[PaperRecord]) -> list[Paper]:

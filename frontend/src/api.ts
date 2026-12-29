@@ -6,8 +6,10 @@ import { neededSources } from './sources.ts'
 import { goToSignIn } from './signIn.ts'
 
 // The backend has the same limit in uploads.py.
-export const LARGEST_PDF = 50 * 1024 * 1024
-export const TOO_LARGE = 'This PDF is larger than 50 MB, which is the limit.'
+const LARGEST_PDF = 50 * 1024 * 1024
+// The website's host accepts no larger request. It must match the backend's upload_pieces.py.
+const LARGEST_PIECE = 4 * 1024 * 1024
+const TOO_LARGE = 'This PDF is larger than 50 MB, which is the limit.'
 const stopped = () =>
   readAccount().is_online
     ? 'Your browser lost the connection to Episteme. Try again in a minute.'
@@ -295,44 +297,42 @@ export const searchPapers = (form: SearchForm, page: number) =>
 
 export type UploadPlace = 'my_papers' | 'comparison_list'
 
-// pdfs.ts decides whether a PDF goes to the backend or to Google Drive.
+/** Keep a PDF, either in My papers or only on the comparison list. */
 export const uploadPdf = (file: File, to: UploadPlace) =>
   sendPdf<UploadReply>('POST', `/api/uploads?${new URLSearchParams({ name: file.name, to })}`, file)
 
+/**
+ * Add the user's own PDF to a paper. The backend refuses with the code "unsure" if the PDF looks
+ * like another paper, unless the user is sure.
+ */
 export function addPdf(paperId: number, file: File, isSure: boolean): Promise<Paper> {
   const params = new URLSearchParams({ name: file.name, is_sure: String(isSure) })
   return sendPdf('PUT', `/api/papers/${paperId}/pdf?${params}`, file)
 }
 
-function sendPdf<Reply>(method: string, address: string, file: File): Promise<Reply> {
-  if (file.size > LARGEST_PDF) {
-    return Promise.reject(new Problem('too_large', TOO_LARGE))
+async function sendPdf<Reply>(method: string, address: string, file: File): Promise<Reply> {
+  if (file.size > LARGEST_PDF) throw new Problem('too_large', TOO_LARGE)
+  const headers = { 'Content-Type': 'application/pdf' }
+  if (!readAccount().is_online || file.size <= LARGEST_PIECE) {
+    return ask(address, { method, headers, body: file })
   }
-  return ask(address, { method, headers: { 'Content-Type': 'application/pdf' }, body: file })
+
+  // The backend checks this too, but only after all pieces are there.
+  if (!(await file.slice(0, 1024).text()).includes('%PDF-')) {
+    throw new Problem('not_a_pdf', 'This file is not a PDF, or it is damaged.')
+  }
+  const ticket = crypto.randomUUID()
+  const count = Math.ceil(file.size / LARGEST_PIECE)
+  for (let number = 0; number < count; number += 1) {
+    const piece = file.slice(number * LARGEST_PIECE, (number + 1) * LARGEST_PIECE)
+    await ask(`/api/upload-pieces/${ticket}/${number}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: piece,
+    })
+  }
+  return ask(`${address}&${new URLSearchParams({ ticket, count: String(count) })}`, { method, headers })
 }
-
-// On the website, these tell the backend about a PDF in the user's Google Drive.
-type InDrive = { drive_id: string; is_new: boolean }
-
-export const uploadDrivePdf = (pdf: InDrive, to: UploadPlace) =>
-  ask<UploadReply>('/api/drive/uploads', withJson('POST', { ...pdf, to }))
-
-export const addDrivePdf = (paperId: number, pdf: InDrive, isSure: boolean) =>
-  ask<Paper>(`/api/drive/papers/${paperId}/pdf`, withJson('PUT', { ...pdf, is_sure: isSure }))
-
-export const findDrivePdf = (paperId: number) =>
-  ask<{ title: string; drive_id: string }>(`/api/drive/papers/${paperId}/pdf`)
-
-/** The token opens the user's own files for an hour. Keep it nowhere. */
-export const getDrivePass = () =>
-  ask<{ token: string; picker_key: string; project: string }>('/api/drive/pass', { method: 'POST' })
-
-/** Where to put a PDF with this fingerprint. It has a drive_id if the PDF is there already. */
-export const makeDriveRoom = (hash: string) =>
-  ask<{ token: string; folder_id: string; drive_id: string | null }>(
-    '/api/drive/room',
-    withJson('POST', { file_hash: hash }),
-  )
 
 export const listSavedPapers = () => ask<Paper[]>('/api/papers')
 
@@ -477,7 +477,6 @@ export type Account = {
   is_signed_in: boolean
   name: string
   email: string
-  has_drive: boolean
   /** Where people can write to about the website. */
   contact: string
   /** Free uses of the AI that are left. 0 for someone with a key of their own. */
@@ -488,9 +487,8 @@ export const getAccount = () => ask<Account>('/api/account')
 
 export const signOut = () => ask<null>('/api/sign-out', { method: 'POST' })
 
-/** Deletes it for good. `is_google_done` is false if Google may still list Episteme. */
-export const deleteAccount = () =>
-  ask<{ is_google_done: boolean }>('/api/account', { method: 'DELETE' })
+/** Deletes it for good. */
+export const deleteAccount = () => ask<null>('/api/account', { method: 'DELETE' })
 
 /** Say that the person is 18 or older and knows what happens to the text. */
 export const acceptTryRules = () => ask<null>('/api/tries/rules', withJson('PUT', { is_adult: true }))

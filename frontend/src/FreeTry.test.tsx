@@ -10,7 +10,6 @@ const ANN = {
   is_signed_in: true,
   name: 'Ann',
   email: 'ann@example.com',
-  has_drive: true,
   contact: 'help@episteme.example',
   tries_left: 2,
 }

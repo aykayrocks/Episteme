@@ -17,11 +17,12 @@ from episteme.models import (
     Base,
     CollectionPaper,
     Comparison,
-    DriveFile,
+    KeptText,
     Owned,
     Paper,
     SlowReply,
     TrendReport,
+    UploadPiece,
     User,
     now,
 )
@@ -65,7 +66,11 @@ def fill(client: TestClient, engine: Engine, owner: int) -> dict[str, int]:
             saved_name="My secret comparison",
             saved_at=now(),
         )
-        session.add_all([report, comparison, DriveFile(file_hash="abc", drive_id="secret")])
+        text = KeptText(
+            file_hash="abc", is_pdf=True, pages=["secret"], page_count=1, is_partial=False
+        )
+        piece = UploadPiece(ticket="abc", number=0, content=b"secret")
+        session.add_all([report, comparison, text, piece])
         session.add(SlowReply(ticket="abc", status=200, body="My secret reply"))
         session.commit()
         ids = {"report": report.id, "comparison": comparison.id}

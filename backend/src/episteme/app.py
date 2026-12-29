@@ -14,7 +14,6 @@ from episteme import (
     citations,
     compare,
     compare_list,
-    drive_uploads,
     full_text,
     gaps,
     health,
@@ -26,6 +25,7 @@ from episteme import (
     slow_replies,
     trends,
     tries,
+    upload_pieces,
     uploads,
     user_keys,
 )
@@ -114,7 +114,7 @@ def create_app(
     app.include_router(accounts.about)
     if website:
         app.include_router(accounts.router)
-        app.include_router(drive_uploads.router)
+        app.include_router(upload_pieces.router)
         app.include_router(tries.router)
         app.include_router(slow_replies.router)
     else:

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { isVisitor, useAccount } from './account.ts'
+import { isVisitor, readAccount, useAccount } from './account.ts'
 import {
   addToCollection,
   removePaper,
@@ -130,7 +130,7 @@ function listLosses(paper: Paper): string[] {
     paper.reading_status && 'your reading progress',
     // A paper on the comparison list keeps these two.
     paper.has_profile && !paper.is_listed && 'its answers',
-    paper.full_text === 'yours' && !paper.is_listed && 'Episteme’s copy of your PDF',
+    paper.full_text === 'yours' && !paper.is_listed && (readAccount().is_online ? 'the text of your PDF' : 'Episteme’s copy of your PDF'),
   ].filter((loss) => typeof loss === 'string')
 }
 

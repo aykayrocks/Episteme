@@ -2,8 +2,6 @@ import type { SearchForm } from './api.ts'
 
 const SEARCH = 'episteme-search'
 const TRIP = 'episteme-at-google'
-/** Somebody who only wants to connect Drive is not asked about anything else. */
-type Trip = 'sign_in' | 'drive'
 const SIGN_IN = /^#sign-(in|up)/
 
 // Where the user was before the page about signing in, and what they had searched for.
@@ -22,30 +20,26 @@ export function goToSignIn(page: '#sign-in' | '#sign-up' = '#sign-up') {
 /** Leaves the page for Google, which then sends the user back to the same place. */
 export const googleAddress = () => `/api/sign-in?back=${encodeURIComponent(before)}`
 
-/** Goes to Google to connect Drive, and then back to where the user is now. */
-export const driveAddress = () =>
-  `/api/sign-in?to=connect_drive&back=${encodeURIComponent(window.location.hash || '#')}`
-
 export function noteSearch(form: SearchForm) {
   lastSearch = form
 }
 
 /** Going to Google closes our page. So the browser keeps the last search until the user is back. */
-export function leaveForGoogle(trip: Trip = 'sign_in') {
+export function leaveForGoogle() {
   try {
-    sessionStorage.setItem(TRIP, trip)
+    sessionStorage.setItem(TRIP, 'yes')
     if (lastSearch) sessionStorage.setItem(SEARCH, JSON.stringify(lastSearch))
   } catch {
     // Some browsers do not let a page keep anything. Then the user searches again.
   }
 }
 
-/** Why the user went to Google, if they are just back. */
-export function readTrip(): Trip | null {
+/** True if the user went to Google to sign in, and is just back. */
+export function isBackFromGoogle(): boolean {
   try {
-    return sessionStorage.getItem(TRIP) as Trip | null
+    return sessionStorage.getItem(TRIP) !== null
   } catch {
-    return null
+    return false
   }
 }
 

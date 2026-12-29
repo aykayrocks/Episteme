@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAccount } from './account.ts'
 import { deleteAccount, Problem, signOut } from './api.ts'
-import { driveAddress, leaveForGoogle, startAgain } from './signIn.ts'
+import { startAgain } from './signIn.ts'
 
 /** Who is signed in, or the way to do so. */
-export function AccountSetting({ news }: { news?: string }) {
+export function AccountSetting() {
   const { is_signed_in, name, email } = useAccount()
   const [problem, setProblem] = useState('')
 
@@ -21,12 +21,6 @@ export function AccountSetting({ news }: { news?: string }) {
         <h3 id="account">Account</h3>
       </div>
       <div>
-        {news === 'other-account' && (
-          <p className="problem" role="alert">
-            You picked another Google account. Your Drive has to belong to the account you signed in
-            with.
-          </p>
-        )}
         {is_signed_in ? (
           <>
             <p>
@@ -62,34 +56,6 @@ export function AccountSetting({ news }: { news?: string }) {
   )
 }
 
-export function DriveSetting() {
-  const { has_drive } = useAccount()
-  return (
-    <section className="setting" aria-labelledby="drive">
-      <div>
-        <h3 id="drive">Google Drive</h3>
-        <p className="facts">Where your PDFs are kept.</p>
-      </div>
-      <div>
-        <p>
-          <strong>{has_drive ? 'Connected' : 'Not connected'}</strong>
-        </p>
-        <p className="facts">
-          {has_drive ? 'This happened when you signed in. ' : ''}
-          Episteme can open only the files that you pick, and the ones it puts there itself.
-        </p>
-        {!has_drive && (
-          <p className="row">
-            <a className="button" href={driveAddress()} onClick={() => leaveForGoogle('drive')}>
-              Connect Google Drive
-            </a>
-          </p>
-        )}
-      </div>
-    </section>
-  )
-}
-
 export function DeleteSetting() {
   const [step, setStep] = useState<'start' | 'sure' | 'busy'>('start')
   const [problem, setProblem] = useState('')
@@ -109,8 +75,7 @@ export function DeleteSetting() {
     setStep('busy')
     setProblem('')
     deleteAccount().then(
-      ({ is_google_done }) =>
-        startAgain(is_google_done ? '#sign-in/deleted' : '#sign-in/deleted-but-listed'),
+      () => startAgain('#sign-in/deleted'),
       (error: unknown) => {
         setProblem(explain(error))
         setStep('sure')
@@ -126,7 +91,7 @@ export function DeleteSetting() {
       <div>
         <p className="facts" id="what-goes">
           This deletes your account and everything in it: saved papers, notes, lists, comparisons,
-          trend reports and saved gaps. It can’t be undone. The files in your Google Drive stay there.
+          trend reports and saved gaps. It can’t be undone.
         </p>
         {step === 'start' ? (
           <p className="row">

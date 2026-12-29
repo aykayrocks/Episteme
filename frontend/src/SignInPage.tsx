@@ -4,8 +4,7 @@ import { googleAddress, leaveForGoogle } from './signIn.ts'
 const NEWS: Record<string, string> = {
   cancelled: 'You came back before Google was finished, so you are not signed in.',
   failed: 'Signing in did not work this time. Please try again.',
-  deleted: 'Your account and everything in it is deleted.',
-  'deleted-but-listed':
+  deleted:
     'Your account and everything in it is deleted. Google may still list Episteme among your connected apps.',
 }
 
@@ -33,7 +32,7 @@ export function SignInPage({ isNew = false, news }: Props) {
       </div>
     )
   }
-  const isGone = news?.startsWith('deleted')
+  const isGone = news === 'deleted'
   return (
     <div className="gate">
       <div className="card">
@@ -41,7 +40,7 @@ export function SignInPage({ isNew = false, news }: Props) {
         {news && NEWS[news] && (
           <div className="card-news" role="status">
             <p>{NEWS[news]}</p>
-            {news === 'deleted-but-listed' && (
+            {isGone && (
               <p>
                 <a href={CONNECTIONS} target="_blank" rel="noreferrer">
                   Remove it there
@@ -58,10 +57,6 @@ export function SignInPage({ isNew = false, news }: Props) {
               {tries_left > 0 && (
                 <li>You can try the AI {tries_left} times for free, without a key of your own.</li>
               )}
-              <li>
-                Your PDFs stay in your own Google Drive. Tick its box on Google’s page to connect it. You can
-                also say no to that.
-              </li>
             </ul>
           </>
         ) : (
@@ -73,8 +68,7 @@ export function SignInPage({ isNew = false, news }: Props) {
         {isNew ? (
           <>
             <p className="facts">
-              Episteme sees your name and email address. It never sees your Google password. In your
-              Google Drive, it can open only the files that you pick or that it puts there.{' '}
+              Episteme sees your name and email address. It never sees your Google password.{' '}
               <a href="#privacy">More about your privacy</a>
             </p>
             <p>

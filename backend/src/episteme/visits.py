@@ -21,7 +21,6 @@ from sqlalchemy import Engine, delete, insert, select
 from starlette.middleware.base import RequestResponseEndpoint
 
 from episteme import keys
-from episteme.drive import Drive
 from episteme.google import Google
 from episteme.lock import Lock
 from episteme.models import LOCAL_USER, User, now
@@ -51,9 +50,6 @@ class Website:
     address: str
     google: Google
     lock: Lock
-    drive: Drive
-    # Google's window for picking a file asks for this. It is not a secret.
-    picker_key: str
     # Where people can write to, an email address or a web address. The privacy page shows it.
     contact: str
     # The owner's own Gemini key for the free tries (see tries.py). None turns them off.

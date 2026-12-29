@@ -7,7 +7,6 @@ const LAPTOP: Account = {
   is_signed_in: false,
   name: '',
   email: '',
-  has_drive: false,
   contact: '',
   tries_left: 0,
 }

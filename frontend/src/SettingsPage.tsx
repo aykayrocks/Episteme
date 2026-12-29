@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { isVisitor, loadAccount, useAccount } from './account.ts'
-import { AccountSetting, DeleteSetting, DriveSetting } from './AccountSettings.tsx'
+import { AccountSetting, DeleteSetting } from './AccountSettings.tsx'
 import { allowGroq, forgetKey, isGroqUsed, isKeySaved, Problem, type Service } from './api.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { setLook, useLook, type Look } from './look.ts'
@@ -25,8 +25,7 @@ const KEYS: { service: Service; name: string; why: string; limits?: string }[] =
   },
 ]
 
-/** `news` is what has just happened to the account, if anything. */
-export function SettingsPage({ news }: { news?: string }) {
+export function SettingsPage() {
   const account = useAccount()
   const hasKeys = !isVisitor(account)
   const look = useLook()
@@ -57,7 +56,7 @@ export function SettingsPage({ news }: { news?: string }) {
   return (
     <>
       <h2 className="page-title handwritten">Settings</h2>
-      {account.is_online && <AccountSetting news={news} />}
+      {account.is_online && <AccountSetting />}
       {hasKeys && (
       <section className="setting" aria-labelledby="keys">
         <div>
@@ -76,7 +75,6 @@ export function SettingsPage({ news }: { news?: string }) {
         </div>
       </section>
       )}
-      {account.is_signed_in && <DriveSetting />}
       <section className="setting" aria-labelledby="look">
         <div>
           <h3 id="look">Look</h3>

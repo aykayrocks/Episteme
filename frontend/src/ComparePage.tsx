@@ -10,6 +10,7 @@ import {
   Problem,
   savePaper,
   takeOffComparison,
+  uploadPdf,
   type Paper,
   type UploadReply,
 } from './api.ts'
@@ -19,7 +20,6 @@ import { History } from './History.tsx'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { MorePapers } from './MorePapers.tsx'
-import { keepPdf, type ChosenPdf } from './pdfs.ts'
 import { UploadedPaper } from './UploadedPaper.tsx'
 import { useKeepFocus } from './useKeepFocus.ts'
 
@@ -86,9 +86,9 @@ export function ComparePage() {
     setIsBusy(false)
   }
 
-  function choosePdf(pdf: ChosenPdf) {
+  function choosePdf(pdf: File) {
     setUpload(null)
-    void change(async () => setUpload(await keepPdf(pdf, 'comparison_list')))
+    void change(async () => setUpload(await uploadPdf(pdf, 'comparison_list')))
   }
 
   function empty() {

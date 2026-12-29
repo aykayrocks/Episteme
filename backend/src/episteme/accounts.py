@@ -3,7 +3,7 @@
 import logging
 import re
 import secrets
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import RedirectResponse
@@ -31,7 +31,7 @@ from episteme.visits import (
 # What a browser remembers while its user is at Google.
 TRIP = f"{WHO}-trip"
 TRIP_FOR = 15 * 60
-# A page of Episteme, such as #question or #paper/12 or #pdf/12/3. Never another website.
+# A page of Episteme, such as #question or #paper/12 or #text/12/3. Never another website.
 PLACE = re.compile(r"#[a-z-]{0,30}(/\d{1,12}){0,2}")
 
 log = logging.getLogger(__name__)
@@ -47,16 +47,10 @@ class Account(BaseModel):
     is_signed_in: bool = False
     name: str = ""
     email: str = ""
-    has_drive: bool = False
     # Where people can write to about the website.
     contact: str = ""
     # How often they can still use the AI without a key of their own.
     tries_left: int = 0
-
-
-class Goodbye(BaseModel):
-    # False if Google may still list Episteme among the apps that this person connected.
-    is_google_done: bool
 
 
 @about.get("/api/account")
@@ -70,14 +64,13 @@ def get_account(request: Request) -> Account:
     engine: Engine = request.app.state.engine
     with engine.connect() as connection:
         row = connection.execute(
-            select(User.name, User.email, User.drive_permission).where(User.id == visit.user_id)
+            select(User.name, User.email).where(User.id == visit.user_id)
         ).one()
     return Account(
         is_online=True,
         is_signed_in=True,
         name=row.name or "",
         email=row.email or "",
-        has_drive=row.drive_permission is not None,
         contact=website.contact,
         tries_left=tries_left(request),
     )
@@ -85,28 +78,20 @@ def get_account(request: Request) -> Account:
 
 @router.get("/api/sign-in")
 def go_to_google(
-    request: Request,
-    back: Annotated[str, Query(max_length=60)] = "",
-    to: Literal["sign_in", "connect_drive"] = "sign_in",
+    request: Request, back: Annotated[str, Query(max_length=60)] = ""
 ) -> RedirectResponse:
     """Send the browser to Google, and remember where the person was."""
     website: Website = request.app.state.website
     visit = visit_of(request)
-    connects = to == "connect_drive" and visit.is_signed_in
-    google_id = _read_google_id(request.app.state.engine, visit) if connects else None
     state, nonce, verifier = (secrets.token_urlsafe(48) for _ in range(3))
     trip = {
         "state": state,
         "nonce": nonce,
         "verifier": verifier,
         "back": back if PLACE.fullmatch(back) else "#",
-        # Only this person may come back. None means that anybody may sign in.
-        "google_id": google_id,
     }
     visit.cookies[TRIP] = (website.lock.close("trip", trip), TRIP_FOR)
-    address = website.google.sign_in_address(
-        _come_back_to(website), state, nonce, verifier, google_id
-    )
+    address = website.google.sign_in_address(_come_back_to(website), state, nonce, verifier)
     return RedirectResponse(address, status_code=303)
 
 
@@ -121,7 +106,7 @@ def come_back(request: Request, code: str = "", state: str = "") -> RedirectResp
     if not trip or not secrets.compare_digest(trip["state"].encode(), state.encode()):
         return _show(website, "#sign-in/failed")
     if not code:
-        return _show(website, "#settings" if trip["google_id"] else "#sign-in/cancelled")
+        return _show(website, "#sign-in/cancelled")
     try:
         welcome = website.google.finish(
             code, _come_back_to(website), trip["nonce"], trip["verifier"]
@@ -129,8 +114,6 @@ def come_back(request: Request, code: str = "", state: str = "") -> RedirectResp
     except SignInFailed as problem:
         log.warning("Signing in failed: %s", problem)
         return _show(website, "#sign-in/failed")
-    if trip["google_id"] not in (None, welcome.google_id):
-        return _show(website, "#settings/other-account")
 
     engine: Engine = request.app.state.engine
     try:
@@ -140,7 +123,7 @@ def come_back(request: Request, code: str = "", state: str = "") -> RedirectResp
         is_new = _let_in(engine, website.lock, visit, welcome)
     back = trip["back"]
     # Someone who had an account keeps its papers, so the number in the address is of no use.
-    is_lost = "/" in back and not is_new and trip["google_id"] is None
+    is_lost = "/" in back and not is_new
     return _show(website, "#question" if is_lost else back)
 
 
@@ -150,32 +133,21 @@ def sign_out(request: Request) -> None:
     visit_of(request).cookies[WHO] = None
 
 
-@router.delete("/api/account")
-def delete_account(request: Request) -> Goodbye:
-    """Delete the account and everything in it. Files in Google Drive stay."""
-    website: Website = request.app.state.website
+@router.delete("/api/account", status_code=204)
+def delete_account(request: Request) -> None:
+    """Delete the account and everything in it."""
     visit = visit_of(request)
     person = person_of(request)
     with person.engine.begin() as connection:
-        found = select(User.drive_permission).where(User.id == person.id)
-        locked = connection.execute(found).scalar_one_or_none()
         # The database then deletes all that this person owns.
         connection.execute(delete(User).where(User.id == person.id))
     for name in (WHO, *map(key_cookie, KEY_NAMES)):
         visit.cookies[name] = None
-    permission = website.lock.open("drive", locked)
-    return Goodbye(is_google_done=bool(permission and website.google.take_back(permission)))
 
 
 def _let_in(engine: Engine, lock: Lock, visit: Visit, welcome: Welcome) -> bool:
     """Open the account of this person, or make it. True if it is new."""
-    details: dict[str, str | None] = {"name": welcome.name, "email": welcome.email}
-    if not welcome.has_drive:
-        details["drive_permission"] = None
-    elif welcome.drive_permission:
-        details["drive_permission"] = lock.close("drive", welcome.drive_permission)
-    # Otherwise the permission that we have still works.
-
+    details = {"name": welcome.name, "email": welcome.email}
     is_visitor = bool(visit.user_id) and not visit.is_signed_in
     with engine.begin() as connection:
         known = connection.execute(
@@ -232,12 +204,6 @@ def _bring_along(connection: Connection, visitor: int, account: int) -> None:
         else:
             change = update(Paper).where(Paper.id == paper.id).values(owner_id=account)
         connection.execute(change)
-
-
-def _read_google_id(engine: Engine, visit: Visit) -> str | None:
-    with engine.connect() as connection:
-        found = select(User.google_id).where(User.id == visit.user_id)
-        return connection.execute(found).scalar_one_or_none()
 
 
 def _come_back_to(website: Website) -> str:

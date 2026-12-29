@@ -3,7 +3,7 @@ import { loadAccount } from './account.ts'
 import { comparePapers, listComparisonList } from './api.ts'
 import { waiting } from './fetchSlowly.ts'
 
-const ACCOUNT = { is_online: true, is_signed_in: true, name: 'Ann', email: '', has_drive: false, contact: '', tries_left: 0 }
+const ACCOUNT = { is_online: true, is_signed_in: true, name: 'Ann', email: '', contact: '', tries_left: 0 }
 const normal = { ...waiting }
 
 const state = (name: string, body: unknown = null, status = 200) =>

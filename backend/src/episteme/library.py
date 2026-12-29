@@ -89,7 +89,8 @@ def remove_paper(paper_id: int, request: Request) -> PaperReply:
             paper.file_hash = paper.file_name = paper.profile = None
         paper.questions = []
         session.commit()
-        shelf.forget(file_hash)
+        shelf.forget(session, file_hash)
+        session.commit()
         return PaperReply.model_validate(paper)
 
 
