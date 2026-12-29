@@ -233,21 +233,21 @@ function Header({ step, isSidebarOpen, opener, onOpen }: HeaderProps) {
 }
 
 /**
- * On a laptop the sidebar is open until the user closes it. On a phone it is closed until the user
- * opens it, and then lies over the page.
+ * The sidebar is closed until the user opens it. On a laptop it then stays open beside the page. On a
+ * phone it lies over the page, until the user chooses something.
  */
 function useSidebar() {
   const isSmall = useSyncExternalStore(followSize, () => window.matchMedia(SMALL).matches)
-  const [isClosed, setIsClosed] = useState(false)
+  const [isBeside, setIsBeside] = useState(false)
   const [isOver, setIsOver] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
   const closer = useRef<HTMLButtonElement>(null)
-  const isOpen = isSmall ? isOver : !isClosed
+  const isOpen = isSmall ? isOver : isBeside
   const isOnTop = isSmall && isOver
 
   // The button that was pressed is gone, so the focus goes to the one that undoes it.
   function change(willBeOpen: boolean) {
-    flushSync(() => (isSmall ? setIsOver(willBeOpen) : setIsClosed(!willBeOpen)))
+    flushSync(() => (isSmall ? setIsOver(willBeOpen) : setIsBeside(willBeOpen)))
     ;(willBeOpen ? closer : opener).current?.focus()
   }
 

@@ -14,8 +14,8 @@ those papers did, and how a whole topic changes over the years.
 
 **Home** explains what Episteme does and has a search box. A search leads to the first of three steps:
 **Question**, **Compare** and **Gaps**. **My papers** has what you keep, with your lists as tiles at
-the top. All four are at the top of every page and in the sidebar. On a phone they are only in the sidebar,
-which **Menu** opens. The sidebar also has **Settings**, where you change your keys and choose a light or dark look. A paper opens in a panel at
+the top. All four are at the top of every page and in the sidebar. On a phone they are only in the sidebar.
+The sidebar is closed until you press **Menu**. The sidebar also has **Settings**, where you change your keys and choose a light or dark look. A paper opens in a panel at
 the side, so you keep your place in the list.
 
 ## How it fits together
