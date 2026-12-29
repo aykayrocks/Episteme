@@ -23,6 +23,7 @@ from episteme import (
     profile,
     search,
     settings,
+    slow_replies,
     trends,
     tries,
     uploads,
@@ -97,6 +98,7 @@ def create_app(
 
     # The part that is added last looks at a request first.
     if website:
+        app.add_middleware(slow_replies.ReplyKeeper)
         app.middleware("http")(make_doorkeeper(website, engine))
         # The doorkeeper has to see the request that the browser repeats, and not its envelope.
         app.add_middleware(Unpacker)
@@ -114,6 +116,7 @@ def create_app(
         app.include_router(accounts.router)
         app.include_router(drive_uploads.router)
         app.include_router(tries.router)
+        app.include_router(slow_replies.router)
     else:
         app.include_router(uploads.laptop)
     app.include_router(search.router)

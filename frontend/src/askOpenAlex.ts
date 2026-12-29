@@ -19,14 +19,19 @@ export const patience = { seconds: 2 }
  * browser asks there, because OpenAlex gives every internet connection its own free searches. After
  * that we send the same request again, with the answers. The backend's part is relay.py.
  */
-export async function fetchWithOpenAlex(address: string, options?: RequestInit): Promise<Response> {
-  let reply = await fetch(address, options)
+export async function fetchWithOpenAlex(
+  address: string,
+  options?: RequestInit,
+  // fetchSlowly for a request that can take minutes.
+  send: (address: string, options?: RequestInit) => Promise<Response> = fetch,
+): Promise<Response> {
+  let reply = await send(address, options)
   const answers: Answer[] = []
   for (let round = 0; round < MOST_ROUNDS; round += 1) {
     const questions = await readQuestions(reply)
     if (!questions) return reply
     answers.push(...(await askAll(questions, options?.signal)))
-    reply = await fetch(address, await pack(options, answers))
+    reply = await send(address, await pack(options, answers))
   }
   return reply
 }

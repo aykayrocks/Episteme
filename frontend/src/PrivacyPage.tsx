@@ -32,7 +32,8 @@ export function PrivacyPage() {
         <li>
           <strong>Your library:</strong> the papers you save, compare or find in a search, your lists,
           notes, tags and questions, and the answers, comparisons and reports that Episteme makes for
-          you.
+          you. It keeps a second copy of each new one in case your connection breaks. After an hour, that
+          copy goes the next time somebody asks the AI something.
         </li>
         <li>
           <strong>How many free AI tries you have used,</strong> and that you said you are 18 or older.
