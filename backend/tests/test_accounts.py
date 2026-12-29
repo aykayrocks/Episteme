@@ -552,6 +552,8 @@ def test_the_website_does_not_start_without_its_database(monkeypatch: pytest.Mon
     monkeypatch.setenv("EPISTEME_LOCK", Fernet.generate_key().decode())
     with pytest.raises(ValueError, match="EPISTEME_DATABASE_URL"):
         make_app()
+    # Only the website has this package. GitHub runs the rest of this test with it.
+    pytest.importorskip("psycopg")
     # The engine opens no connection until somebody needs one.
     monkeypatch.setenv("EPISTEME_DATABASE_URL", "postgresql://someone@127.0.0.1:1/nothing")
     assert make_app().state.website.address == ADDRESS
