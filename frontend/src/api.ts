@@ -1,5 +1,6 @@
 import { readAccount } from './account.ts'
 import { fetchWithOpenAlex, NoOpenAlex } from './askOpenAlex.ts'
+import { askForSearchKey } from './searchKey.ts'
 import { neededSources } from './sources.ts'
 import { goToSignIn } from './signIn.ts'
 
@@ -521,6 +522,8 @@ async function ask<Reply>(address: string, options?: RequestInit): Promise<Reply
   if (body?.detail?.code && body.detail.message) {
     // Only the website says this. Whatever the user wanted to save, they have to sign in first.
     if (body.detail.code === 'sign_in') goToSignIn()
+    // With a key of their own, the user gets what they asked for after all.
+    if (body.detail.code === 'searches_over' && (await askForSearchKey())) return ask(address, options)
     throw new Problem(body.detail.code, body.detail.message)
   }
   if (response.status === 502) {

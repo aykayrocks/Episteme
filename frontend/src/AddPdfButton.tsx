@@ -128,7 +128,7 @@ export function ConnectDrive() {
         Your PDFs stay in your own Google Drive, and yours is not connected. Episteme can open only
         the files that you pick, and the ones it puts there itself.
       </p>
-      <a className="button primary" href={driveAddress()} onClick={leaveForGoogle}>
+      <a className="button primary" href={driveAddress()} onClick={() => leaveForGoogle('drive')}>
         Connect Google Drive
       </a>
     </div>

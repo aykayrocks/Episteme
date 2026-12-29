@@ -10,7 +10,6 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { isVisitor, loadAccount, useAccount } from './account.ts'
-import { AskForDrive } from './AskForDrive.tsx'
 import { Background } from './Background.tsx'
 import { CitedPapersPage } from './CitedPapersPage.tsx'
 import { ComparePage } from './ComparePage.tsx'
@@ -29,6 +28,7 @@ import { PaperPanel } from './PaperPanel.tsx'
 import { PdfPage } from './PdfPage.tsx'
 import { PickedPapers } from './PickedPapers.tsx'
 import { PrivacyPage } from './PrivacyPage.tsx'
+import { Questions } from './Questions.tsx'
 import { SearchPage } from './SearchPage.tsx'
 import { SettingsPage } from './SettingsPage.tsx'
 import { Sidebar } from './Sidebar.tsx'
@@ -167,7 +167,7 @@ export function App() {
         </div>
       </div>
       {paper && <PaperPanel key={paper} paperId={Number(paper)} closeTo={under || '#'} />}
-      <AskForDrive />
+      <Questions />
       <News />
     </LibraryProvider>
   )

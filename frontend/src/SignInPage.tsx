@@ -67,7 +67,7 @@ export function SignInPage({ isNew = false, news }: Props) {
         ) : (
           !isGone && <p>Your papers, notes and comparisons are where you left them.</p>
         )}
-        <a className="button primary" href={googleAddress()} onClick={leaveForGoogle}>
+        <a className="button primary" href={googleAddress()} onClick={() => leaveForGoogle()}>
           {isNew ? 'Continue with Google' : 'Sign in with Google'}
         </a>
         {isNew ? (

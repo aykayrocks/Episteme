@@ -2,6 +2,8 @@ import type { SearchForm } from './api.ts'
 
 const SEARCH = 'episteme-search'
 const TRIP = 'episteme-at-google'
+/** Somebody who only wants to connect Drive is not asked about anything else. */
+type Trip = 'sign_in' | 'drive'
 const SIGN_IN = /^#sign-(in|up)/
 
 // Where the user was before the page about signing in, and what they had searched for.
@@ -29,20 +31,21 @@ export function noteSearch(form: SearchForm) {
 }
 
 /** Going to Google closes our page. So the browser keeps the last search until the user is back. */
-export function leaveForGoogle() {
+export function leaveForGoogle(trip: Trip = 'sign_in') {
   try {
-    sessionStorage.setItem(TRIP, 'yes')
+    sessionStorage.setItem(TRIP, trip)
     if (lastSearch) sessionStorage.setItem(SEARCH, JSON.stringify(lastSearch))
   } catch {
     // Some browsers do not let a page keep anything. Then the user searches again.
   }
 }
 
-export function isBackFromGoogle(): boolean {
+/** Why the user went to Google, if they are just back. */
+export function readTrip(): Trip | null {
   try {
-    return sessionStorage.getItem(TRIP) !== null
+    return sessionStorage.getItem(TRIP) as Trip | null
   } catch {
-    return false
+    return null
   }
 }
 

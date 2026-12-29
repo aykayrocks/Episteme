@@ -88,17 +88,23 @@ type Props = {
   takesFocus?: boolean
   /** True if the new key takes the place of an old one. */
   isChange?: boolean
+  /** Said instead of our usual title, and right below it. */
+  title?: string
+  intro?: ReactNode
   /** Called for each key, when there may still be a question about the next one. */
   onKey?: (service: Service) => void
   /** Called when there is nothing more to ask. */
   onSaved: () => void
+  /** Shows a button to go on without a key. */
+  onSkip?: () => void
 }
 
 /**
  * Asks for the user's own free key, only when they need it. After a first Gemini key it offers a Groq
  * key too, which helps when Gemini is slow.
  */
-export function KeyForm({ service, takesFocus, isChange = false, onKey, onSaved }: Props) {
+export function KeyForm(props: Props) {
+  const { service, takesFocus, isChange = false, title, intro, onKey, onSaved, onSkip } = props
   const [offersGroq, setOffersGroq] = useState(false)
   const isStranger = isVisitor(useAccount())
 
@@ -110,16 +116,28 @@ export function KeyForm({ service, takesFocus, isChange = false, onKey, onSaved 
     else setOffersGroq(true)
   }
 
+  function signIn() {
+    onSkip?.()
+    goToSignIn()
+  }
+
   if (isStranger) {
     return (
       <section className="panel" aria-label="Sign in first">
+        {title && <h2>{title}</h2>}
+        {intro}
         <p>
           With your own free {ABOUT[service].name} key you can go on. Sign in first, because the key
           belongs to your account.
         </p>
-        <button type="button" className="primary" onClick={() => goToSignIn()}>
+        <button type="button" className="primary" onClick={signIn}>
           Sign in
         </button>
+        {onSkip && (
+          <button type="button" onClick={onSkip}>
+            Not now
+          </button>
+        )}
       </section>
     )
   }
@@ -128,9 +146,11 @@ export function KeyForm({ service, takesFocus, isChange = false, onKey, onSaved 
       <OneKey
         key={service}
         service={service}
-        title={`${isChange ? 'Change your' : 'Add your free'} ${ABOUT[service].name} key`}
+        title={title ?? `${isChange ? 'Change your' : 'Add your free'} ${ABOUT[service].name} key`}
+        intro={intro}
         takesFocus={takesFocus}
         onSaved={finish}
+        onSkip={onSkip}
       />
     )
   }
@@ -153,13 +173,14 @@ export function KeyForm({ service, takesFocus, isChange = false, onKey, onSaved 
 type OneKeyProps = {
   service: Service
   title: string
+  intro?: ReactNode
   takesFocus?: boolean
   isOptional?: boolean
   onSaved: () => void | Promise<void>
   onSkip?: () => void
 }
 
-function OneKey({ service, title, takesFocus, isOptional, onSaved, onSkip }: OneKeyProps) {
+function OneKey({ service, title, intro, takesFocus, isOptional, onSaved, onSkip }: OneKeyProps) {
   const [key, setKey] = useState('')
   const [message, setMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
@@ -189,6 +210,7 @@ function OneKey({ service, title, takesFocus, isOptional, onSaved, onSkip }: One
       <h2 ref={heading} id={`${service}-key`} tabIndex={-1}>
         {title}
       </h2>
+      {intro}
       {isOptional && (
         <p>
           <strong>This one is optional.</strong> You can also add it later in Settings.

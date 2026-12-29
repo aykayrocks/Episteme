@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { loadAccount } from './account.ts'
 import { savePaper } from './api.ts'
-import { AskForDrive } from './AskForDrive.tsx'
+import { Questions } from './Questions.tsx'
 import { SettingsPage } from './SettingsPage.tsx'
 import { goToSignIn, leaveForGoogle, noteSearch, takeSearch } from './signIn.ts'
 import { SignInPage } from './SignInPage.tsx'
@@ -22,13 +22,18 @@ const ANN = {
 let account: typeof OUT
 let sent: string[]
 let isFailing: boolean
+let hasKey: boolean
+let asked: string[]
 
 beforeEach(async () => {
   account = OUT
   sent = []
   isFailing = false
+  hasKey = false
+  asked = []
   vi.stubGlobal('fetch', (address: string, options?: RequestInit) => {
     const method = options?.method ?? 'GET'
+    asked.push(address)
     if (method !== 'GET') sent.push(`${method} ${address}`)
     if (address === '/api/account' && method === 'GET') return Promise.resolve(Response.json(account))
     if (address === '/api/account') {
@@ -42,7 +47,7 @@ beforeEach(async () => {
       const detail = { code: 'sign_in', message: 'Sign in with Google first. It is free.' }
       return Promise.resolve(Response.json({ detail }, { status: 401 }))
     }
-    return Promise.resolve(Response.json({ saved: false, on: false }))
+    return Promise.resolve(Response.json({ saved: hasKey, on: false }))
   })
   window.location.hash = ''
   sessionStorage.clear()
@@ -137,29 +142,52 @@ test('asks before it deletes the account, and the safe answer has the focus', as
   expect(sent).toEqual(['DELETE /api/account'])
 })
 
-test('asks about Google Drive right after signing in without it, and only then', async () => {
+test('asks about Google Drive and then a Gemini key right after signing in, and only then', async () => {
   account = { ...ANN, has_drive: false }
   await loadAccount()
-  render(<AskForDrive />)
+  render(<Questions />)
   // Somebody who opens Episteme on another day is not asked.
   expect(screen.queryByRole('dialog')).toBeNull()
   cleanup()
 
   leaveForGoogle()
-  render(<AskForDrive />)
+  render(<Questions />)
   const link = screen.getByRole('link', { name: 'Connect Google Drive' })
   expect(link.getAttribute('href')).toContain('to=connect_drive')
   fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+
+  expect(await screen.findByRole('heading', { name: 'Add your free Gemini key?' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
   expect(screen.queryByRole('dialog')).toBeNull()
   cleanup()
-  render(<AskForDrive />)
+  render(<Questions />)
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-test('does not ask about Google Drive if it is connected', async () => {
+test('asks for a Gemini key alone if Google Drive is connected', async () => {
   account = ANN
   await loadAccount()
   leaveForGoogle()
-  render(<AskForDrive />)
+  render(<Questions />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Add a key' }))
+  expect(screen.getByLabelText('Gemini key')).toBeTruthy()
+})
+
+test('does not ask for a key that is there, or after a trip for Google Drive only', async () => {
+  account = ANN
+  await loadAccount()
+  hasKey = true
+  leaveForGoogle()
+  render(<Questions />)
+  await vi.waitFor(() => expect(asked).toContain('/api/keys/gemini'))
+  await Promise.resolve()
   expect(screen.queryByRole('dialog')).toBeNull()
+  cleanup()
+
+  hasKey = false
+  asked = []
+  leaveForGoogle('drive')
+  render(<Questions />)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(asked).toEqual([])
 })
