@@ -106,3 +106,21 @@ def test_old_replies_go_and_others_are_not_kept(ann: Browser, paper: int, engine
 
 def test_a_laptop_needs_none_of_this(client: TestClient) -> None:
     assert client.get(f"/api/replies/{ONE}").status_code == 404
+
+
+def test_a_request_that_arrives_twice_is_done_once(
+    ann: Browser, paper: int, google: FakeGemini, engine: Engine
+) -> None:
+    address = f"/api/papers/{paper}/profile"
+    first = ann.post(address, headers={TICKET: ONE})
+    asked = len(google.requests)
+
+    again = ann.post(address, headers={TICKET: ONE})
+    assert (again.status_code, again.headers[STATE]) == (200, "done")
+    assert again.json() == first.json()
+
+    with engine.begin() as connection:
+        connection.execute(update(SlowReply).values(status=None, body=None))
+    early = ann.post(address, headers={TICKET: ONE})
+    assert (early.status_code, early.headers[STATE]) == (202, "waiting")
+    assert len(google.requests) == asked

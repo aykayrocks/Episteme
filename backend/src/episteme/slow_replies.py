@@ -4,6 +4,9 @@ Google's AI can need minutes. A connection on which nothing happens for that lon
 its way through the internet. We then finish the work, but the reply gets lost. So on the website,
 the page puts a ticket on each slow request: a random text. We keep the reply under that ticket for
 a while, and the page asks for it. frontend/src/fetchSlowly.ts is the other half.
+
+When a connection breaks, some browsers also send the same request again by themselves, and tell
+nobody. The ticket is the same then, so we do not do the work, and ask Google, a second time.
 """
 
 import logging
@@ -15,7 +18,7 @@ from typing import Any
 from fastapi import APIRouter, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import delete, select, update
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from episteme.models import SlowReply, now
 from episteme.people import Person, person_of
@@ -38,7 +41,11 @@ router = APIRouter()
 
 @router.get("/api/replies/{ticket}")
 def pick_up(ticket: str, request: Request) -> Response:
-    with person_of(request).session() as session:
+    return _find(person_of(request), ticket)
+
+
+def _find(person: Person, ticket: str) -> Response:
+    with person.session() as session:
         found = session.scalar(select(SlowReply).where(SlowReply.ticket == ticket))
         if found is None:
             return Response(status_code=404, headers={STATE: "unknown"})
@@ -65,7 +72,10 @@ class ReplyKeeper:
             await self._app(scope, receive, send)
             return
         person = person_of(request)
-        await run_in_threadpool(_start, person, ticket)
+        if not await run_in_threadpool(_start, person, ticket):
+            again = await run_in_threadpool(_find, person, ticket)
+            await again(scope, receive, send)
+            return
         status = 500
         body = bytearray()
 
@@ -87,7 +97,8 @@ class ReplyKeeper:
             raise
 
 
-def _start(person: Person, ticket: str) -> None:
+def _start(person: Person, ticket: str) -> bool:
+    """Write the ticket down. False means that we have it already."""
     try:
         with person.engine.begin() as connection:
             is_old = SlowReply.started_at < now() - KEEP_FOR
@@ -95,9 +106,12 @@ def _start(person: Person, ticket: str) -> None:
         with person.session() as session:
             session.add(SlowReply(ticket=ticket))
             session.commit()
+    except IntegrityError:
+        return False
     except SQLAlchemyError:
         # This is only a safety net. The request itself can still work.
         log.exception("Could not keep a ticket")
+    return True
 
 
 def _finish(person: Person, ticket: str, status: int, body: str) -> None:
