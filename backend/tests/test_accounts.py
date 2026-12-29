@@ -9,7 +9,6 @@ import httpx2
 import pytest
 from browser import ADDRESS, Browser
 from cryptography.fernet import Fernet
-from fake_drive import FakeDrive
 from fake_europepmc import FakeEuropePMC
 from fake_gemini import FakeGemini
 from fake_google import CLIENT_ID, CLIENT_SECRET, FakeGoogle
@@ -19,12 +18,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select, update
 from sqlalchemy.orm import Session
 from test_profile import SLEEP_PDF
-from test_uploads import make_pdf
+from test_uploads import make_pdf, send
 
 from episteme import tries
 from episteme.app import create_app
 from episteme.config import read_website
-from episteme.drive import Drive
 from episteme.europepmc import EuropePMC
 from episteme.full_text import FullText
 from episteme.gemini import Gemini
@@ -51,11 +49,6 @@ def account_google() -> FakeGoogle:
 
 
 @pytest.fixture
-def drive() -> FakeDrive:
-    return FakeDrive()
-
-
-@pytest.fixture
 def new_browser(
     engine: Engine,
     tmp_path: Path,
@@ -64,7 +57,6 @@ def new_browser(
     europepmc: FakeEuropePMC,
     internet: FakeInternet,
     account_google: FakeGoogle,
-    drive: FakeDrive,
     monkeypatch: pytest.MonkeyPatch,
 ) -> NewBrowser:
     """Open the website in one more browser, with no cookies yet."""
@@ -96,8 +88,6 @@ def new_browser(
             ADDRESS,
             identity,
             lock,
-            Drive(identity, lock, transport=httpx2.MockTransport(drive)),
-            "picker-key",
             "help@episteme.example",
             "key-for-tries",
         ),
@@ -128,15 +118,6 @@ def search(browser: TestClient) -> list[int]:
     return [one["id"] for one in papers]
 
 
-def add_from_drive(
-    browser: TestClient, drive: FakeDrive, content: bytes, **options: Any
-) -> httpx2.Response:
-    """Pick a PDF from the Drive of whoever is signed in."""
-    owner = browser.post("/api/drive/pass").json()["token"].removeprefix("pass-of-")
-    file = drive.add(owner, content, "draft.pdf")
-    return browser.post("/api/drive/uploads", json={"drive_id": file, **options})
-
-
 def count_users(engine: Engine) -> int:
     """Without the user of a copy on someone's own computer."""
     with Session(engine) as session:
@@ -147,24 +128,18 @@ def count_users(engine: Engine) -> int:
 def test_a_new_person_signs_in_and_out(browser: TestClient, account_google: FakeGoogle) -> None:
     assert browser.get("/api/account").json()["is_signed_in"] is False
 
-    assert sign_in(browser, account_google, back="#pdf/12/3") == "#pdf/12/3"
+    assert sign_in(browser, account_google, back="#text/12/3") == "#text/12/3"
 
     assert browser.get("/api/account").json() == {
         "is_online": True,
         "is_signed_in": True,
         "name": "Ann",
         "email": "ann@example.com",
-        "has_drive": True,
         "contact": "help@episteme.example",
         "tries_left": 0,
     }
     question = account_google.last_question
-    assert question["scope"].split() == [
-        "openid",
-        "email",
-        "profile",
-        "https://www.googleapis.com/auth/drive.file",
-    ]
+    assert question["scope"].split() == ["openid", "email", "profile"]
     assert question["redirect_uri"] == f"{ADDRESS}/api/sign-in/done"
     assert CLIENT_SECRET not in str(question)
 
@@ -184,43 +159,7 @@ def test_cookies_are_safe_and_say_nothing(browser: TestClient, account_google: F
     assert reply.headers["cache-control"] == "no-store"
 
 
-def test_someone_can_say_no_to_drive_and_yes_later(
-    browser: TestClient, account_google: FakeGoogle
-) -> None:
-    account_google.allows_drive = False
-    sign_in(browser, account_google)
-    account = browser.get("/api/account").json()
-    assert (account["is_signed_in"], account["has_drive"]) == (True, False)
-
-    account_google.allows_drive = True
-    assert sign_in(browser, account_google, back="#settings", to="connect_drive") == "#settings"
-
-    assert account_google.last_question["prompt"] == "consent"
-    assert account_google.last_question["login_hint"] == "g-ann"
-    assert browser.get("/api/account").json()["has_drive"] is True
-
-
-def test_signing_in_again_keeps_drive(
-    browser: TestClient, new_browser: NewBrowser, account_google: FakeGoogle
-) -> None:
-    """Google gives the permission only once."""
-    sign_in(browser, account_google)
-    other = new_browser()
-    sign_in(other, account_google)
-    assert other.get("/api/account").json()["has_drive"] is True
-
-
-def test_drive_of_another_account_is_refused(
-    browser: TestClient, account_google: FakeGoogle, engine: Engine
-) -> None:
-    sign_in(browser, account_google)
-    place = sign_in(browser, account_google, BEN, to="connect_drive", back="#settings")
-    assert place == "#settings/other-account"
-    assert browser.get("/api/account").json()["name"] == "Ann"
-    assert count_users(engine) == 1
-
-
-def test_google_permission_is_locked_in_the_database(
+def test_no_key_is_in_the_database(
     browser: TestClient, account_google: FakeGoogle, engine: Engine
 ) -> None:
     sign_in(browser, account_google)
@@ -228,7 +167,6 @@ def test_google_permission_is_locked_in_the_database(
     with engine.connect() as connection:
         rows = str(connection.execute(select(User.__table__)).all())
     assert "Ann" in rows
-    assert "drive-of" not in rows
     assert "secret-key" not in rows
 
 
@@ -297,6 +235,7 @@ def test_a_visitor_can_search_and_tick_but_nothing_else(
             ),
             service="gemini",
             ticket="x",
+            number=0,
         )
         for method in set(methods) - {"get"}:
             reply = browser.request(method, address, json={})
@@ -375,7 +314,6 @@ def test_each_person_uses_only_their_own_key(
     new_browser: NewBrowser,
     account_google: FakeGoogle,
     google: FakeGemini,
-    drive: FakeDrive,
 ) -> None:
     sign_in(browser, account_google)
     ben = new_browser()
@@ -385,9 +323,7 @@ def test_each_person_uses_only_their_own_key(
     assert browser.get("/api/keys/gemini").json() == {"saved": True}
     assert ben.get("/api/keys/gemini").json() == {"saved": False}
 
-    papers = {
-        one: add_from_drive(one, drive, SLEEP_PDF).json()["paper"]["id"] for one in (browser, ben)
-    }
+    papers = {one: send(one, SLEEP_PDF).json()["paper"]["id"] for one in (browser, ben)}
     google.requests.clear()
     refused = ben.post(f"/api/papers/{papers[ben]}/profile")
     assert refused.json()["detail"]["code"] == "key_missing"
@@ -464,7 +400,6 @@ def test_deleting_the_account_deletes_everything(
     browser: TestClient,
     new_browser: NewBrowser,
     account_google: FakeGoogle,
-    drive: FakeDrive,
     engine: Engine,
     tmp_path: Path,
 ) -> None:
@@ -474,14 +409,12 @@ def test_deleting_the_account_deletes_everything(
     sign_in(phone, account_google)
     phone.put("/api/keys/gemini", json={"key": "key-of-ann"})
     for one in (browser, ben):
-        add_from_drive(one, drive, make_pdf("Draft"))
+        send(one, make_pdf("Draft"))
     old_cookies = dict(browser.cookies)
 
-    assert browser.delete("/api/account").json() == {"is_google_done": True}
+    assert browser.delete("/api/account").status_code == 204
 
-    assert account_google.taken_back == ["drive-of-g-ann"]
     assert count_users(engine) == 1
-    assert len(drive.pdfs("g-ann")) == 1  # That file is hers.
     assert not (tmp_path / "pdfs").exists()
     assert len(ben.get("/api/papers").json()) == 1
     assert not dict(browser.cookies)
@@ -496,16 +429,6 @@ def test_deleting_the_account_deletes_everything(
     browser.cookies.clear()
     sign_in(browser, account_google)
     assert browser.get("/api/papers").json() == []
-    assert browser.get("/api/account").json()["has_drive"] is True
-
-
-def test_the_account_goes_even_if_google_is_down(
-    browser: TestClient, account_google: FakeGoogle, engine: Engine
-) -> None:
-    sign_in(browser, account_google)
-    account_google.is_down = True
-    assert browser.delete("/api/account").json() == {"is_google_done": False}
-    assert count_users(engine) == 0
 
 
 def test_only_our_own_page_can_delete_an_account(
@@ -530,7 +453,6 @@ def test_the_website_needs_all_its_settings(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("EPISTEME_CONTACT", "help@episteme.example")
     monkeypatch.setenv("EPISTEME_GOOGLE_ID", "id")
     monkeypatch.setenv("EPISTEME_GOOGLE_SECRET", "do-not-show")
-    monkeypatch.setenv("EPISTEME_GOOGLE_KEY", "picker-key\n")
     with pytest.raises(ValueError, match="EPISTEME_LOCK"):
         read_website()
     monkeypatch.setenv("EPISTEME_LOCK", "too-short")
@@ -540,7 +462,6 @@ def test_the_website_needs_all_its_settings(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("EPISTEME_LOCK", Fernet.generate_key().decode())
     website = read_website()
     assert website and website.address == ADDRESS
-    assert website.picker_key == "picker-key"
 
 
 def test_the_website_does_not_start_without_its_database(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -549,7 +470,7 @@ def test_the_website_does_not_start_without_its_database(monkeypatch: pytest.Mon
     with pytest.raises(ValueError, match="EPISTEME_ADDRESS"):
         make_app()
     monkeypatch.setenv("EPISTEME_ADDRESS", ADDRESS)
-    for name in ("CONTACT", "GOOGLE_ID", "GOOGLE_SECRET", "GOOGLE_KEY"):
+    for name in ("CONTACT", "GOOGLE_ID", "GOOGLE_SECRET"):
         monkeypatch.setenv(f"EPISTEME_{name}", "something")
     monkeypatch.setenv("EPISTEME_LOCK", Fernet.generate_key().decode())
     with pytest.raises(ValueError, match="EPISTEME_DATABASE_URL"):

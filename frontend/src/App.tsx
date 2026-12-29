@@ -26,7 +26,6 @@ import { LicencesPage } from './LicencesPage.tsx'
 import { Logo } from './Logo.tsx'
 import { News } from './News.tsx'
 import { PaperPanel } from './PaperPanel.tsx'
-import { PdfPage } from './PdfPage.tsx'
 import { PickedPapers } from './PickedPapers.tsx'
 import { PrivacyPage } from './PrivacyPage.tsx'
 import { Questions } from './Questions.tsx'
@@ -69,7 +68,6 @@ const NAMES: Record<string, string> = {
   [SIGN_UP]: 'Create an account',
   '#paper': 'One paper',
   '#text': 'Text of a PDF',
-  '#pdf': 'Your PDF',
   '#free-pdf': 'Free PDF',
   '#cited-by': 'Papers it cites',
   '#comparison': 'One comparison',
@@ -88,10 +86,9 @@ export function App() {
   // The page to draw. A paper opens in a panel on top of it, so the user keeps their place.
   const fullPage = paper ? under : place
   // After signing in, or not, these addresses end with what happened, such as #sign-in/failed.
-  const [, noticePage, notice] = fullPage.match(/^(#sign-in|#settings)\/([a-z-]+)$/) ?? []
+  const [, noticePage, notice] = fullPage.match(/^(#sign-in)\/([a-z-]+)$/) ?? []
   const page = noticePage ?? fullPage
-  const textOf = page.match(/^#text\/(\d+)$/)?.[1]
-  const [, pdfOf, pdfPage] = page.match(/^#pdf\/(\d+)(?:\/(\d+))?$/) ?? []
+  const [, textOf, textPage] = page.match(/^#text\/(\d+)(?:\/(\d+))?$/) ?? []
   const freePdfOf = page.match(/^#free-pdf\/(\d+)$/)?.[1]
   const citedBy = page.match(/^#cited-by\/(\d+)$/)?.[1]
   const comparison = page.match(/^#comparison\/(\d+)$/)?.[1]
@@ -101,7 +98,7 @@ export function App() {
   const isTrends = page === TRENDS || Boolean(trendReport)
   const isCompare = page === COMPARE || page === HISTORY || Boolean(citedBy ?? comparison)
   const isSignIn = page === SIGN_IN || page === SIGN_UP
-  const isOther = page === MY_PAPERS || page === SETTINGS || isSignIn || Boolean(textOf ?? freePdfOf ?? pdfOf)
+  const isOther = page === MY_PAPERS || page === SETTINGS || isSignIn || Boolean(textOf ?? freePdfOf)
   const isQuestion = page === QUESTION
   const isHome = !isQuestion && !isCompare && !isGaps && !isTrends && !isOther && page !== LICENCES && page !== PRIVACY
   const step = isHome ? '#' : isCompare ? COMPARE : isGaps || isTrends ? GAPS : isSignIn ? SIGN_IN : page
@@ -146,7 +143,7 @@ export function App() {
             </div>
             {page === MY_PAPERS && (isStranger ? <SignInPage isNew /> : <LibraryPage />)}
             {isSignIn && <SignInPage key={page} isNew={page === SIGN_UP} news={notice} />}
-            {page === SETTINGS && <SettingsPage news={notice} />}
+            {page === SETTINGS && <SettingsPage />}
             {page === PRIVACY && <PrivacyPage />}
             {page === LICENCES && <LicencesPage />}
             {page === COMPARE && <ComparePage />}
@@ -158,10 +155,9 @@ export function App() {
             {page === TRENDS && <TrendsPage />}
             {trendReport && <TrendReportPage key={trendReport} id={Number(trendReport)} />}
             {freePdfOf && <FreePdfPage key={freePdfOf} paperId={Number(freePdfOf)} />}
-            {pdfOf && (
-              <PdfPage key={page} paperId={Number(pdfOf)} page={pdfPage ? Number(pdfPage) : undefined} />
+            {textOf && (
+              <TextPage key={page} paperId={Number(textOf)} page={textPage ? Number(textPage) : undefined} />
             )}
-            {textOf && <TextPage key={textOf} paperId={Number(textOf)} />}
           </main>
           {(isQuestion || page === MY_PAPERS) && <PickedPapers />}
           <SystemStatus />

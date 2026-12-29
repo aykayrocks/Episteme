@@ -43,7 +43,8 @@ that choice. When OpenAlex has no abstract, `europepmc.py` asks [Europe PMC](htt
 it. If Europe PMC is slow or down, the search goes on without it.
 
 An uploaded PDF stays on your computer until you ask for a profile. The backend reads its first two
-pages, looks for the paper's ID, and asks OpenAlex about that ID only.
+pages, looks for the paper's ID, and asks OpenAlex about that ID only. A copy of Episteme that runs as a
+website keeps only the text of a PDF. [Decision 9](docs/decisions/0009-only-the-text-of-pdfs.md) says why.
 
 You can also add a PDF on the page of a paper. Episteme then knows which paper it is, so it asks
 nobody. It only checks that the title is at the start of the PDF, and warns you if it is not.
@@ -87,6 +88,9 @@ When you compare papers:
 7. Below the table, `sayInWords.ts` turns the counts into plain sentences: what is the same, what is
    different and what is missing. A click shows the quotes. It calls something missing only if every
    paper is clear about it. The charts open with a button.
+
+Every finished comparison is in the **History** on the Compare page. **Save this comparison** also keeps
+it under a name of your own, in My papers under Saved comparisons.
 
 A count is only about the papers you picked, never about a whole field.
 
@@ -238,6 +242,8 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `backend/src/episteme/health.py` | Answers `/api/health` |
 | `backend/src/episteme/search.py` | Answers `/api/search` and stores the papers |
 | `backend/src/episteme/uploads.py` | Keeps uploaded PDFs, finds which paper each one is, and adds a PDF to a paper |
+| `backend/src/episteme/files.py` | Keeps a PDF in a folder, or only its text on the website |
+| `backend/src/episteme/upload_pieces.py` | Takes a large PDF in pieces, on the website |
 | `backend/src/episteme/library.py` | Saves papers, with their lists, notes, tags and reading progress |
 | `backend/src/episteme/citations.py` | Writes citations as APA, RIS or BibTeX |
 | `backend/src/episteme/full_text.py` | Finds and downloads the free PDF of a paper, and finds a copy that opens in the browser |
@@ -298,12 +304,13 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/Overall.tsx`, `sayInWords.ts` | The plain sentences about all the papers |
 | `frontend/src/findGaps.ts`, `countries.ts` | The rules for what counts as a possible gap |
 | `frontend/src/GapsPage.tsx`, `Proof.tsx` | Possible gaps, each with its quotes |
+| `frontend/src/SaveComparison.tsx`, `SavedComparisons.tsx` | Save a comparison under a name, and the saved ones in My papers |
 | `frontend/src/SavedGaps.tsx` | The saved gaps in My papers |
 | `frontend/src/TrendsPage.tsx`, `TrendReportPage.tsx` | Choose a topic, and the report about it |
 | `frontend/src/TrendCharts.tsx`, `TrendEvidence.tsx` | The charts of a report, and the papers behind them |
 | `frontend/src/trendWords.ts` | What a report says in words and numbers, for the page and for its download |
 | `frontend/src/FreePdfPage.tsx` | Opens a free PDF, or explains that its website is down |
-| `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning |
+| `frontend/src/TextPage.tsx` | The text of a PDF, before and after cleaning. On the website, a quote opens here |
 | `frontend/src/library.ts`, `LibraryProvider.tsx` | Tell every part of the page what is saved |
 | `frontend/src/SaveButton.tsx`, `lastList.ts` | Save, which lets you pick one of your lists. The one used last comes first |
 | `frontend/src/Popup.tsx`, `NewListForm.tsx` | The small box beside a button, and the form that makes a list |

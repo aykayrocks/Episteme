@@ -8,22 +8,21 @@ On a website, how do we know whose library to open, and where do each student's 
 
 ## The decision
 
-- Students sign in with Google. Episteme never sees a password. Google also asks whether Episteme may
-  use Google Drive, but only for files that the student picks or that Episteme makes. A student can say
-  no and is still signed in.
+- Students sign in with Google. Episteme never sees a password.
+  It asks Google only for the name, the email address and Google's number for the account.
 - Searching and ticking papers need no account. A visitor gets a library that lasts a day. When they
   sign in for the first time, it becomes theirs. If they have an account, the ticked papers move there.
 - Everything else that a visitor could change is refused in one place, `visits.py`. A new route is
   refused too, until someone adds it to the list there.
 - The website does not store anybody's key. It locks the key and gives it to the student's own browser
   as a cookie that no script can read. The key opens only while that student is signed in.
-- "Delete my account" deletes the row in `users`, and with it all that the student owns and the
-  permission from Google. Files in their Google Drive stay.
+- "Delete my account" deletes the row in `users`, and with it all that the student owns.
+  Google may still list Episteme among the student's connected apps, so the page links to that list.
 - A copy on someone's own computer has none of this, and works as before.
 
 | Question | We chose | Why not the alternative |
 |---|---|---|
-| Who checks the student | Google, asked by our own code | A sign-in service of another company did not say whether it can also ask for Drive |
+| Who checks the student | Google, asked by our own code | Another company would learn who uses Episteme, and we would depend on its free plan |
 | Where keys stay | Locked in the browser | In the database, one leak would give away everybody's keys |
 | Locking | Fernet, from the package `cryptography` | Writing our own is how mistakes happen |
 
@@ -39,7 +38,6 @@ On a website, how do we know whose library to open, and where do each student's 
 |---|---|
 | `EPISTEME_ADDRESS` | Its address, such as `https://episteme.example`. This turns the website on |
 | `EPISTEME_GOOGLE_ID` and `EPISTEME_GOOGLE_SECRET` | From the Google Cloud project. Google must know the address `/api/sign-in/done` |
-| `EPISTEME_GOOGLE_KEY` | An API key that works only for Google Picker and only from our address. The browser sees it (see 0009) |
 | `EPISTEME_CONTACT` | An email address or web page where people can reach us. The privacy page shows it |
 | `EPISTEME_FREE_KEY` | A Gemini key for the free tries (see 0010), from a Google project without billing. Without this setting there are none |
 | `EPISTEME_LOCK` | A secret from `Fernet.generate_key()`. With a new one, everybody signs in again and adds their keys again |

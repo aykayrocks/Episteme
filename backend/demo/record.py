@@ -23,10 +23,10 @@ from fastapi.testclient import TestClient
 from episteme.answers import QuoteFinder
 from episteme.app import create_app
 from episteme.database import create_database_engine, upgrade_database
+from episteme.files import MOST_PAGES
 from episteme.paper_text import clean
 from episteme.pdf import read_pdf
 from episteme.sentences import split_paper
-from episteme.uploads import MOST_PAGES
 
 HERE = Path(__file__).parent
 WORK = HERE / "recording"  # Git ignores it.

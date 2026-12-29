@@ -21,9 +21,8 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from episteme.drive import LARGEST_PDF
 from episteme.errors import SourceError, refuse
-from episteme.files import is_pdf
+from episteme.files import LARGEST_PDF, FileText, is_pdf, read_file
 from episteme.manuscript import read_manuscript
 from episteme.models import Paper
 from episteme.openalex import OpenAlex
@@ -40,6 +39,11 @@ MOST_SECONDS_TO_CHECK = 25
 # PubMed Central turns programs away from its website, and offers them this place instead.
 PMC = "https://pmc-oa-opendata.s3.amazonaws.com"
 PMC_ID = re.compile(r"(?:ncbi\.nlm\.nih\.gov|europepmc\.org)/.*?(?:PMC|articles/)(\d+)", re.I)
+
+TEXT_GONE = (
+    "Episteme does not have the text of this PDF any more. "
+    "If you still have the file, add it again."
+)
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -83,7 +87,22 @@ class FullText:
     def close(self) -> None:
         self._client.close()
 
-    def fetch(self, person: Person, paper_id: int) -> bytes | None:
+    def read(self, person: Person, paper_id: int) -> FileText | None:
+        """Get the text of the file that a paper has. None if there is none."""
+        with person.session() as session:
+            paper = session.get(Paper, paper_id)
+            if paper is None or paper.file_hash is None:
+                return None
+            file_hash, is_found = paper.file_hash, paper.is_file_found
+        text = person.shelf.read(file_hash)
+        if text is None and person.is_online:
+            # Papers from the time when the website kept PDFs in Google Drive have no text here.
+            if not is_found:
+                raise refuse(409, "text_gone", TEXT_GONE)
+            text = self._fetch_again(person, paper_id, file_hash)
+        return text
+
+    def fetch(self, person: Person, paper_id: int) -> FileText | None:
         """Download the free copy of a paper that has no PDF yet, or remember that we got none."""
         # Downloading can take a minute, so the database must not stay open in the meantime.
         with person.session() as session:
@@ -94,11 +113,8 @@ class FullText:
         assert openalex_id and known
         content = self._find(openalex_id, title, known)
 
-        file_hash = drive_id = None
-        if content:
-            file_hash = hashlib.sha256(content).hexdigest()
-            name = f"{title[:100]}.{'pdf' if is_pdf(content) else 'xml'}"
-            drive_id = person.shelf.send(content, name, file_hash)
+        file_hash = hashlib.sha256(content).hexdigest() if content else None
+        text = read_file(content) if content else None
         with person.session() as session:
             paper = session.get(Paper, paper_id)
             # The user may have removed the paper or uploaded a PDF while we were busy.
@@ -107,24 +123,37 @@ class FullText:
             is_taken = session.scalar(select(Paper.id).where(Paper.file_hash == file_hash))
             if content is None or file_hash is None or is_taken:
                 paper.has_looked_online = True
-                content = None
+                text = None
             else:
-                is_kept = person.shelf.keep(session, file_hash, content, drive_id)
+                person.shelf.keep(session, file_hash, content, text)
                 paper.file_hash = file_hash
                 # Without a name, the page offers no link to the PDF.
-                paper.file_name = f"{openalex_id}.pdf" if is_kept and is_pdf(content) else None
+                paper.file_name = f"{openalex_id}.pdf" if is_pdf(content) else None
                 paper.is_file_found = True
             session.commit()
-            return content
+            return text
 
-    def fetch_again(self, person: Person, paper_id: int) -> bytes | None:
-        """Download a free copy once more, for someone who does not keep it in Google Drive."""
+    def _fetch_again(self, person: Person, paper_id: int, file_hash: str) -> FileText | None:
+        """Download a free copy once more, and this time keep its text."""
         with person.session() as session:
             paper = session.get(Paper, paper_id)
             if paper is None or not paper.openalex_id or not paper.pdf_url:
                 return None
             openalex_id, title, known = paper.openalex_id, paper.title, paper.pdf_url
-        return self._find(openalex_id, title, known)
+        content = self._find(openalex_id, title, known)
+        if content is None:
+            return None
+        text = read_file(content)
+        with person.session() as session:
+            paper = session.get(Paper, paper_id)
+            # The user may have removed the paper or added a PDF while we were busy.
+            if paper and paper.file_hash == file_hash:
+                # A website can change a few bytes each time, such as a date. The profile belongs to
+                # the old fingerprint, so that one stays.
+                person.shelf.keep(session, file_hash, content, text)
+                paper.file_name = f"{openalex_id}.pdf" if is_pdf(content) else None
+                session.commit()
+        return text
 
     def find_address(self, openalex_id: str, known: str) -> str | None:
         """Find an address of a free copy that the user can open in the browser now."""

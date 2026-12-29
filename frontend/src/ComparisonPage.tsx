@@ -4,7 +4,9 @@ import { makerOf, type Comparison, type SharedItem } from './api.ts'
 import { DownloadButton } from './DownloadButton.tsx'
 import { FieldWarning } from './FieldWarning.tsx'
 import { Overall } from './Overall.tsx'
+import { useLibrary } from './library.ts'
 import { areFromDifferentPlaces } from './sayInWords.ts'
+import { SaveComparison } from './SaveComparison.tsx'
 import { SideBySide } from './SideBySide.tsx'
 import { TOPICS, type Topic as TopicName } from './topics.ts'
 import { useComparison } from './useComparison.ts'
@@ -15,14 +17,16 @@ type ComparedPaper = Comparison['result']['papers'][number]
 /** One finished comparison. Nothing here uses a Gemini request. */
 export function ComparisonPage({ id }: { id: number }) {
   const { comparison, problem } = useComparison(id)
+  const name = useLibrary().savedComparisons.find((one) => one.id === id)?.name
   if (!comparison) return problem ? <p className="problem">{problem}</p> : <p role="status">Loading…</p>
   return (
     <div className="comparison">
       <p>
         <a href="#compare">All comparisons</a>
       </p>
+      {name && <h2 className="page-title handwritten">{name}</h2>}
       <FieldWarning papers={comparison.result.papers} />
-      <Results result={comparison.result} />
+      <Results id={id} result={comparison.result} />
       <p className="row next">
         <a className="button primary" href={`#gaps/${id}`}>
           Next: possible gaps
@@ -36,7 +40,7 @@ export function ComparisonPage({ id }: { id: number }) {
 }
 
 /** The papers side by side, what that adds up to, and the counts for those who want them. */
-function Results({ result }: { result: Comparison['result'] }) {
+function Results({ id, result }: { id: number; result: Comparison['result'] }) {
   const { profiles, problem } = useProfiles(result.papers.map((paper) => paper.id))
   const [hasCharts, setHasCharts] = useState(false)
   if (problem) {
@@ -50,13 +54,16 @@ function Results({ result }: { result: Comparison['result'] }) {
   const { papers } = result
   return (
     <>
-      <DownloadButton
-        title={`Comparison of ${papers.length} papers`}
-        describe={async () =>
-          (await import('./download/comparisonFile.ts')).describeComparison(result, profiles)
-        }
-        writeExcel={async () => (await import('./download/excel.ts')).writeExcel(result, profiles)}
-      />
+      <div className="comparison-do">
+        <SaveComparison id={id} />
+        <DownloadButton
+          title={`Comparison of ${papers.length} papers`}
+          describe={async () =>
+            (await import('./download/comparisonFile.ts')).describeComparison(result, profiles)
+          }
+          writeExcel={async () => (await import('./download/excel.ts')).writeExcel(result, profiles)}
+        />
+      </div>
       <SideBySide
         papers={result.papers}
         profiles={profiles}

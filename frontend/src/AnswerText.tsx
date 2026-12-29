@@ -1,6 +1,6 @@
 import { UNREADABLE, type Answer, type Paper, type Quote } from './api.ts'
 import { ExplainedText, type Word } from './ExplainedText.tsx'
-import { usePdfAddress } from './pdfs.ts'
+import { usePdfAddress } from './pdfAddress.ts'
 import { placeOf } from './quotePlace.ts'
 
 type Props = {

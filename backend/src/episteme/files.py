@@ -1,49 +1,71 @@
-"""Where a person's PDFs are: in a folder on their own computer, or in their own Google Drive.
+"""What Episteme keeps of a person's PDFs.
 
-The rest of Episteme only knows the fingerprint of a file (SHA-256), and asks the shelf for it.
+On someone's own computer, that is the file itself, in a folder. The website keeps only the text of
+each page, in the database, and lets go of the file as soon as it has read it.
+
+The rest of Episteme only knows the fingerprint of a file (SHA-256), and asks the shelf for what is
+in it.
 """
 
-import logging
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from episteme.errors import SourceError
-from episteme.models import DriveFile
+from episteme.models import KeptText
+from episteme.pdf import read_pdf
 
 if TYPE_CHECKING:
     from episteme.people import Person
 
-log = logging.getLogger(__name__)
+LARGEST_PDF = 50 * 1024 * 1024
+# Longer than nearly every paper. A whole book would keep the backend busy for minutes.
+MOST_PAGES = 200
+# What the website keeps of one PDF. 200 full pages have fewer letters than this.
+MOST_LETTERS = 1_000_000
+
+
+@dataclass(frozen=True)
+class FileText:
+    """What a file says, before any cleaning."""
+
+    # Some papers have no PDF, but a text file from PubMed Central. See manuscript.py.
+    is_pdf: bool
+    # The raw text of each page. A text file has no pages, so all of it is in the first one.
+    pages: list[str]
+    # The number of pages in the file. We read at most MOST_PAGES of them.
+    page_count: int
+    # True if one or more pages are missing, because they are damaged or the file is too long.
+    is_partial: bool
 
 
 class Shelf(Protocol):
-    def send(self, content: bytes, name: str, file_hash: str) -> str | None:
-        """Do the slow part of keeping a file, before the database is open.
+    def prepare(self, content: bytes) -> FileText | None:
+        """Do the slow part of keeping a file, before the database is open."""
 
-        Returns its number in Google Drive, if that is where it went.
-        """
+    def keep(self, session: Session, file_hash: str, content: bytes, text: FileText | None) -> None:
+        """Keep a file under its fingerprint. The caller commits."""
 
-    def keep(self, session: Session, file_hash: str, content: bytes, drive_id: str | None) -> bool:
-        """Keep a file under its fingerprint. False if there is no place for it."""
+    def read(self, file_hash: str) -> FileText | None:
+        """Get the text of a file. None if we do not have it."""
 
-    def read(self, file_hash: str | None) -> bytes | None:
-        """Get a file. None if it was never kept. Raises SourceError if Google Drive fails."""
-
-    def forget(self, file_hash: str | None) -> None:
-        """Nothing in the library needs this file any more."""
+    def forget(self, session: Session, file_hash: str | None) -> None:
+        """Nothing in the library needs this file any more. The caller commits."""
 
 
 def is_pdf(content: bytes) -> bool:
-    """Every PDF has this mark near its start, whatever the file is called.
-
-    Some papers have no PDF, but a text file from PubMed Central. See manuscript.py.
-    """
+    """Every PDF has this mark near its start, whatever the file is called."""
     return b"%PDF-" in content[:1024]
+
+
+def read_file(content: bytes) -> FileText:
+    if not is_pdf(content):
+        return FileText(False, [content.decode("utf-8", errors="replace")], 1, is_partial=False)
+    file = read_pdf(content, MOST_PAGES)
+    return FileText(True, file.pages, file.page_count, file.is_partial)
 
 
 @dataclass(frozen=True)
@@ -52,28 +74,26 @@ class FolderShelf:
 
     folder: Path
 
-    def send(self, content: bytes, name: str, file_hash: str) -> None:
+    def prepare(self, content: bytes) -> None:
         return None
 
-    def keep(self, session: Session, file_hash: str, content: bytes, drive_id: str | None) -> bool:
+    def keep(self, session: Session, file_hash: str, content: bytes, text: FileText | None) -> None:
         path = self.pdf_path(file_hash) if is_pdf(content) else self._text_path(file_hash)
         if path.is_file():
-            return True
+            return
         self.folder.mkdir(parents=True, exist_ok=True)
         # Write under another name first, so a crash halfway never leaves a broken file behind.
         unfinished = path.with_suffix(".part")
         unfinished.write_bytes(content)
         unfinished.replace(path)
-        return True
 
-    def read(self, file_hash: str | None) -> bytes | None:
-        if file_hash:
-            for path in (self.pdf_path(file_hash), self._text_path(file_hash)):
-                if path.is_file():
-                    return path.read_bytes()
+    def read(self, file_hash: str) -> FileText | None:
+        for path in (self.pdf_path(file_hash), self._text_path(file_hash)):
+            if path.is_file():
+                return read_file(path.read_bytes())
         return None
 
-    def forget(self, file_hash: str | None) -> None:
+    def forget(self, session: Session, file_hash: str | None) -> None:
         if file_hash:
             for path in (self.pdf_path(file_hash), self._text_path(file_hash)):
                 # Windows refuses to delete a file that is open. An extra file does no harm.
@@ -88,39 +108,45 @@ class FolderShelf:
 
 
 @dataclass(frozen=True)
-class DriveShelf:
-    """On the website. Only the numbers of the files are in our database."""
+class TextShelf:
+    """On the website. It never keeps the file."""
 
     person: "Person"
 
-    def send(self, content: bytes, name: str, file_hash: str) -> str | None:
-        kind = "application/pdf" if is_pdf(content) else "application/xml"
-        try:
-            return self.person.open_drive().add(content, name, kind, file_hash)
-        except SourceError as error:
-            # Without Drive, or with a full one, Episteme can still read a free copy.
-            log.info("A free copy did not go to Drive: %s", type(error).__name__)
-            return None
+    def prepare(self, content: bytes) -> FileText:
+        return read_file(content)
 
-    def keep(self, session: Session, file_hash: str, content: bytes, drive_id: str | None) -> bool:
-        if drive_id is None:
-            return False
-        row = session.scalar(select(DriveFile).where(DriveFile.file_hash == file_hash))
-        if row:
-            row.drive_id = drive_id
-        else:
-            session.add(DriveFile(file_hash=file_hash, drive_id=drive_id))
-        return True
+    def keep(self, session: Session, file_hash: str, content: bytes, text: FileText | None) -> None:
+        text = text or read_file(content)
+        pages = _shorten(text.pages) if text.is_pdf else text.pages
+        row = session.scalar(select(KeptText).where(KeptText.file_hash == file_hash))
+        if row is None:
+            row = KeptText(file_hash=file_hash)
+            session.add(row)
+        row.is_pdf = text.is_pdf
+        row.pages = pages
+        row.page_count = text.page_count
+        row.is_partial = text.is_partial or pages != text.pages
 
-    def read(self, file_hash: str | None) -> bytes | None:
-        drive_id = self.find(file_hash)
-        return self.person.open_drive().read(drive_id) if drive_id else None
-
-    def forget(self, file_hash: str | None) -> None:
-        """The file belongs to the person, and may be of use to them elsewhere. So it stays."""
-
-    def find(self, file_hash: str | None) -> str | None:
+    def read(self, file_hash: str) -> FileText | None:
         with self.person.session() as session:
-            return session.scalar(
-                select(DriveFile.drive_id).where(DriveFile.file_hash == file_hash)
-            )
+            row = session.scalar(select(KeptText).where(KeptText.file_hash == file_hash))
+            if row is None:
+                return None
+            return FileText(row.is_pdf, row.pages, row.page_count, row.is_partial)
+
+    def forget(self, session: Session, file_hash: str | None) -> None:
+        if file_hash:
+            session.execute(delete(KeptText).where(KeptText.file_hash == file_hash))
+
+
+def _shorten(pages: list[str]) -> list[str]:
+    """A strange PDF can hold far more text than any paper, and the database is small."""
+    room = MOST_LETTERS
+    kept = []
+    for page in pages:
+        if len(page) > room:
+            break
+        room -= len(page)
+        kept.append(page)
+    return kept

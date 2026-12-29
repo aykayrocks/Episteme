@@ -66,6 +66,7 @@ beforeEach(() => {
       const reply = { text: `Citations as ${format}`, incomplete: ['Clean air'], problem: null }
       return Promise.resolve(Response.json(reply))
     }
+    if (address === '/api/comparisons/saved') return Promise.resolve(Response.json([]))
     if (address === '/api/comparison-list') return Promise.resolve(Response.json([]))
     if (method === 'GET') {
       return Promise.resolve(Response.json(address === '/api/papers' ? papers : collections))

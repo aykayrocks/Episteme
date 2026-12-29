@@ -22,7 +22,7 @@ def make_app() -> FastAPI:
     website = read_website()
     if website is None:
         raise ValueError("EPISTEME_ADDRESS is missing, so this is not a website")
-    # A website has no folder for PDFs. They are in the students' Google Drives.
+    # Nothing goes into the folder for PDFs. The website keeps only their text (see files.py).
     return create_app(create_database_engine(_get_place()), get_pdf_folder(), website=website)
 
 

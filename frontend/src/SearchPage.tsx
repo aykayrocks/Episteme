@@ -5,6 +5,7 @@ import {
   Problem,
   searchAddress,
   searchPapers,
+  uploadPdf,
   type Paper,
   type SearchForm,
   type UploadReply,
@@ -15,7 +16,6 @@ import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
 import { Logo } from './Logo.tsx'
 import { PaperCard } from './PaperCard.tsx'
-import { keepPdf, type ChosenPdf } from './pdfs.ts'
 import { SearchBy } from './SearchBy.tsx'
 import { Screenshot } from './Screenshot.tsx'
 import { SearchFilters } from './SearchFilters.tsx'
@@ -129,9 +129,9 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
     void library.reload()
   }
 
-  function choosePdf(pdf: ChosenPdf) {
+  function choosePdf(pdf: File) {
     clearAnswers()
-    void run('upload', () => keepPdf(pdf, 'my_papers'), showUpload)
+    void run('upload', () => uploadPdf(pdf, 'my_papers'), showUpload)
   }
 
   function submit(event: FormEvent) {

@@ -1,14 +1,15 @@
 """Keeping the user's own PDFs and finding which paper each one is.
 
-The PDF stays on the user's computer, or in their own Google Drive (see files.py). OpenAlex only
-sees a DOI we found in it, or what the user typed.
+On the user's own computer, Episteme keeps the PDF. The website keeps only its text (see files.py).
+OpenAlex only sees a DOI we found in it, or what the user typed.
 """
 
 import copy
 import hashlib
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
@@ -16,9 +17,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from episteme.compare_list import check_room, put_on_list
-from episteme.drive import LARGEST_PDF
 from episteme.errors import SourceError, explain, refuse
-from episteme.files import FolderShelf, Shelf, is_pdf
+from episteme.files import LARGEST_PDF, FolderShelf, Shelf, is_pdf
+from episteme.full_text import FullText
 from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import Comparison, Paper
 from episteme.openalex import OpenAlex, PaperRecord, SearchRequest
@@ -29,16 +30,13 @@ from episteme.pdf import (
     is_title_near_start,
     letters,
     read_clues,
-    read_pdf,
 )
 from episteme.people import Person, person_of
 from episteme.search import PaperReply, save_papers
-
-# Longer than nearly every paper. A whole book would keep the backend busy for minutes.
-MOST_PAGES = 200
+from episteme.upload_pieces import put_together
 
 router = APIRouter()
-# On the website, drive_uploads.py does this.
+# The website has no PDF to open.
 laptop = APIRouter()
 
 # Where a new PDF goes.
@@ -61,9 +59,17 @@ class PageText(BaseModel):
 
 class TextReply(BaseModel):
     title: str
-    # The number of pages in the file. We read at most MOST_PAGES of them.
+    # The number of pages in the file. We read at most MOST_PAGES of them (see files.py).
     page_count: int
     pages: list[PageText]
+
+
+@dataclass
+class Pieces:
+    """Set if a large PDF came in pieces before this request. See upload_pieces.py."""
+
+    ticket: Annotated[str, Query(max_length=64)] = ""
+    count: Annotated[int, Query(ge=0)] = 0
 
 
 class Correction(BaseModel):
@@ -71,28 +77,32 @@ class Correction(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
-@laptop.post("/api/uploads")
+@router.post("/api/uploads")
 async def upload(
-    request: Request, name: Annotated[str, Query(max_length=300)], to: Place = "my_papers"
+    request: Request,
+    name: Annotated[str, Query(max_length=300)],
+    pieces: Annotated[Pieces, Depends()],
+    to: Place = "my_papers",
 ) -> UploadReply:
-    content = await _receive(request)
+    content = await _receive(request, pieces)
     # Reading a PDF takes a moment. A separate thread keeps the backend free to answer others.
     state = request.app.state
     return await run_in_threadpool(keep_pdf, person_of(request), state.openalex, content, name, to)
 
 
-@laptop.put("/api/papers/{paper_id}/pdf")
+@router.put("/api/papers/{paper_id}/pdf")
 async def add_to_paper(
     paper_id: int,
     request: Request,
     name: Annotated[str, Query(max_length=300)],
+    pieces: Annotated[Pieces, Depends()],
     is_sure: bool = False,
 ) -> PaperReply:
-    """Give a paper the user's own PDF of it. Nothing goes online, because we know the paper.
+    """Give a paper the user's own PDF of it. We ask nobody about it, because we know the paper.
 
     is_sure means that the user has seen the warning that this looks like another paper.
     """
-    content = await _receive(request)
+    content = await _receive(request, pieces)
     return await run_in_threadpool(attach, person_of(request), paper_id, content, name, is_sure)
 
 
@@ -139,15 +149,11 @@ def read_text(paper_id: int, request: Request) -> TextReply:
     """Give the text of a PDF page by page, before and after cleaning."""
     person = person_of(request)
     with person.session() as session:
-        paper = _get_paper(session, paper_id)
-        title, file_hash = paper.title, paper.file_hash
-    try:
-        content = person.shelf.read(file_hash)
-    except SourceError as error:
-        raise explain(error) from error
-    if content is None or not is_pdf(content):
+        title = _get_paper(session, paper_id).title
+    full_text: FullText = request.app.state.full_text
+    file = full_text.read(person, paper_id)
+    if file is None or not file.is_pdf:
         raise refuse(404, "not_found", "Episteme does not have this PDF.")
-    file = read_pdf(content, MOST_PAGES)
     paragraphs = clean(file.pages)
     return TextReply(
         title=title,
@@ -163,18 +169,27 @@ def read_text(paper_id: int, request: Request) -> TextReply:
     )
 
 
-async def _receive(request: Request) -> bytes:
+async def _receive(request: Request, pieces: Pieces) -> bytes:
     """Read the PDF that the page sends, and refuse anything else."""
     # A web page elsewhere cannot send this content type here without the browser asking us first.
     if request.headers.get("content-type") != "application/pdf":
         raise refuse(415, "not_a_pdf", "Choose a PDF file.")
+    if pieces.ticket:
+        person = person_of(request)
+        content = await run_in_threadpool(put_together, person, pieces.ticket, pieces.count)
+    else:
+        content = await _read_body(request)
+    if not is_pdf(content):
+        raise refuse(415, "not_a_pdf", "This file is not a PDF, or it is damaged.")
+    return content
+
+
+async def _read_body(request: Request) -> bytes:
     content = bytearray()
     async for piece in request.stream():
         content += piece
         if len(content) > LARGEST_PDF:
             raise refuse(413, "too_large", "This PDF is larger than 50 MB, which is the limit.")
-    if not is_pdf(bytes(content[:1024])):
-        raise refuse(415, "not_a_pdf", "This file is not a PDF, or it is damaged.")
     return bytes(content)
 
 
@@ -186,14 +201,9 @@ def _get_paper(session: Session, paper_id: int) -> Paper:
 
 
 def keep_pdf(
-    person: Person,
-    openalex: OpenAlex,
-    content: bytes,
-    name: str,
-    to: Place,
-    drive_id: str | None = None,
+    person: Person, openalex: OpenAlex, content: bytes, name: str, to: Place
 ) -> UploadReply:
-    """Keep a PDF, and find out which paper it is. drive_id is its number in Google Drive."""
+    """Keep a PDF, and find out which paper it is."""
     # The same file always has the same fingerprint, so uploading it twice stores it once.
     file_hash = hashlib.sha256(content).hexdigest()
     has_this_file = select(Paper).where(Paper.file_hash == file_hash)
@@ -212,6 +222,7 @@ def keep_pdf(
             record = _recognise(openalex, clues)
         except SourceError as error:
             problem = str(error)
+    text = person.shelf.prepare(content)
 
     with person.session() as session:
         # The same file may have been uploaded or removed while we waited.
@@ -225,23 +236,17 @@ def keep_pdf(
             paper.is_file_found = False
             paper.file_name = name
         _put(session, paper, to)
-        person.shelf.keep(session, file_hash, content, drive_id)
+        person.shelf.keep(session, file_hash, content, text)
         if record and paper.openalex_id is None:
             paper = _join(session, person.shelf, paper, record)
         session.commit()
         return _reply(paper, problem)
 
 
-def attach(
-    person: Person,
-    paper_id: int,
-    content: bytes,
-    name: str,
-    is_sure: bool,
-    drive_id: str | None = None,
-) -> PaperReply:
+def attach(person: Person, paper_id: int, content: bytes, name: str, is_sure: bool) -> PaperReply:
     file_hash = hashlib.sha256(content).hexdigest()
     clues = read_clues(content, name)
+    text = person.shelf.prepare(content)
     with person.session() as session:
         paper = session.get(Paper, paper_id)
         if paper is None:
@@ -263,10 +268,11 @@ def attach(
             paper.file_hash, paper.file_name = file_hash, name
             paper.is_file_found = False
         paper.keep()
-        person.shelf.keep(session, file_hash, content, drive_id)
+        person.shelf.keep(session, file_hash, content, text)
         session.commit()
         if old_hash != file_hash:
-            person.shelf.forget(old_hash)
+            person.shelf.forget(session, old_hash)
+            session.commit()
         return PaperReply.model_validate(paper)
 
 
@@ -351,7 +357,7 @@ def _merge(session: Session, shelf: Shelf, uploaded: Paper, known: Paper) -> Non
     _move_comparisons(session, uploaded.id, known.id)
     session.delete(uploaded)
     session.flush()  # Two papers may not hold the same file, not even for a moment.
-    shelf.forget(known.file_hash)
+    shelf.forget(session, known.file_hash)
     known.file_hash, known.file_name = file_hash, file_name
     known.is_file_found = False
 

@@ -3,7 +3,6 @@
 import httpx2
 import pytest
 from browser import Browser
-from fake_drive import FakeDrive
 from fake_gemini import FakeGemini
 from fake_google import FakeGoogle
 from fastapi.testclient import TestClient
@@ -12,18 +11,17 @@ from test_accounts import (
     BEN,
     NewBrowser,
     account_google,
-    add_from_drive,
     browser,
-    drive,
     new_browser,
     sign_in,
 )
 from test_profile import METHOD, SLEEP_PDF, written
+from test_uploads import send
 
 from episteme import tries
 from episteme.tries import _count_today
 
-__all__ = ["account_google", "browser", "drive", "new_browser"]  # pytest finds them here.
+__all__ = ["account_google", "browser", "new_browser"]  # pytest finds them here.
 
 INDIA = {"x-vercel-ip-country": "IN"}
 
@@ -37,8 +35,8 @@ def ann(browser: Browser, account_google: FakeGoogle, google: FakeGemini) -> Bro
 
 
 @pytest.fixture
-def paper(ann: Browser, drive: FakeDrive) -> int:
-    id_: int = add_from_drive(ann, drive, SLEEP_PDF).json()["paper"]["id"]
+def paper(ann: Browser) -> int:
+    id_: int = send(ann, SLEEP_PDF).json()["paper"]["id"]
     return id_
 
 

@@ -13,9 +13,7 @@ from fastapi import Request
 from sqlalchemy import Engine, event, func, select
 from sqlalchemy.orm import ORMExecuteState, Session, with_loader_criteria
 
-from episteme.drive import Drive, OpenDrive
-from episteme.errors import NoDrive
-from episteme.files import DriveShelf, FolderShelf, Shelf
+from episteme.files import FolderShelf, Shelf, TextShelf
 from episteme.models import LOCAL_USER, Owned
 
 
@@ -25,8 +23,8 @@ class Person:
     engine: Engine
     # The folder for everybody's files.
     folder: Path
-    # Only on the website, where each person's files are in their own Google Drive.
-    drive: Drive | None = None
+    # True on the website, which keeps no files.
+    is_online: bool = False
 
     @property
     def pdf_folder(self) -> Path:
@@ -38,13 +36,7 @@ class Person:
 
     @property
     def shelf(self) -> Shelf:
-        return DriveShelf(self) if self.drive else FolderShelf(self.pdf_folder)
-
-    def open_drive(self) -> OpenDrive:
-        """Raises SourceError if Google does not let us in."""
-        if self.drive is None:
-            raise NoDrive
-        return self.drive.open(self.engine, self.id)
+        return TextShelf(self) if self.is_online else FolderShelf(self.pdf_folder)
 
     def session(self) -> Session:
         session = Session(self.engine)
@@ -83,5 +75,5 @@ class Person:
 def person_of(request: Request) -> Person:
     """The person who sent this request. app.py decides who that is."""
     state = request.app.state
-    drive = state.website.drive if state.website else None
-    return Person(state.who(request), state.engine, state.pdf_folder, drive)
+    is_online = state.website is not None
+    return Person(state.who(request), state.engine, state.pdf_folder, is_online)

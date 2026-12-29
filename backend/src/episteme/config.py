@@ -6,7 +6,6 @@ from pathlib import Path
 from platformdirs import user_data_path
 from sqlalchemy import URL, make_url
 
-from episteme.drive import Drive
 from episteme.google import Google
 from episteme.lock import Lock
 from episteme.visits import Website
@@ -61,18 +60,17 @@ def read_website() -> Website | None:
         "EPISTEME_CONTACT",
         "EPISTEME_GOOGLE_ID",
         "EPISTEME_GOOGLE_SECRET",
-        "EPISTEME_GOOGLE_KEY",
         "EPISTEME_LOCK",
     )
     values = [_read(name) for name in names]
     missing = [name for name, value in zip(names, values, strict=True) if not value]
     if missing:
         raise ValueError(f"The website also needs {', '.join(missing)}")
-    contact, google_id, google_secret, picker_key, secret = values
+    contact, google_id, google_secret, secret = values
     try:
         lock = Lock(secret)
     except ValueError:
         raise ValueError("EPISTEME_LOCK is not a secret made by Fernet.generate_key()") from None
     google = Google(google_id, google_secret)
     free_key = _read("EPISTEME_FREE_KEY") or None
-    return Website(address, google, lock, Drive(google, lock), picker_key, contact, free_key)
+    return Website(address, google, lock, contact, free_key)

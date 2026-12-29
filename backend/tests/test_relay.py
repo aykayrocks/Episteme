@@ -14,7 +14,6 @@ from test_accounts import (
     account_google,
     browser,
     count_users,
-    drive,
     new_browser,
     search,
     sign_in,
@@ -24,7 +23,7 @@ from test_trends import FakeTopic
 from episteme import relay
 from episteme.relay import CONTENT_TYPE
 
-__all__ = ["account_google", "browser", "drive", "new_browser"]  # pytest finds them here.
+__all__ = ["account_google", "browser", "new_browser"]  # pytest finds them here.
 
 SEARCH = "/api/search?q=protein"
 

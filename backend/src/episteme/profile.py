@@ -10,19 +10,17 @@ from sqlalchemy.orm import Session
 
 from episteme.answers import Answer, Draft, QuoteFinder
 from episteme.errors import SourceError, explain, refuse
-from episteme.files import is_pdf
+from episteme.files import FileText
 from episteme.finder import find_sentences
 from episteme.full_text import FullText
 from episteme.gemini import Gemini
 from episteme.manuscript import read_manuscript
 from episteme.models import Paper, now
 from episteme.paper_text import clean
-from episteme.pdf import read_pdf
 from episteme.people import person_of
 from episteme.search import PaperReply
 from episteme.sentences import Sentence, split_paper, split_text
 from episteme.tries import check_access, free_try
-from episteme.uploads import MOST_PAGES
 
 # The parts of a profile, and what the AI has to look for. The page has a title for each.
 PARTS = {
@@ -149,9 +147,9 @@ def make_profile(paper_id: int, request: Request, save: bool = True) -> ProfileR
     # A comparison takes many requests, so it needs the user's own key.
     is_try = check_access(request, may_try=save)
     start = monotonic()
-    content = full_text.fetch(person_of(request), paper_id)
+    text = full_text.fetch(person_of(request), paper_id)
     fetched = monotonic()
-    sentences, source = read_paper(request, paper_id, content)
+    sentences, source = read_paper(request, paper_id, text)
     log.info(
         "Paper %d: getting the file took %.1f s, reading it %.1f s (%s, %d sentences)",
         *(paper_id, fetched - start, monotonic() - fetched, source.kind, len(sentences)),
@@ -229,32 +227,31 @@ def _reply(paper: Paper) -> ProfileReply:
 
 
 def read_paper(
-    request: Request, paper_id: int, content: bytes | None = None
+    request: Request, paper_id: int, text: FileText | None = None
 ) -> tuple[list[Sentence], Source]:
     """Read the full text of a paper. Without one, or if it is a scan, the abstract has to do.
 
-    content is the file, if we have just downloaded it.
+    text is what the file says, if we have just downloaded it.
     """
     with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)
         abstract, file_hash = paper.abstract, paper.file_hash
-        is_found = paper.is_file_found
-    if content is None and file_hash:
-        content = _get_file(request, paper_id, file_hash, is_found)
+    if text is None and file_hash:
+        full_text: FullText = request.app.state.full_text
+        text = full_text.read(person_of(request), paper_id)
     kind = "pdf"
     is_partial = False
     sentences: list[Sentence] = []
-    if content and is_pdf(content):
-        file = read_pdf(content, MOST_PAGES)
-        sentences = split_paper(clean(file.pages))
-        is_partial = file.is_partial
-    elif content:
+    if text and text.is_pdf:
+        sentences = split_paper(clean(text.pages))
+        is_partial = text.is_partial
+    elif text:
         kind = "text"
-        sentences = read_manuscript(content)
+        sentences = read_manuscript(text.pages[0].encode())
     if not sentences and abstract:
         kind = "abstract"
         is_partial = False
-        sentences = [Sentence(text, None, "abstract") for text in split_text(abstract)]
+        sentences = [Sentence(one, None, "abstract") for one in split_text(abstract)]
     if not sentences:
         raise refuse(
             409, "no_text", "Episteme has no text of this paper to read. Add its PDF first."
@@ -262,21 +259,6 @@ def read_paper(
     chosen = find_sentences(sentences)
     is_partial = is_partial or len(chosen) < len(sentences)
     return chosen, Source(kind=kind, file_hash=file_hash, is_partial=is_partial)
-
-
-def _get_file(request: Request, paper_id: int, file_hash: str, is_found: bool) -> bytes | None:
-    person = person_of(request)
-    full_text: FullText = request.app.state.full_text
-    try:
-        content = person.shelf.read(file_hash)
-    except SourceError as error:
-        if not is_found:
-            raise explain(error) from error
-        content = None
-    # A free copy need not be in Drive. The person may have said no to that, or deleted it there.
-    if content is None and is_found and person.drive:
-        content = full_text.fetch_again(person, paper_id)
-    return content
 
 
 def _ask(

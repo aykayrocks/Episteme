@@ -2,15 +2,20 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { DOWN, Icon } from './Icon.tsx'
 import { useLibrary } from './library.ts'
 import { choose, useChoices, type View } from './libraryChoices.ts'
-import { belongs, findView, LISTS, READING_LISTS } from './libraryViews.ts'
+import { belongs, findView, LISTS, OTHER_LISTS, READING_LISTS } from './libraryViews.ts'
 import { NewListForm } from './NewListForm.tsx'
 
 /** The lists of My papers, for the sidebar. `onChosen` lets a phone close the sidebar. */
 export function Shelves({ onChosen }: { onChosen?: () => void }) {
-  const { papers, collections, problem } = useLibrary()
+  const { papers, collections, savedComparisons, problem } = useLibrary()
   const view = findView(useChoices().view, collections)
   const [isUnfolded, setIsUnfolded] = useState(READING_LISTS.some((one) => one.view === view))
   if (!papers || problem) return null
+
+  const count = (one: View) =>
+    one === 'comparisons'
+      ? savedComparisons.length
+      : papers.filter((paper) => belongs(paper, one)).length
 
   const button = (one: View, name: string) => (
     <button
@@ -22,7 +27,7 @@ export function Shelves({ onChosen }: { onChosen?: () => void }) {
         onChosen?.()
       }}
     >
-      {name} {one !== 'gaps' && <span>{papers.filter((paper) => belongs(paper, one)).length}</span>}
+      {name} {one !== 'gaps' && <span>{count(one)}</span>}
     </button>
   )
   const shelf = (one: View, name: string) => <li key={one}>{button(one, name)}</li>
@@ -48,7 +53,7 @@ export function Shelves({ onChosen }: { onChosen?: () => void }) {
           )}
         </li>
         {LISTS.map((one) => shelf(one.view, one.name))}
-        {shelf('gaps', 'Saved gaps')}
+        {OTHER_LISTS.map((one) => shelf(one.view, one.name))}
       </ul>
       <h2 id="lists">Your lists</h2>
       {collections.length > 0 && (

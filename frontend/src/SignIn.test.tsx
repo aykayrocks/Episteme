@@ -8,13 +8,12 @@ import { goToSignIn, leaveForGoogle, noteSearch, takeSearch } from './signIn.ts'
 import { SignInPage } from './SignInPage.tsx'
 import { EMPTY_FORM } from './searchForm.ts'
 
-const OUT = { is_online: true, is_signed_in: false, name: '', email: '', has_drive: false, contact: '', tries_left: 0 }
+const OUT = { is_online: true, is_signed_in: false, name: '', email: '', contact: '', tries_left: 0 }
 const ANN = {
   is_online: true,
   is_signed_in: true,
   name: 'Ann',
   email: 'ann@example.com',
-  has_drive: true,
   contact: 'help@episteme.example',
   tries_left: 0,
 }
@@ -40,7 +39,7 @@ beforeEach(async () => {
       return Promise.resolve(
         isFailing
           ? Response.json({ detail: { code: 'x', message: 'It did not work.' } }, { status: 500 })
-          : Response.json({ is_google_done: true }),
+          : new Response(null, { status: 204 }),
       )
     }
     if (method === 'PUT') {
@@ -83,6 +82,7 @@ test('says goodbye after the account is deleted', async () => {
   render(<SignInPage news="deleted" />)
   expect(screen.getByRole('status').textContent).toContain('is deleted')
   expect(screen.queryByText(/where you left them/)).toBeNull()
+  expect(screen.getByRole('link', { name: 'Remove it there' })).toBeTruthy()
 })
 
 test('the last search is kept once', () => {
@@ -109,15 +109,12 @@ test('on a laptop there is nothing about accounts', async () => {
   await screen.findByRole('button', { name: 'Add Gemini key' })
 })
 
-test('shows who is signed in and whether Drive is connected', async () => {
-  account = { ...ANN, has_drive: false }
+test('shows who is signed in', async () => {
+  account = ANN
   await loadAccount()
-  render(<SettingsPage news="other-account" />)
+  render(<SettingsPage />)
   expect(screen.getByText('Ann')).toBeTruthy()
   expect(screen.getByText(/They stay locked in this browser/)).toBeTruthy()
-  expect(screen.getByText('Not connected')).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'Connect Google Drive' })).toBeTruthy()
-  expect(screen.getByRole('alert').textContent).toContain('another Google account')
   await screen.findByRole('button', { name: 'Add Gemini key' })
 })
 
@@ -142,20 +139,18 @@ test('asks before it deletes the account, and the safe answer has the focus', as
   expect(sent).toEqual(['DELETE /api/account'])
 })
 
-test('asks about Google Drive and then a Gemini key right after signing in, and only then', async () => {
-  account = { ...ANN, has_drive: false }
+test('asks for a Gemini key right after signing in, and only then', async () => {
+  account = ANN
   await loadAccount()
   render(<Questions />)
   // Somebody who opens Episteme on another day is not asked.
+  await Promise.resolve()
   expect(screen.queryByRole('dialog')).toBeNull()
+  expect(asked).not.toContain('/api/keys/gemini')
   cleanup()
 
   leaveForGoogle()
   render(<Questions />)
-  const link = screen.getByRole('link', { name: 'Connect Google Drive' })
-  expect(link.getAttribute('href')).toContain('to=connect_drive')
-  fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
-
   expect(await screen.findByRole('heading', { name: 'Add your free Gemini key?' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -164,7 +159,7 @@ test('asks about Google Drive and then a Gemini key right after signing in, and 
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-test('asks for a Gemini key alone if Google Drive is connected', async () => {
+test('opens the form for a key', async () => {
   account = ANN
   await loadAccount()
   leaveForGoogle()
@@ -173,7 +168,7 @@ test('asks for a Gemini key alone if Google Drive is connected', async () => {
   expect(screen.getByLabelText('Gemini key')).toBeTruthy()
 })
 
-test('does not ask for a key that is there, or after a trip for Google Drive only', async () => {
+test('does not ask for a key that is there', async () => {
   account = ANN
   await loadAccount()
   hasKey = true
@@ -182,12 +177,4 @@ test('does not ask for a key that is there, or after a trip for Google Drive onl
   await vi.waitFor(() => expect(asked).toContain('/api/keys/gemini'))
   await Promise.resolve()
   expect(screen.queryByRole('dialog')).toBeNull()
-  cleanup()
-
-  hasKey = false
-  asked = []
-  leaveForGoogle('drive')
-  render(<Questions />)
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(asked).toEqual([])
 })

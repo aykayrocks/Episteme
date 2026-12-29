@@ -15,7 +15,7 @@ do we keep their papers, notes, lists, comparisons, reports and gaps apart?
   fails if another file opens a session without it.
 - Two students who keep the same paper each have a row for it. The facts about the paper are then stored
   twice, but the notes, the profile and the PDF of one student can never end up with another.
-- Each user has a folder of their own for PDFs.
+- Each user has a folder of their own for PDFs. The website has none (see 0009).
 - The website uses PostgreSQL, and a laptop keeps its SQLite file. GitHub runs the tests on both.
 
 | Question | We chose | Why not the alternative |

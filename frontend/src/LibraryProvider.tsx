@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import {
   listCollections,
   listComparisonList,
+  listSavedComparisons,
   listSavedPapers,
   Problem,
   type Collection,
   type Paper,
+  type SavedComparison,
 } from './api.ts'
 import { LibraryContext } from './library.ts'
 
@@ -19,15 +21,22 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [papers, setPapers] = useState<Paper[] | null>(null)
   const [listed, setListed] = useState<Paper[] | null>(null)
   const [collections, setCollections] = useState<Collection[]>([])
+  const [savedComparisons, setSavedComparisons] = useState<SavedComparison[]>([])
   const [problem, setProblem] = useState<string | null>(null)
 
   const reload = useCallback(
     () =>
-      Promise.all([listSavedPapers(), listCollections(), listComparisonList()])
-        .then(([newPapers, newCollections, newListed]) => {
+      Promise.all([
+        listSavedPapers(),
+        listCollections(),
+        listComparisonList(),
+        listSavedComparisons(),
+      ])
+        .then(([newPapers, newCollections, newListed, newSaved]) => {
           setPapers(newPapers)
           setCollections(newCollections)
           setListed(newListed)
+          setSavedComparisons(newSaved)
           setProblem(null)
         })
         .catch((error: unknown) =>
@@ -56,8 +65,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     }
     const withLatest = (paper: Paper) =>
       papers ? (known.get(paper.id) ?? { ...paper, ...notKept, full_text: withoutPdf(paper) }) : paper
-    return { papers, listed, collections, problem, reload, withLatest }
-  }, [papers, listed, collections, problem, reload])
+    return { papers, listed, collections, savedComparisons, problem, reload, withLatest }
+  }, [papers, listed, collections, savedComparisons, problem, reload])
 
   return <LibraryContext value={library}>{children}</LibraryContext>
 }

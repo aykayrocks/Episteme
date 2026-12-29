@@ -9,6 +9,7 @@ from sqlalchemy import (
     Dialect,
     ForeignKey,
     Index,
+    LargeBinary,
     String,
     Text,
     TypeDecorator,
@@ -61,9 +62,6 @@ class User(Base):
     code: Mapped[str | None] = mapped_column(String(64), index=True, unique=True)
     name: Mapped[str | None] = mapped_column(Text)
     email: Mapped[str | None] = mapped_column(Text)
-    # What lets Episteme use its own files in the person's Google Drive, locked (see lock.py). None
-    # if they said no.
-    drive_permission: Mapped[str | None] = mapped_column(Text)
     # The free tries of the AI (see tries.py), and whether the person has agreed to their rules.
     tries_used: Mapped[int] = mapped_column(default=0, server_default="0")
     knows_try_rules: Mapped[bool] = mapped_column(default=False, server_default=false())
@@ -99,17 +97,36 @@ class Setting(Owned, Base):
     value: Mapped[str] = mapped_column(Text)
 
 
-class DriveFile(Owned, Base):
-    """Where one file is in its owner's Google Drive. Only the website has these rows."""
+class KeptText(Owned, Base):
+    """What one PDF says. Only the website has these, because it keeps no PDFs (files.py)."""
 
-    __tablename__ = "drive_files"
-    __table_args__ = (UniqueConstraint("owner_id", "file_hash", name="uq_drive_files_file_hash"),)
+    __tablename__ = "kept_texts"
+    __table_args__ = (UniqueConstraint("owner_id", "file_hash", name="uq_kept_texts_file_hash"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # The same fingerprint as in Paper.
     file_hash: Mapped[str] = mapped_column(String(64))
-    # Google's own number for the file.
-    drive_id: Mapped[str] = mapped_column(String(200))
+    # The rest is the same as in FileText.
+    is_pdf: Mapped[bool]
+    pages: Mapped[list[str]] = mapped_column(JSON)
+    page_count: Mapped[int]
+    is_partial: Mapped[bool]
+
+
+class UploadPiece(Owned, Base):
+    """A part of a large PDF on its way to the website. See upload_pieces.py."""
+
+    __tablename__ = "upload_pieces"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "ticket", "number", name="uq_upload_pieces_number"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # A random text that the page made up for this one file.
+    ticket: Mapped[str] = mapped_column(String(64))
+    number: Mapped[int]
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+    sent_at: Mapped[datetime] = mapped_column(default=now)
 
 
 class CollectionPaper(Base):
@@ -165,8 +182,8 @@ class Paper(Owned, Base):
     # left out. None means that we have not asked yet.
     publication: Mapped[dict[str, str] | None] = mapped_column(JSON(none_as_null=True))
 
-    # The PDF or text of the paper, if we have it, stored under its fingerprint (SHA-256). Only a
-    # PDF has a name.
+    # The fingerprint (SHA-256) of the PDF or text of the paper. files.py keeps what belongs to it.
+    # Only a PDF has a name.
     file_hash: Mapped[str | None] = mapped_column(String(64))
     file_name: Mapped[str | None] = mapped_column(Text)
     # True if Episteme downloaded the PDF, and False if the user uploaded it.
@@ -291,6 +308,9 @@ class Comparison(Owned, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     result: Mapped[dict[str, Any]] = mapped_column(JSON)
     made_at: Mapped[datetime] = mapped_column(default=now)
+    # Both are None if the user did not save it. Then it is only in the History.
+    saved_name: Mapped[str | None] = mapped_column(String(100))
+    saved_at: Mapped[datetime | None]
 
 
 class SavedSearch(Owned, Base):

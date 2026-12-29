@@ -3,33 +3,29 @@ import { loadAccount, useAccount } from './account.ts'
 import { isKeySaved } from './api.ts'
 import { KeyForm } from './KeyForm.tsx'
 import { answerSearchKey, useNeedsSearchKey } from './searchKey.ts'
-import { driveAddress, forgetTrip, leaveForGoogle, readTrip } from './signIn.ts'
+import { forgetTrip, isBackFromGoogle } from './signIn.ts'
 
 /**
- * What Episteme asks by itself, one thing at a time: right after signing in for Google Drive and a
- * Gemini key, and for an OpenAlex key when the free searches of the day are used up.
+ * What Episteme asks by itself, one thing at a time: for a Gemini key right after signing in, and for
+ * an OpenAlex key when the free searches of the day are used up.
  */
 export function Questions() {
-  const { is_signed_in, has_drive } = useAccount()
-  const [trip] = useState(readTrip)
-  const [wantsDrive, setWantsDrive] = useState(trip !== null)
+  const { is_signed_in } = useAccount()
+  const [isBack] = useState(isBackFromGoogle)
   const [needsGemini, setNeedsGemini] = useState(false)
   const needsSearchKey = useNeedsSearchKey()
 
   useEffect(() => {
     if (!is_signed_in) return
     forgetTrip()
-    if (trip !== 'sign_in') return
+    if (!isBack) return
     // If we cannot tell, we do not ask.
     isKeySaved('gemini').then(
       (isSaved) => setNeedsGemini(!isSaved),
       () => undefined,
     )
-  }, [is_signed_in, trip])
+  }, [is_signed_in, isBack])
 
-  if (wantsDrive && is_signed_in && !has_drive) {
-    return <DriveQuestion key="drive" onClose={() => setWantsDrive(false)} />
-  }
   if (needsGemini && is_signed_in) {
     return <GeminiQuestion key="gemini" onClose={() => setNeedsGemini(false)} />
   }
@@ -48,30 +44,6 @@ export function Questions() {
     )
   }
   return null
-}
-
-/** Google's page has a box for Drive that is easy to miss. So ask again. */
-function DriveQuestion({ onClose }: { onClose: () => void }) {
-  return (
-    <Question name="Google Drive" onClose={onClose}>
-      <h2 className="handwritten">Connect your Google Drive?</h2>
-      <p>
-        You are signed in, but your Google Drive is not connected. Episteme needs it to keep your PDFs.
-        Everything else works without it.
-      </p>
-      <p>
-        On Google’s next page, <strong>tick the box for Google Drive</strong>. Episteme can open only the
-        files that you pick, and the ones it puts there itself.
-      </p>
-      <a className="button primary" href={driveAddress()} onClick={() => leaveForGoogle()}>
-        Connect Google Drive
-      </a>
-      <button type="button" onClick={onClose}>
-        Not now
-      </button>
-      <p className="facts">You can also do this later in Settings.</p>
-    </Question>
-  )
 }
 
 /** The form is long, because of Google's rules. So first a short question, then the form. */

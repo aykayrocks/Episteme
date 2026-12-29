@@ -1,6 +1,7 @@
 """Shared set-up. pytest gives these to any test that names them as an argument."""
 
 import os
+import shutil
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from uuid import uuid4
@@ -39,12 +40,20 @@ def database_path(tmp_path: Path, on_a_laptop: None) -> Path:
     return tmp_path / "test.db"
 
 
+@pytest.fixture(scope="session")
+def new_database(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """An empty database, made once. On Windows, making one for each test takes minutes."""
+    path = tmp_path_factory.mktemp("new") / "new.db"
+    upgrade_database(create_database_engine(path))
+    return path
+
+
 @pytest.fixture
-def engine(tmp_path: Path) -> Iterator[Engine]:
+def engine(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[Engine]:
     if not ONLINE_DATABASE:
-        engine = create_database_engine(tmp_path / "test.db")
-        upgrade_database(engine)
-        yield engine
+        new_database: Path = request.getfixturevalue("new_database")
+        shutil.copyfile(new_database, tmp_path / "test.db")
+        yield create_database_engine(tmp_path / "test.db")
         return
     # Each test gets a part of the PostgreSQL database for itself.
     address = make_url(ONLINE_DATABASE).set(drivername="postgresql+psycopg")

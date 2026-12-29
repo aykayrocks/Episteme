@@ -51,10 +51,13 @@ export function PrivacyPage() {
 
       <h3>Your PDFs</h3>
       <p>
-        They stay in your own Google Drive. Episteme can open only the files that you pick and the ones
-        it puts there itself, never the rest of your Drive. It keeps the permission for that locked. To
-        read a PDF it takes a copy for a moment, and does not keep it. It uses your files only to show
-        them to you and to answer what you ask about them.
+        Episteme reads a PDF that you add, and keeps its text in your library. It does not keep the file.
+        It uses the text only to show it to you and to answer what you ask about it. When you remove the
+        paper from Episteme, its text is deleted.
+      </p>
+      <p>
+        A PDF larger than 4 MB arrives in pieces, which are deleted as soon as Episteme has read it. If your
+        connection breaks halfway, the pieces go when somebody next adds a large PDF, after an hour at the earliest.
       </p>
 
       <h3>Your keys</h3>
@@ -70,7 +73,7 @@ export function PrivacyPage() {
           internet address, but not your name. If you added an OpenAlex key, Episteme asks for you.
         </Other>
         <Other name="Google">
-          Signing in and Google Drive. When you ask the AI, Gemini gets the text of the paper and your
+          Signing in. When you ask the AI, Gemini gets the text of the paper and your
           question. With a free key, and with the free tries, Google may use them to improve its
           products, and people at Google may read them.
         </Other>
@@ -97,9 +100,12 @@ export function PrivacyPage() {
       <h3>Deleting everything</h3>
       <p>
         Press “Delete my account” in <a href="#settings">Settings</a>. Your account and everything in it is
-        then deleted at once, and Episteme gives back its permission for your Drive. The files in your Drive
-        stay, because they are yours. The database can go back up to 6 hours after a mistake, so a last copy
-        is gone after that.
+        then deleted at once. The database can go back up to 6 hours after a mistake, so a last copy
+        is gone after that. Google may still list Episteme among{' '}
+        <a href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer">
+          your connected apps
+        </a>
+        , where you can remove it.
       </p>
 
       <h3>Which papers you may add</h3>

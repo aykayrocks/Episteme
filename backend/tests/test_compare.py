@@ -73,6 +73,40 @@ def test_counts_papers_and_shows_the_quotes(
     assert client.get("/api/comparisons").json() == []
 
 
+def test_saves_a_comparison_under_a_name(
+    client: TestClient, engine: Engine, google: FakeGemini
+) -> None:
+    ids = [add_paper(engine, "Sleep", "ANOVA"), add_paper(engine, "Memory", "ANOVA")]
+    google.written = written(("ANOVA", [(1, "ANOVA"), (2, "ANOVA")]))
+    first, second = (
+        client.post("/api/comparisons", json={"paper_ids": ids}).json()["id"] for _ in range(2)
+    )
+    assert client.get("/api/comparisons/saved").json() == []
+
+    saved = client.put(f"/api/comparisons/{second}/saved", json={"name": " Thesis "}).json()
+    client.put(f"/api/comparisons/{first}/saved", json={"name": "Other"})
+    assert (saved["name"], saved["titles"]) == ("Thesis", ["Sleep", "Memory"])
+    # Another name does not move it to the top.
+    renamed = client.put(f"/api/comparisons/{second}/saved", json={"name": "Chapter 2"}).json()
+    assert renamed == saved | {"name": "Chapter 2"}
+    assert [one["id"] for one in client.get("/api/comparisons/saved").json()] == [first, second]
+    names = {one["id"]: one["saved_name"] for one in client.get("/api/comparisons").json()}
+    assert names == {first: "Other", second: "Chapter 2"}
+
+    # It stays in the History, without its name.
+    assert client.delete(f"/api/comparisons/{second}/saved").status_code == 204
+    assert [one["id"] for one in client.get("/api/comparisons/saved").json()] == [first]
+    assert [one["saved_name"] for one in client.get("/api/comparisons").json()] == [None, "Other"]
+
+    client.delete(f"/api/comparisons/{first}")
+    assert client.get("/api/comparisons/saved").json() == []
+
+
+def test_refuses_to_save_without_a_name_or_a_comparison(client: TestClient) -> None:
+    assert client.put("/api/comparisons/1/saved", json={"name": " "}).status_code == 422
+    assert client.put("/api/comparisons/1/saved", json={"name": "Thesis"}).status_code == 404
+
+
 def test_needs_profiles_and_two_papers(
     client: TestClient, engine: Engine, google: FakeGemini
 ) -> None:

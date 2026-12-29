@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { AddPdfButton } from './AddPdfButton.tsx'
 import { AnswerText } from './AnswerText.tsx'
 import {
+  addPdf,
   addToComparison,
   askQuestion,
   forgetMethod,
@@ -26,7 +27,6 @@ import { MorePapers } from './MorePapers.tsx'
 import { YourNotes } from './Notes.tsx'
 import { PaperCard } from './PaperCard.tsx'
 import { PART_TITLES } from './profileParts.ts'
-import { givePdfTo, type ChosenPdf } from './pdfs.ts'
 import { scholarLink } from './scholar.ts'
 import { unsavedNotes } from './unsavedNotes.ts'
 
@@ -50,7 +50,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
   // Before a first free try, there are rules to read instead.
   const [needsKey, setNeedsKey] = useState<{ retry: () => void; isRules?: boolean } | null>(null)
   // A PDF that looks like another paper. The user decides whether it goes to this one.
-  const [doubtful, setDoubtful] = useState<ChosenPdf | null>(null)
+  const [doubtful, setDoubtful] = useState<File | null>(null)
   // Goes up when the user removes the paper, to start again with an empty page.
   const [removals, setRemovals] = useState(0)
 
@@ -106,10 +106,10 @@ export function PaperPage({ paperId }: { paperId: number }) {
     return worked
   }
 
-  function givePdf(pdf: ChosenPdf, isSure = false) {
+  function givePdf(pdf: File, isSure = false) {
     const work = async () => {
       try {
-        await givePdfTo(paperId, pdf, isSure)
+        await addPdf(paperId, pdf, isSure)
       } catch (error) {
         if (error instanceof Problem && error.code === 'unsure') setDoubtful(pdf)
         throw error
@@ -279,7 +279,7 @@ type MakeProps = {
   paper: Paper
   isOutdated: boolean
   onMake: () => void
-  onChoosePdf: (pdf: ChosenPdf) => void
+  onChoosePdf: (pdf: File) => void
 }
 
 /** Says what goes to Google before anything is sent. */
@@ -342,7 +342,7 @@ function WhyNoPdf({ paper }: { paper: Paper }) {
     : 'Episteme knows no free copy of this paper online.'
 }
 
-type HowToProps = { paper: Paper; onChoose: (pdf: ChosenPdf) => void }
+type HowToProps = { paper: Paper; onChoose: (pdf: File) => void }
 
 function HowToAddPdf({ paper, onChoose }: HowToProps) {
   const { is_online } = useAccount()
@@ -355,7 +355,7 @@ function HowToAddPdf({ paper, onChoose }: HowToProps) {
         </li>
         <li>
           {is_online
-            ? 'Add the file here. It goes into your own Google Drive. Google’s AI gets its text only when you ask about the paper.'
+            ? 'Add the file here. Episteme keeps its text in your library, and not the file. Google’s AI gets the text only when you ask about the paper.'
             : 'Add the file here. It stays on this computer until you ask Google’s AI about the paper.'}
           <div className="row actions">
             <AddPdfButton name="Add the PDF" onChoose={onChoose} />
@@ -383,7 +383,7 @@ type PartsProps = {
   profile: Profile
   questions: Question[]
   onRemake: () => void
-  onChoosePdf: (pdf: ChosenPdf) => void
+  onChoosePdf: (pdf: File) => void
 }
 
 function ProfileParts({ paper: given, profile, questions, onRemake, onChoosePdf }: PartsProps) {
