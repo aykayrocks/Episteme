@@ -529,7 +529,7 @@ def test_the_website_needs_all_its_settings(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("EPISTEME_CONTACT", "help@episteme.example")
     monkeypatch.setenv("EPISTEME_GOOGLE_ID", "id")
     monkeypatch.setenv("EPISTEME_GOOGLE_SECRET", "do-not-show")
-    monkeypatch.setenv("EPISTEME_GOOGLE_KEY", "picker-key")
+    monkeypatch.setenv("EPISTEME_GOOGLE_KEY", "picker-key\n")
     with pytest.raises(ValueError, match="EPISTEME_LOCK"):
         read_website()
     monkeypatch.setenv("EPISTEME_LOCK", "too-short")
@@ -539,6 +539,7 @@ def test_the_website_needs_all_its_settings(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("EPISTEME_LOCK", Fernet.generate_key().decode())
     website = read_website()
     assert website and website.address == ADDRESS
+    assert website.picker_key == "picker-key"
 
 
 def test_the_website_does_not_start_without_its_database(monkeypatch: pytest.MonkeyPatch) -> None:
