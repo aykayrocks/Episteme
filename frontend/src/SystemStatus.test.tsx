@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { SystemStatus } from './SystemStatus.tsx'
 
@@ -15,13 +15,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('says it is checking, then shows that everything works', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(200, healthy)))
+test('says nothing when everything works', async () => {
+  const fetchStub = vi.fn().mockResolvedValue(reply(200, healthy))
+  vi.stubGlobal('fetch', fetchStub)
 
   render(<SystemStatus />)
 
-  expect(screen.getByText('Checking…')).toBeTruthy()
-  expect(await screen.findByText('Episteme is running.')).toBeTruthy()
+  expect(screen.getByRole('status').textContent).toBe('')
+  await act(() => Promise.resolve())
+  expect(fetchStub).toHaveBeenCalledOnce()
+  expect(screen.getByRole('status').textContent).toBe('')
+  expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Open-source licences' })).toBeTruthy()
 })
 
 test('explains a database problem', async () => {
@@ -54,5 +59,7 @@ test('recovers when the user checks again', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
 
-  expect(await screen.findByText('Episteme is running.')).toBeTruthy()
+  expect(screen.getByText('Checking…')).toBeTruthy()
+  await waitFor(() => expect(screen.getByRole('status').textContent).toBe(''))
+  expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull()
 })

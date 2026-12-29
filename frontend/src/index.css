@@ -492,14 +492,6 @@ button:disabled {
   margin-top: 1rem;
 }
 
-.examples {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--quiet);
-}
-
 .link {
   color: var(--accent);
   background: none;
@@ -724,7 +716,7 @@ footer button {
   padding: 0.2rem 0.6rem;
 }
 
-footer > a {
+footer > a:first-of-type {
   margin-left: auto;
 }
 
@@ -797,10 +789,6 @@ blockquote footer {
 
 .suggestion:is(:hover, :focus-visible):not(:disabled) {
   text-decoration: underline;
-}
-
-.good {
-  color: light-dark(#17693a, #7ddba0);
 }
 
 .problem {

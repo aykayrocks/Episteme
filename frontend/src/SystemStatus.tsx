@@ -5,7 +5,7 @@ import { fetchHealth, type Health } from './health.ts'
 /** Everything the page can be doing. Exactly one of these is true at any moment. */
 type State = { step: 'checking' } | { step: 'answered'; health: Health } | { step: 'unreachable' }
 
-/** The foot of every page: says whether the backend works. */
+/** The foot of every page. It says something about the backend only when that does not work. */
 export function SystemStatus() {
   const [state, setState] = useState<State>({ step: 'checking' })
   const { is_online } = useAccount()
@@ -30,14 +30,20 @@ export function SystemStatus() {
     setAttempt(attempt + 1)
   }
 
+  // The first check is silent. A check that the user asked for is not.
+  const isAskedFor = attempt > 1 && state.step === 'checking'
+  const isWrong = state.step === 'unreachable' || (state.step === 'answered' && state.health.status === 'unhealthy')
+
   return (
     <footer>
       <div role="status" aria-label="System status">
-        <StatusMessage state={state} isOnline={is_online} />
+        {(isAskedFor || isWrong) && <StatusMessage state={state} isOnline={is_online} />}
       </div>
-      <button type="button" onClick={checkAgain} disabled={state.step === 'checking'}>
-        Check again
-      </button>
+      {(isAskedFor || isWrong) && (
+        <button type="button" onClick={checkAgain} disabled={isAskedFor}>
+          Check again
+        </button>
+      )}
       {is_online && <a href="#privacy">Privacy</a>}
       <a href="#licences">Open-source licences</a>
     </footer>
@@ -57,14 +63,10 @@ function StatusMessage({ state, isOnline }: { state: State; isOnline: boolean })
     )
   }
 
-  if (state.health.status === 'unhealthy') {
-    return (
-      <p className="problem">
-        Episteme is running, but it cannot open its database, where your papers are.{' '}
-        {isOnline ? 'Try again in a few minutes.' : 'The window that Episteme runs in shows the reason.'}
-      </p>
-    )
-  }
-
-  return <p className="good">Episteme is running.</p>
+  return (
+    <p className="problem">
+      Episteme is running, but it cannot open its database, where your papers are.{' '}
+      {isOnline ? 'Try again in a few minutes.' : 'The window that Episteme runs in shows the reason.'}
+    </p>
+  )
 }

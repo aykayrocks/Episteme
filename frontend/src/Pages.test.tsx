@@ -86,3 +86,21 @@ test('has the same four pages at the top and in the sidebar', () => {
     expect(menu.getByRole('link', { current: 'page' }).textContent).toBe('Gaps')
   }
 })
+
+test('keeps the sidebar closed until the user opens it, then keeps it open on the next page', async () => {
+  vi.stubGlobal('scrollTo', vi.fn())
+  vi.stubGlobal('fetch', () => Promise.resolve(Response.json([])))
+  render(<App />)
+  const menu = screen.getByRole('button', { name: 'Menu' })
+  expect(menu.getAttribute('aria-expanded')).toBe('false')
+
+  fireEvent.click(menu)
+  expect(menu.getAttribute('aria-expanded')).toBe('true')
+
+  window.location.hash = '#compare'
+  await waitFor(() => expect(document.title).toBe('Compare papers · Episteme'))
+  expect(menu.getAttribute('aria-expanded')).toBe('true')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close the sidebar' }))
+  expect(menu.getAttribute('aria-expanded')).toBe('false')
+})

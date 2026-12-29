@@ -14,8 +14,8 @@ those papers did, and how a whole topic changes over the years.
 
 **Home** explains what Episteme does and has a search box. A search leads to the first of three steps:
 **Question**, **Compare** and **Gaps**. **My papers** has what you keep, with your lists as tiles at
-the top. All four are at the top of every page and in the sidebar. On a phone they are only in the sidebar,
-which **Menu** opens. The sidebar also has **Settings**, where you change your keys and choose a light or dark look. A paper opens in a panel at
+the top. All four are at the top of every page and in the sidebar. On a phone they are only in the sidebar.
+The sidebar is closed until you press **Menu**. The sidebar also has **Settings**, where you change your keys and choose a light or dark look. A paper opens in a panel at
 the side, so you keep your place in the list.
 
 ## How it fits together
@@ -275,7 +275,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/Logo.tsx` | The handwritten name |
 | `frontend/src/Background.tsx` | The slow light behind every page |
 | `frontend/src/SettingsPage.tsx`, `look.ts` | The user's keys, and the light or dark look |
-| `frontend/src/SystemStatus.tsx` | Says at the foot of the page whether the backend works |
+| `frontend/src/SystemStatus.tsx` | Says at the foot of the page when the backend does not work, and links to the licences |
 | `frontend/licences.ts`, `frontend/src/LicencesPage.tsx` | Collect the licences of the code and fonts by other people, and show them |
 | `frontend/src/index.css` | How everything looks, in light and dark |
 | `frontend/src/SearchPage.tsx` | The search on Home, and the Question page with the papers |
