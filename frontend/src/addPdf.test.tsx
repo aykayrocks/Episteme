@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { loadAccount } from './account.ts'
 import { AddPdfButton } from './AddPdfButton.tsx'
@@ -128,7 +128,8 @@ test('on the website, a quote opens the text of its page', async () => {
   Element.prototype.scrollIntoView = scroll
   render(<TextPage paperId={7} page={3} />)
   const section = await screen.findByRole('region', { name: 'Page 3' })
+  // It scrolls just after the text is there.
+  await waitFor(() => expect(document.activeElement).toBe(section))
   expect(scroll.mock.contexts).toEqual([section])
-  expect(document.activeElement).toBe(section)
   expect(screen.getByText(/keeps only the text of a PDF/)).toBeTruthy()
 })
