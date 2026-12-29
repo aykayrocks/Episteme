@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Paper } from './api.ts'
 import { LibraryProvider } from './LibraryProvider.tsx'
+import { Questions } from './Questions.tsx'
 import { SearchPage } from './SearchPage.tsx'
 
 const paper: Paper = {
@@ -301,7 +302,7 @@ test('says when nothing was found', async () => {
   expect(await screen.findByText(/No papers found/)).toBeTruthy()
 })
 
-test('asks for a key when the free searches run out', async () => {
+test('asks for a key when OpenAlex is too busy for people without one', async () => {
   hasKey = false
   const detail = { code: 'limit_reached', message: 'Add your free key to continue.' }
   answers = [Response.json({ detail }, { status: 429 })]
@@ -313,6 +314,28 @@ test('asks for a key when the free searches run out', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await vi.waitFor(() => expect(screen.queryByLabelText('OpenAlex key')).toBeNull())
+})
+
+test('asks for a key in a window when the free searches are used up, and then searches again', async () => {
+  hasKey = false
+  const detail = { code: 'searches_over', message: 'You have used today’s free searches.' }
+  const over = () => Response.json({ detail }, { status: 429 })
+  answers = [over(), over(), Response.json({ found_by: 'words', total: 1, has_more: false, papers: [paper] })]
+  show()
+  render(<Questions />)
+  search('air')
+
+  // Without a key, the page says why there are no papers.
+  fireEvent.click(await screen.findByRole('button', { name: 'Not now' }))
+  expect(await screen.findByText(detail.message)).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  search('air')
+  fireEvent.change(await screen.findByLabelText('OpenAlex key'), { target: { value: 'my-key' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByText(paper.title)).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 test('does not ask for a key that the user already has', async () => {

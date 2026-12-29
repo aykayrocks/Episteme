@@ -80,7 +80,7 @@ export function DriveSetting() {
         </p>
         {!has_drive && (
           <p className="row">
-            <a className="button" href={driveAddress()} onClick={leaveForGoogle}>
+            <a className="button" href={driveAddress()} onClick={() => leaveForGoogle('drive')}>
               Connect Google Drive
             </a>
           </p>

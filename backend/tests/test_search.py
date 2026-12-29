@@ -368,7 +368,10 @@ def test_explains_problems(
     [
         ("my-key", {"reason": "daily_budget"}, "midnight UTC"),
         (None, {"reason": "daily_budget"}, "used today's free searches"),
+        (None, {"error": "not_enough_credits"}, "used today's free searches"),
+        (None, {"message": "Daily credit budget exceeded"}, "used today's free searches"),
         (None, {"message": "Anonymous search is temporarily rate-limited"}, "in a minute"),
+        (None, {"message": "Temporarily limited. A key has more credits"}, "in a minute"),
     ],
 )
 def test_explains_a_used_up_allowance(key: str | None, reply: dict[str, str], words: str) -> None:

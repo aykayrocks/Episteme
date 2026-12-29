@@ -77,6 +77,8 @@ def test_a_used_up_allowance_is_explained(browser: Browser, website: FakeOpenAle
     reply = browser.get(SEARCH)
     assert reply.status_code == 429
     assert "Add a free key" in reply.json()["detail"]["message"]
+    # The page then shows its question about a key.
+    assert reply.json()["detail"]["code"] == "searches_over"
 
 
 def test_a_trend_report_takes_few_rounds(

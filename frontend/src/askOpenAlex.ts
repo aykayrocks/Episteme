@@ -66,7 +66,9 @@ async function ask(address: string, signal?: AbortSignal | null): Promise<Answer
       throw new NoOpenAlex()
     }
     // OpenAlex allows only a few questions a second. A used-up day does not come back by waiting.
-    const canPass = status >= 500 || (status === 429 && !text.includes('daily_budget'))
+    // The backend has the same rule in openalex.py.
+    const isUsedUp = /budget|credits/i.test(text) && !/temporarily/i.test(text)
+    const canPass = status >= 500 || (status === 429 && !isUsedUp)
     if (!canPass || attempt === TRIES) return { address, status, text }
     await new Promise((done) => setTimeout(done, patience.seconds * 1000))
   }

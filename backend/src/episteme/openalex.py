@@ -15,7 +15,7 @@ from urllib.parse import quote, urlencode
 
 import httpx2
 
-from episteme.errors import Busy, KeyRefused, LimitReached, SourceError
+from episteme.errors import Busy, KeyRefused, LimitReached, SearchesOver, SourceError
 from episteme.links import Identifier, clean_doi
 
 BASE_URL = "https://api.openalex.org"
@@ -491,12 +491,14 @@ def _any_of(names: tuple[str, ...]) -> str:
 
 def _refusal(response: httpx2.Response, has_key: bool) -> SourceError:
     """Explain "too many requests", which has two causes: a used-up allowance or a busy website."""
-    if "daily_budget" in response.text:
+    text = response.text.lower()
+    # OpenAlex has several names for the allowance. askOpenAlex.ts has the same rule.
+    if ("budget" in text or "credits" in text) and "temporarily" not in text:
         if has_key:
             return LimitReached(
                 "Today's free OpenAlex allowance is used up. It starts again at midnight UTC."
             )
-        return LimitReached(
+        return SearchesOver(
             "You have used today's free searches. Add a free key to keep searching."
         )
     if has_key:
