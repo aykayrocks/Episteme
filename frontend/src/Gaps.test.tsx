@@ -18,6 +18,7 @@ const item = (name: string, ...paperIds: number[]): SharedItem => ({
 const comparison: Comparison = {
   id: 4,
   made_at: '2026-12-24T10:00:00Z',
+  saved_name: null,
   result: {
     papers: [1, 2, 3, 4].map((id) => ({
       id,

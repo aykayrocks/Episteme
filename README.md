@@ -88,6 +88,9 @@ When you compare papers:
    different and what is missing. A click shows the quotes. It calls something missing only if every
    paper is clear about it. The charts open with a button.
 
+Every finished comparison is in the **History** on the Compare page. **Save this comparison** also keeps
+it under a name of your own, in My papers under Saved comparisons.
+
 A count is only about the papers you picked, never about a whole field.
 
 **Gaps** starts from your newest comparison, and a menu lets you choose another. First come the next
@@ -298,6 +301,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/Overall.tsx`, `sayInWords.ts` | The plain sentences about all the papers |
 | `frontend/src/findGaps.ts`, `countries.ts` | The rules for what counts as a possible gap |
 | `frontend/src/GapsPage.tsx`, `Proof.tsx` | Possible gaps, each with its quotes |
+| `frontend/src/SaveComparison.tsx`, `SavedComparisons.tsx` | Save a comparison under a name, and the saved ones in My papers |
 | `frontend/src/SavedGaps.tsx` | The saved gaps in My papers |
 | `frontend/src/TrendsPage.tsx`, `TrendReportPage.tsx` | Choose a topic, and the report about it |
 | `frontend/src/TrendCharts.tsx`, `TrendEvidence.tsx` | The charts of a report, and the papers behind them |

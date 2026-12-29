@@ -50,7 +50,7 @@ beforeEach(() => {
       return Promise.resolve(Response.json({ saved: hasKey }))
     }
     // Nothing is saved in these tests.
-    if (address === '/api/papers' || address === '/api/collections') {
+    if (['/api/papers', '/api/collections', '/api/comparisons/saved'].includes(address)) {
       return Promise.resolve(Response.json([]))
     }
     if (address === '/api/comparison-list') return Promise.resolve(Response.json(listed))

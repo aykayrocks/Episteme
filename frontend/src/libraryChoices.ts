@@ -9,6 +9,7 @@ export type View =
   | 'finished'
   | 'pdfs'
   | 'methods'
+  | 'comparisons'
   | 'gaps'
   | number
 

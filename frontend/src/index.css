@@ -2569,6 +2569,13 @@ main ul.history li {
   line-height: 1.65;
 }
 
+.comparison-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.6rem;
+}
+
 .comparison details.choices {
   margin: 0 0 1.25rem;
 }

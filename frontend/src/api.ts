@@ -114,6 +114,8 @@ export type SharedItem = {
 export type Comparison = {
   id: number
   made_at: string
+  // null means that the user did not save it.
+  saved_name: string | null
   result: {
     papers: {
       id: number
@@ -213,6 +215,9 @@ export type Gap = {
   kind: 'papers' | 'authors'
   proof: { paper_id: number; title: string; quotes: Quote[] }[]
 }
+
+/** A saved comparison, as in the backend's SavedReply class. */
+export type SavedComparison = { id: number; name: string; saved_at: string; titles: string[] }
 
 export type SavedGap = Gap & { id: number }
 
@@ -428,6 +433,17 @@ export const comparePapers = (paperIds: number[]) =>
 
 export const deleteComparison = (id: number) =>
   ask<null>(`/api/comparisons/${id}`, { method: 'DELETE' })
+
+/** The last saved first. */
+export const listSavedComparisons = () => ask<SavedComparison[]>('/api/comparisons/saved')
+
+/** Saving it again changes only its name. */
+export const saveComparison = (id: number, name: string) =>
+  ask<SavedComparison>(`/api/comparisons/${id}/saved`, withJson('PUT', { name }))
+
+/** It stays in the History. */
+export const forgetComparison = (id: number) =>
+  ask<null>(`/api/comparisons/${id}/saved`, { method: 'DELETE' })
 
 /** The newest first. */
 export const listGaps = () => ask<SavedGap[]>('/api/gaps')
