@@ -90,3 +90,9 @@ test('puts no ticket on a quick request', async () => {
   await listComparisonList()
   expect(tickets).toEqual([null])
 })
+
+test('goes on looking when the browser has sent the request twice', async () => {
+  direct = () => Promise.resolve(new Response(null, { status: 202, headers: { 'Episteme-Reply': 'waiting' } }))
+  looks = [() => state('waiting', null, 202), () => state('done', { id: 4 }, 201)]
+  await expect(comparePapers([1, 2])).resolves.toEqual({ id: 4 })
+})

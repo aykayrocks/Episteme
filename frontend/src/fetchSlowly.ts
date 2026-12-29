@@ -32,11 +32,16 @@ export async function fetchSlowly(address: string, options: RequestInit = {}): P
   let isOver = false
   let isLost = false
 
-  const direct = fetch(address, { ...options, headers, signal: connection.signal }).catch(() => {
-    isLost = true
-    // Only the other way can bring the reply now.
-    return new Promise<never>(() => undefined)
-  })
+  const direct = fetch(address, { ...options, headers, signal: connection.signal })
+    .catch(() => null)
+    .then((reply) => {
+      // "waiting" means that the browser sent the request twice, because the connection broke. The
+      // website is still working on the first one.
+      if (reply && reply.headers.get('Episteme-Reply') !== 'waiting') return reply
+      isLost = true
+      // Only the other way can bring the reply now.
+      return new Promise<never>(() => undefined)
+    })
 
   async function look(): Promise<Response> {
     const end = Date.now() + waiting.atMost * 1000
