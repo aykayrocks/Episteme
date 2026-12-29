@@ -145,6 +145,8 @@ export function ComparePage() {
       if (code !== 'key_missing') {
         setProblem(stoppedAt ? `${explain(error)} It stopped at “${stoppedAt}”.` : explain(error))
       }
+      // Some profiles may be finished although their reply did not get here.
+      await reload()
     }
     setProgress('')
   }

@@ -1,5 +1,6 @@
 import { readAccount } from './account.ts'
 import { fetchWithOpenAlex, NoOpenAlex } from './askOpenAlex.ts'
+import { fetchSlowly, TooSlow } from './fetchSlowly.ts'
 import { askForSearchKey } from './searchKey.ts'
 import { neededSources } from './sources.ts'
 import { goToSignIn } from './signIn.ts'
@@ -9,8 +10,11 @@ export const LARGEST_PDF = 50 * 1024 * 1024
 export const TOO_LARGE = 'This PDF is larger than 50 MB, which is the limit.'
 const stopped = () =>
   readAccount().is_online
-    ? 'Episteme does not answer. Check your internet connection, and try again.'
+    ? 'Your browser lost the connection to Episteme. Try again in a minute.'
     : 'Episteme has stopped. Start it again, then try once more.'
+
+const TOO_SLOW =
+  'Google’s AI is very busy, and this took too long. Try again in a few minutes.'
 
 const NO_OPENALEX =
   'Your browser could not reach OpenAlex, where the papers come from. Check your internet connection, or turn off your ad blocker for this page.'
@@ -372,14 +376,14 @@ export function correctPdf(paperId: number, text: string): Promise<UploadReply> 
 export const getProfile = (paperId: number) => ask<ProfileReply>(`/api/papers/${paperId}/profile`)
 
 export const makeProfile = (paperId: number) =>
-  ask<ProfileReply>(`/api/papers/${paperId}/profile`, { method: 'POST' })
+  ask<ProfileReply>(`/api/papers/${paperId}/profile`, { method: 'POST' }, fetchSlowly)
 
 /** Make a profile for a comparison. It does not put the paper in My papers. */
 export const makeUnsavedProfile = (paperId: number) =>
-  ask<ProfileReply>(`/api/papers/${paperId}/profile?save=false`, { method: 'POST' })
+  ask<ProfileReply>(`/api/papers/${paperId}/profile?save=false`, { method: 'POST' }, fetchSlowly)
 
 export const askQuestion = (paperId: number, text: string) =>
-  ask<ProfileReply>(`/api/papers/${paperId}/questions`, withJson('POST', { text }))
+  ask<ProfileReply>(`/api/papers/${paperId}/questions`, withJson('POST', { text }), fetchSlowly)
 
 export const forgetQuestion = (paperId: number, text: string) =>
   ask<ProfileReply>(`/api/papers/${paperId}/questions?${new URLSearchParams({ text })}`, {
@@ -420,7 +424,7 @@ export const listComparisons = () => ask<Comparison[]>('/api/comparisons')
 
 /** Every paper needs a profile first. */
 export const comparePapers = (paperIds: number[]) =>
-  ask<Comparison>('/api/comparisons', withJson('POST', { paper_ids: paperIds }))
+  ask<Comparison>('/api/comparisons', withJson('POST', { paper_ids: paperIds }), fetchSlowly)
 
 export const deleteComparison = (id: number) =>
   ask<null>(`/api/comparisons/${id}`, { method: 'DELETE' })
@@ -440,6 +444,7 @@ export const makeTrendReport = (words: string, field: string, years: number) =>
   ask<TrendReport>(
     '/api/trends',
     withJson('POST', { words, field: field ? Number(field) : null, years }),
+    fetchSlowly,
   )
 
 export const deleteTrendReport = (id: number) => ask<null>(`/api/trends/${id}`, { method: 'DELETE' })
@@ -504,12 +509,18 @@ function withJson(method: string, body: unknown): RequestInit {
   }
 }
 
-async function ask<Reply>(address: string, options?: RequestInit): Promise<Reply> {
+/** Pass fetchSlowly as send for everything that waits for the AI. */
+async function ask<Reply>(
+  address: string,
+  options?: RequestInit,
+  send?: typeof fetchSlowly,
+): Promise<Reply> {
   let response: Response
   try {
-    response = await fetchWithOpenAlex(address, options)
+    response = await fetchWithOpenAlex(address, options, send)
   } catch (error) {
     if (error instanceof NoOpenAlex) throw new Problem('unreachable', NO_OPENALEX)
+    if (error instanceof TooSlow) throw new Problem('too_slow', TOO_SLOW)
     throw new Problem('unreachable', stopped())
   }
   // 204 means that it worked and there is nothing to send back.
@@ -523,7 +534,9 @@ async function ask<Reply>(address: string, options?: RequestInit): Promise<Reply
     // Only the website says this. Whatever the user wanted to save, they have to sign in first.
     if (body.detail.code === 'sign_in') goToSignIn()
     // With a key of their own, the user gets what they asked for after all.
-    if (body.detail.code === 'searches_over' && (await askForSearchKey())) return ask(address, options)
+    if (body.detail.code === 'searches_over' && (await askForSearchKey())) {
+      return ask(address, options, send)
+    }
     throw new Problem(body.detail.code, body.detail.message)
   }
   if (response.status === 502) {

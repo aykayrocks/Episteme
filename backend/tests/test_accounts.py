@@ -296,6 +296,7 @@ def test_a_visitor_can_search_and_tick_but_nothing_else(
                 ("paper_id", "note_id", "collection_id", "comparison_id", "gap_id", "report_id"), 1
             ),
             service="gemini",
+            ticket="x",
         )
         for method in set(methods) - {"get"}:
             reply = browser.request(method, address, json={})

@@ -328,3 +328,18 @@ class SavedGap(Owned, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     content: Mapped[dict[str, Any]] = mapped_column(JSON)
     saved_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class SlowReply(Owned, Base):
+    """The reply to a request that took long. Only the website has these. See slow_replies.py."""
+
+    __tablename__ = "slow_replies"
+    __table_args__ = (UniqueConstraint("owner_id", "ticket", name="uq_slow_replies_ticket"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # A random text that the page made up for this one request.
+    ticket: Mapped[str] = mapped_column(String(64))
+    started_at: Mapped[datetime] = mapped_column(default=now)
+    # Both are None while we are still working on it.
+    status: Mapped[int | None]
+    body: Mapped[str | None] = mapped_column(Text)
