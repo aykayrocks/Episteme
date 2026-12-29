@@ -39,7 +39,3 @@ file on their device anyway.
 - The website cannot show the PDF. For figures and tables, the student opens their own copy.
 - Papers from the days with Google Drive keep their answers and quotes. For something new, Episteme
   downloads a free copy again, or asks the student to add their PDF again.
-
-The table `drive_files` and the column `drive_permission` are still in the database, unused. The next
-version should delete them. This one could not, because the old website reads them until the new one has
-taken its place.

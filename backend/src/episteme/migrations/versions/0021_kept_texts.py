@@ -1,7 +1,7 @@
 """Keep the text of PDFs on the website, and the pieces of a large one while it arrives.
 
-The table drive_files and the column users.drive_permission are of no use any more. A later version
-has to delete them, because the old website still reads them while this one is being built.
+The table drive_files and the column users.drive_permission are of no use any more. 0022 deletes
+them, because the old website still read them while this version was being built.
 """
 
 import sqlalchemy as sa
