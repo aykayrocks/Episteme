@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAccount } from './account.ts'
 import { deleteAccount, Problem, signOut } from './api.ts'
-import { driveAddress, startAgain } from './signIn.ts'
+import { driveAddress, leaveForGoogle, startAgain } from './signIn.ts'
 
 /** Who is signed in, or the way to do so. */
 export function AccountSetting({ news }: { news?: string }) {
@@ -80,7 +80,7 @@ export function DriveSetting() {
         </p>
         {!has_drive && (
           <p className="row">
-            <a className="button" href={driveAddress()}>
+            <a className="button" href={driveAddress()} onClick={leaveForGoogle}>
               Connect Google Drive
             </a>
           </p>
