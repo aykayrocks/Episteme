@@ -11,14 +11,14 @@ from itertools import accumulate
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from sqlalchemy import select
 
 from episteme.answers import Quote
 from episteme.compare_list import MOST_PAPERS
 from episteme.errors import SourceError, explain, refuse
 from episteme.gemini import Gemini
-from episteme.models import Comparison, Paper
+from episteme.models import Comparison, Paper, now
 from episteme.pdf import letters
 from episteme.people import person_of
 from episteme.profile import Profile, read_paper
@@ -140,7 +140,22 @@ class ComparisonReply(BaseModel):
 
     id: int
     made_at: datetime
+    # None means that the user did not save it.
+    saved_name: str | None
     result: Result
+
+
+class SavedReply(BaseModel):
+    """A saved comparison, with only what a list of them needs."""
+
+    id: int
+    name: str
+    saved_at: datetime
+    titles: list[str]
+
+
+class NameForm(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
 class NewComparison(BaseModel):
@@ -157,6 +172,40 @@ def list_comparisons(request: Request) -> list[ComparisonReply]:
             for paper in reply.result.papers:
                 paper.has_pdf = paper.id in with_pdf
         return replies
+
+
+@router.get("/saved")
+def list_saved(request: Request) -> list[SavedReply]:
+    """List the comparisons that the user saved, the last saved first."""
+    with person_of(request).session() as session:
+        found = session.scalars(
+            select(Comparison)
+            .where(Comparison.saved_at.is_not(None))
+            .order_by(Comparison.saved_at.desc(), Comparison.id.desc())
+        )
+        return [_reply_saved(one) for one in found]
+
+
+@router.put("/{comparison_id}/saved")
+def save_comparison(comparison_id: int, form: NameForm, request: Request) -> SavedReply:
+    """Save a comparison under a name. If it is saved already, this only changes the name."""
+    with person_of(request).session() as session:
+        comparison = session.get(Comparison, comparison_id)
+        if comparison is None:
+            raise refuse(404, "not_found", "This comparison no longer exists.")
+        comparison.saved_name = form.name
+        comparison.saved_at = comparison.saved_at or now()
+        session.commit()
+        return _reply_saved(comparison)
+
+
+@router.delete("/{comparison_id}/saved", status_code=204)
+def forget_comparison(comparison_id: int, request: Request) -> None:
+    """Take a comparison out of the saved ones. It stays in the History."""
+    with person_of(request).session() as session:
+        if comparison := session.get(Comparison, comparison_id):
+            comparison.saved_name = comparison.saved_at = None
+            session.commit()
 
 
 @router.post("", status_code=201)
@@ -214,6 +263,17 @@ def delete_comparison(comparison_id: int, request: Request) -> None:
             session.delete(comparison)
             # Some papers may have stayed only because of this comparison.
             remove_unused_papers(session, shelf)
+
+
+def _reply_saved(comparison: Comparison) -> SavedReply:
+    return SavedReply.model_validate(
+        {
+            "id": comparison.id,
+            "name": comparison.saved_name,
+            "saved_at": comparison.saved_at,
+            "titles": [paper["title"] for paper in comparison.result["papers"]],
+        }
+    )
 
 
 def count(topic: str, drafts: list[DraftItem], profiles: list[Profile]) -> list[Item]:

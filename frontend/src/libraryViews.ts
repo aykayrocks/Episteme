@@ -8,10 +8,15 @@ export const READING_LISTS: { view: 'to_read' | 'reading' | 'finished'; name: st
   { view: 'finished', name: 'Finished' },
 ]
 
-/** The other lists that everyone has. "Saved gaps" is not here, because it holds no papers. */
+/** The other lists that everyone has. The two below are not here, because they hold no papers. */
 export const LISTS: { view: View; name: string }[] = [
   { view: 'pdfs', name: 'Your PDFs' },
   { view: 'methods', name: 'Saved methodologies' },
+]
+
+export const OTHER_LISTS: { view: 'comparisons' | 'gaps'; name: string }[] = [
+  { view: 'comparisons', name: 'Saved comparisons' },
+  { view: 'gaps', name: 'Saved gaps' },
 ]
 
 export function belongs(paper: Paper, view: View): boolean {
@@ -21,7 +26,7 @@ export function belongs(paper: Paper, view: View): boolean {
   }
   if (view === 'pdfs') return paper.full_text === 'yours'
   if (view === 'methods') return paper.saved_method !== null
-  if (view === 'gaps') return false
+  if (view === 'comparisons' || view === 'gaps') return false
   return paper.collection_ids.includes(view)
 }
 
@@ -33,7 +38,6 @@ export function findView(view: View, collections: Collection[]): View {
 
 /** What a list is called. All papers together need no name. */
 export function nameView(view: View, collections: Collection[]): string | undefined {
-  if (view === 'gaps') return 'Saved gaps'
   if (typeof view === 'number') return collections.find((one) => one.id === view)?.name
-  return [...READING_LISTS, ...LISTS].find((one) => one.view === view)?.name
+  return [...READING_LISTS, ...LISTS, ...OTHER_LISTS].find((one) => one.view === view)?.name
 }

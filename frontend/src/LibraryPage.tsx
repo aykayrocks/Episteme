@@ -16,6 +16,7 @@ import {
 } from './libraryChoices.ts'
 import { belongs, findView, nameView, READING_LISTS } from './libraryViews.ts'
 import { PaperCard } from './PaperCard.tsx'
+import { SavedComparisons } from './SavedComparisons.tsx'
 import { SavedGaps } from './SavedGaps.tsx'
 
 export function LibraryPage() {
@@ -199,7 +200,7 @@ export function LibraryPage() {
           <h2>All papers</h2>
         </>
       )}
-      {view === 'gaps' ? <SavedGaps /> : shelf}
+      {view === 'gaps' ? <SavedGaps /> : view === 'comparisons' ? <SavedComparisons /> : shelf}
     </>
   )
 }

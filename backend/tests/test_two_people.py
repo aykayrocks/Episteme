@@ -23,6 +23,7 @@ from episteme.models import (
     SlowReply,
     TrendReport,
     User,
+    now,
 )
 from episteme.people import Person
 
@@ -59,7 +60,11 @@ def fill(client: TestClient, engine: Engine, owner: int) -> dict[str, int]:
     pdf = send(client, make_pdf("Draft"), "draft.pdf").json()["paper"]["id"]
     with Person(owner, engine, Path("unused")).session() as session:
         report = TrendReport(words="sleep", field=None, years=10, result={})
-        comparison = Comparison(result={"papers": [], "topics": {}, "model": "x"})
+        comparison = Comparison(
+            result={"papers": [], "topics": {}, "model": "x"},
+            saved_name="My secret comparison",
+            saved_at=now(),
+        )
         session.add_all([report, comparison, DriveFile(file_hash="abc", drive_id="secret")])
         session.add(SlowReply(ticket="abc", status=200, body="My secret reply"))
         session.commit()
@@ -89,6 +94,7 @@ def test_every_list_shows_only_your_own(
         "/api/collections",
         "/api/comparison-list",
         "/api/comparisons",
+        "/api/comparisons/saved",
         "/api/gaps",
         "/api/trends",
     ):
@@ -113,6 +119,7 @@ def test_no_address_reaches_what_belongs_to_another(
         "/api/papers/{paper_id}/questions": {"text": "What is it about?"},
         "/api/uploads/{paper_id}/paper": {"text": "Another title"},
         "/api/collections/{collection_id}": {"name": "Ben was here"},
+        "/api/comparisons/{comparison_id}/saved": {"name": "Ben was here"},
     }
     tried = 0
     app: Any = ann.app

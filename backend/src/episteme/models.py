@@ -291,6 +291,9 @@ class Comparison(Owned, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     result: Mapped[dict[str, Any]] = mapped_column(JSON)
     made_at: Mapped[datetime] = mapped_column(default=now)
+    # Both are None if the user did not save it. Then it is only in the History.
+    saved_name: Mapped[str | None] = mapped_column(String(100))
+    saved_at: Mapped[datetime | None]
 
 
 class SavedSearch(Owned, Base):

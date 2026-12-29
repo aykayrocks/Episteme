@@ -1,4 +1,4 @@
-import type { Collection, Comparison, Gap, Paper, ProfileReply, SavedGap, SearchReply } from '../src/api.ts'
+import type { Collection, Comparison, Gap, Paper, ProfileReply, SavedComparison, SavedGap, SearchReply } from '../src/api.ts'
 import { loadTexts, loadTrends, samples, type SamplePaper } from './samples.ts'
 
 // Stands in for the Python backend. It answers the same requests, from recorded samples, and keeps
@@ -65,11 +65,18 @@ export function createBackend() {
   const papers = new Map(samples.papers.map((paper) => [paper.id, paper]))
   const usages = new Map<number, Usage>()
   let collections: Collection[] = []
-  let comparisons: Comparison[] = [samples.comparison]
+  let comparisons: Comparison[] = [{ ...samples.comparison, saved_name: null }]
+  // When each saved comparison was saved.
+  const savedAt = new Map<number, string>()
   let gaps: SavedGap[] = []
   let hasTrends = true
   // Later numbers must not meet the ID of a recorded comparison.
   let clock = samples.comparison.id
+
+  function describeSaved({ id, saved_name, result }: Comparison): SavedComparison {
+    const titles = result.papers.map((paper) => paper.title)
+    return { id, name: saved_name ?? '', saved_at: savedAt.get(id) ?? '', titles }
+  }
 
   function usageOf(id: number): Usage {
     if (!papers.has(id)) throw new Refusal(404, 'not_found', 'The demo does not have this paper.')
@@ -320,9 +327,28 @@ export function createBackend() {
     'GET /api/comparisons': () => comparisons,
     'POST /api/comparisons': ({ body }) => {
       const result = compareSome(body.paper_ids as number[])
-      const comparison = { id: ++clock, made_at: new Date().toISOString(), result }
+      const made_at = new Date().toISOString()
+      const comparison = { id: ++clock, made_at, saved_name: null, result }
       comparisons = [comparison, ...comparisons]
       return comparison
+    },
+    'GET /api/comparisons/saved': () =>
+      comparisons
+        .filter((one) => one.saved_name !== null)
+        .map(describeSaved)
+        .toSorted((a, b) => Date.parse(b.saved_at) - Date.parse(a.saved_at)),
+    'PUT /api/comparisons/:id/saved': ({ ids: [id], body }) => {
+      const saved_name = String(body.name)
+      comparisons = comparisons.map((one) => (one.id === id ? { ...one, saved_name } : one))
+      const saved = comparisons.find((one) => one.id === id)
+      if (!saved) throw new Refusal(404, 'not_found', 'This comparison no longer exists.')
+      if (!savedAt.has(id)) savedAt.set(id, new Date().toISOString())
+      return describeSaved(saved)
+    },
+    'DELETE /api/comparisons/:id/saved': ({ ids: [id] }) => {
+      comparisons = comparisons.map((one) => (one.id === id ? { ...one, saved_name: null } : one))
+      savedAt.delete(id)
+      return null
     },
     'DELETE /api/comparisons/:id': ({ ids: [id] }) => {
       comparisons = comparisons.filter((one) => one.id !== id)

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { deleteComparison, listComparisons, Problem, type Comparison } from './api.ts'
 import { dayOf, nameOf } from './comparisonName.ts'
 import { focusNextTo } from './focusNextTo.ts'
+import { useLibrary } from './library.ts'
 
 /** The Compare page shows this many. The others are on the page with the full history. */
 const NEWEST = 5
@@ -10,7 +11,6 @@ const explain = (error: unknown) =>
   error instanceof Problem ? error.message : 'Something went wrong.'
 
 const madeAt = ({ made_at }: Comparison) => Date.parse(made_at)
-const titleOf = ({ result }: Comparison) => result.papers[0].title
 const newestFirst = (a: Comparison, b: Comparison) => madeAt(b) - madeAt(a)
 
 const ORDERS = {
@@ -20,7 +20,7 @@ const ORDERS = {
     name: 'Most papers',
     compare: (a, b) => b.result.papers.length - a.result.papers.length || newestFirst(a, b),
   },
-  title: { name: 'Title', compare: (a, b) => titleOf(a).localeCompare(titleOf(b)) },
+  title: { name: 'Title', compare: (a, b) => nameOf(a).localeCompare(nameOf(b)) },
 } satisfies Record<string, { name: string; compare: (a: Comparison, b: Comparison) => number }>
 type Order = keyof typeof ORDERS
 
@@ -84,6 +84,7 @@ export function HistoryPage() {
 }
 
 function useHistory() {
+  const { reload } = useLibrary()
   // null means that we do not know yet.
   const [comparisons, setComparisons] = useState<Comparison[] | null>(null)
   const [problem, setProblem] = useState('')
@@ -98,13 +99,17 @@ function useHistory() {
     }
   }, [])
 
-  function remove(id: number, card: Element | null) {
-    if (!window.confirm('Delete this comparison? The papers and their profiles stay.')) return
+  function remove({ id, saved_name }: Comparison, card: Element | null) {
+    const question = saved_name
+      ? `Delete “${saved_name}”? It also leaves your Saved comparisons. The papers and their profiles stay.`
+      : 'Delete this comparison? The papers and their profiles stay.'
+    if (!window.confirm(question)) return
     setProblem('')
     deleteComparison(id)
       .then(() => {
         focusNextTo(card, 'a')
         setComparisons((all) => all?.filter((one) => one.id !== id) ?? null)
+        if (saved_name) void reload()
       })
       .catch((error: unknown) => setProblem(explain(error)))
   }
@@ -114,7 +119,7 @@ function useHistory() {
 
 type CardsProps = {
   comparisons: Comparison[]
-  onRemove: (id: number, card: Element | null) => void
+  onRemove: (comparison: Comparison, card: Element | null) => void
 }
 
 function Cards({ comparisons, onRemove }: CardsProps) {
@@ -128,11 +133,12 @@ function Cards({ comparisons, onRemove }: CardsProps) {
             <a href={`#comparison/${comparison.id}`}>{name}</a>
             <p className="row facts">
               <span>{dayOf(comparison)}</span>
+              {comparison.saved_name && <span>Saved</span>}
               <button
                 type="button"
                 className="link"
                 aria-label={`Delete: ${name}`}
-                onClick={(event) => onRemove(comparison.id, event.currentTarget.closest('li'))}
+                onClick={(event) => onRemove(comparison, event.currentTarget.closest('li'))}
               >
                 Delete
               </button>

@@ -4,9 +4,12 @@ import { getProfile, type Answer, type Comparison, type Paper, type Profile } fr
 import { CitedPapersPage } from './CitedPapersPage.tsx'
 import { ComparePage } from './ComparePage.tsx'
 import { ComparisonPage } from './ComparisonPage.tsx'
+import { choose } from './libraryChoices.ts'
 import { History, HistoryPage } from './History.tsx'
+import { LibraryPage } from './LibraryPage.tsx'
 import { LibraryProvider } from './LibraryProvider.tsx'
 import { PART_TITLES } from './profileParts.ts'
+import { Shelves } from './Shelves.tsx'
 import { SideBySide } from './SideBySide.tsx'
 
 function makePaper(id: number, title: string, change: Partial<Paper> = {}): Paper {
@@ -44,6 +47,7 @@ const quote = { text: 'We used ANOVA.', page: 3, section: 'methods' }
 const comparison: Comparison = {
   id: 4,
   made_at: '2026-12-24T10:00:00Z',
+  saved_name: null,
   result: {
     papers: [
       { id: 1, title: 'Sleep', source: 'pdf', field_ids: [27, 28], has_pdf: true },
@@ -123,6 +127,25 @@ beforeEach(() => {
     if (address.startsWith('/api/comparison-list')) return Promise.resolve(Response.json(papers))
     if (address === '/api/papers/1/references') {
       return Promise.resolve(Response.json([makePaper(9, 'An older study', { is_listed: false })]))
+    }
+    if (address === '/api/comparisons/saved') {
+      const saved = made.filter((one) => one.saved_name !== null)
+      return Promise.resolve(
+        Response.json(
+          saved.map(({ id, saved_name, result }) => ({
+            id,
+            name: saved_name,
+            saved_at: '2026-12-29T10:00:00Z',
+            titles: result.papers.map((paper) => paper.title),
+          })),
+        ),
+      )
+    }
+    const kept = Number(address.match(/^\/api\/comparisons\/(\d+)\/saved$/)?.[1])
+    if (kept) {
+      const saved_name = method === 'PUT' ? JSON.parse(String(options?.body)).name : null
+      made = made.map((one) => (one.id === kept ? { ...one, saved_name } : one))
+      return Promise.resolve(Response.json(null))
     }
     if (address === '/api/comparisons') {
       return Promise.resolve(Response.json(method === 'POST' ? comparison : made))
@@ -369,7 +392,7 @@ function makeHistory(titles: string[]): Comparison[] {
       title: at === 0 ? title : `Other ${at}`,
     }))
     const made_at = `2026-12-0${index + 1}T10:00:00Z`
-    return { id: index + 1, made_at, result: { ...comparison.result, papers } }
+    return { id: index + 1, made_at, saved_name: null, result: { ...comparison.result, papers } }
   })
 }
 const shownHistory = () =>
@@ -421,5 +444,70 @@ test('sorts the full history, and deletes from it only after a question', async 
   await waitFor(() => expect(shownHistory()).toEqual([birds, cats]))
   expect(sent).toEqual(['DELETE /api/comparisons/2'])
   expect(document.activeElement).toBe(screen.getByRole('link', { name: birds }))
+  confirm.mockRestore()
+})
+
+const openSaveBox = async (button: string) => {
+  fireEvent.click(await screen.findByRole('button', { name: button }))
+  return within(screen.getByRole('dialog'))
+}
+
+test('saves a comparison under a name, changes the name and takes it out again', async () => {
+  show(<ComparisonPage id={4} />)
+  let box = await openSaveBox('Save this comparison')
+  fireEvent.click(box.getByRole('button', { name: 'Save' }))
+  expect(box.getByRole('alert').textContent).toBe('Type a name first.')
+  expect(sent).toEqual([])
+  fireEvent.change(box.getByLabelText('Name'), { target: { value: ' Thesis ' } })
+  fireEvent.click(box.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByRole('heading', { name: 'Thesis' })).toBeTruthy()
+  expect(sent).toEqual(['PUT /api/comparisons/4/saved {"name":"Thesis"}'])
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+  box = await openSaveBox('Saved')
+  expect(box.getByLabelText<HTMLInputElement>('Name').value).toBe('Thesis')
+  fireEvent.change(box.getByLabelText('Name'), { target: { value: 'Chapter 2' } })
+  fireEvent.click(box.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByRole('heading', { name: 'Chapter 2' })).toBeTruthy()
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+  box = await openSaveBox('Saved')
+  fireEvent.click(box.getByRole('button', { name: 'Remove from Saved comparisons' }))
+  expect(await screen.findByRole('button', { name: 'Save this comparison' })).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Chapter 2' })).toBeNull()
+  expect(made).toHaveLength(1)
+})
+
+test('lists the saved comparisons in My papers', async () => {
+  made = makeHistory(['Birds', 'Ants', 'Cats']).map((one) =>
+    one.id === 3 ? one : { ...one, saved_name: `Name ${one.id}` },
+  )
+  show(
+    <>
+      <Shelves />
+      <LibraryPage />
+    </>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Saved comparisons 2' }))
+  const link = screen.getByRole('link', { name: 'Name 2' })
+  expect(link.getAttribute('href')).toBe('#comparison/2')
+  expect(screen.getByText('3 papers: Ants; Other 1; and 1 more')).toBeTruthy()
+
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Remove: Name 2' }))
+  expect(await screen.findByRole('button', { name: 'Saved comparisons 1' })).toBeTruthy()
+  expect(screen.queryByRole('link', { name: 'Name 2' })).toBeNull()
+  expect(made).toHaveLength(3)
+  confirm.mockRestore()
+  choose({ view: 'all' })
+})
+
+test('the History shows the name of a saved comparison, and says what deleting it does', async () => {
+  made = [{ ...comparison, saved_name: 'Thesis' }]
+  show(<History />)
+  expect(await screen.findByRole('link', { name: 'Thesis' })).toBeTruthy()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Delete: Thesis' }))
+  expect(confirm.mock.calls[0][0]).toContain('It also leaves your Saved comparisons.')
   confirm.mockRestore()
 })

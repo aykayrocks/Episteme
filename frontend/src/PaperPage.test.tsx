@@ -70,6 +70,7 @@ beforeEach(() => {
     if (address === '/api/comparison-list') return Promise.resolve(Response.json([]))
     if (address === '/api/papers') return Promise.resolve(Response.json([current.paper]))
     if (address === '/api/collections') return Promise.resolve(Response.json([]))
+    if (address === '/api/comparisons/saved') return Promise.resolve(Response.json([]))
     if (address === '/api/keys/groq') return Promise.resolve(Response.json({ saved: false }))
     if (address === '/api/keys/gemini') {
       hasKey = true
