@@ -1063,7 +1063,7 @@ legend {
   overflow-wrap: anywhere;
 }
 
-/* Home, My papers and Settings, on the left of every page */
+/* The way to every page, on the left */
 .sidebar {
   position: sticky;
   z-index: 4;
@@ -1081,9 +1081,15 @@ legend {
   border-right: 1px solid var(--line);
 }
 
-[data-sidebar='closed'] > .sidebar,
-[data-sidebar='open'] :is(.menu, .top > .brand) {
+[data-sidebar='closed'] > .sidebar {
   display: none;
+}
+
+/* An open sidebar has its own logo and button. On a phone it lies over the page, which must not move. */
+@media not (max-width: 55rem) {
+  [data-sidebar='open'] :is(.menu, .top > .brand) {
+    display: none;
+  }
 }
 
 .sidebar-top {
@@ -1111,6 +1117,12 @@ legend {
 
 .top .logo {
   width: 7.75rem;
+}
+
+.menu {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .icon {
@@ -1235,7 +1247,7 @@ legend {
   font-size: 0.9rem;
 }
 
-/* The top of every page: the three steps. */
+/* The top of every page: the steps. */
 .top {
   display: flex;
   align-items: center;
@@ -1293,48 +1305,16 @@ legend {
     inset: 0;
     background: rgb(0 0 0 / 50%);
   }
-
-  .top > .brand {
-    display: none;
-  }
 }
 
+/* A phone has no room for the steps. They are in the sidebar, which "Menu" opens. */
 @media (max-width: 40rem) {
   .steps {
-    flex: 1;
+    display: none;
   }
 
   .top {
-    gap: 0.5rem;
-  }
-
-  /* "Menu" stands above the steps, which need the whole width. */
-  .top {
-    flex-wrap: wrap;
-  }
-
-  .steps {
-    flex-basis: 100%;
-  }
-
-  /* The longest name gets the most room. */
-  .steps li {
-    flex: 1 1 auto;
-  }
-
-  .steps a {
-    padding: 0.5rem 0.2rem;
-    font-size: 0.85rem;
-  }
-}
-
-@media (max-width: 22rem) {
-  .steps ol {
-    gap: 0.3rem;
-  }
-
-  .steps a {
-    font-size: 0.8rem;
+    margin-bottom: 1.5rem;
   }
 }
 

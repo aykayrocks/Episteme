@@ -18,6 +18,7 @@ import { ComparisonPage } from './ComparisonPage.tsx'
 import { FreePdfPage } from './FreePdfPage.tsx'
 import { GapsPage, GapTabs } from './GapsPage.tsx'
 import { HistoryPage } from './History.tsx'
+import { Icon, MENU } from './Icon.tsx'
 import { useLibrary } from './library.ts'
 import { choose } from './libraryChoices.ts'
 import { LibraryPage } from './LibraryPage.tsx'
@@ -187,7 +188,10 @@ type HeaderProps = {
   onOpen: () => void
 }
 
-/** The steps from a question to a gap, what the user kept, and the way to a closed sidebar. */
+/**
+ * The steps from a question to a gap, what the user kept, and the way to a closed sidebar.
+ * A phone has no room for the steps, so index.css hides them there. The sidebar has them too.
+ */
 function Header({ step, isSidebarOpen, opener, onOpen }: HeaderProps) {
   const picked = useLibrary().listed?.length ?? 0
   return (
@@ -201,6 +205,7 @@ function Header({ step, isSidebarOpen, opener, onOpen }: HeaderProps) {
         aria-controls="sidebar"
         onClick={onOpen}
       >
+        <Icon shape={MENU} />
         Menu
       </button>
       <a className="brand" href="#" aria-label="Episteme, home">
