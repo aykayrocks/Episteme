@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Paper } from './api.ts'
 import { FreeInstead } from './FreeInstead.tsx'
@@ -56,7 +56,9 @@ test('finds similar papers when the user asks, and none twice', async () => {
   expect(await screen.findByText('Closest in meaning to this paper')).toBeTruthy()
   expect(titles()).toEqual(['First', 'Close', 'Closer'])
   // The button is gone, so the focus must not get lost.
-  expect(document.activeElement?.textContent).toBe('Closest in meaning to this paper')
+  await waitFor(() =>
+    expect(document.activeElement?.textContent).toBe('Closest in meaning to this paper'),
+  )
   expect(ask).toHaveBeenCalledOnce()
 })
 
