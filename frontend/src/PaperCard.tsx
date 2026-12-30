@@ -6,6 +6,7 @@ import { useLibrary } from './library.ts'
 import { PaperActions, type OpenPart } from './PaperActions.tsx'
 import { PaperPick } from './PaperPick.tsx'
 import { usePdfAddress } from './pdfAddress.ts'
+import { ReadLabel } from './ReadLabel.tsx'
 import { SaveButton } from './SaveButton.tsx'
 import { nameSources } from './sources.ts'
 import { TagLine } from './Tags.tsx'
@@ -61,6 +62,7 @@ export function PaperCard({ paper: given, isOpen, showsActions = !!isOpen, onRem
         {paper.is_retracted && (
           <p className="problem">Retracted: this paper was withdrawn. Do not rely on it.</p>
         )}
+        <ReadLabel paper={paper} />
         {facts.length > 0 && <p className="facts">{facts.join(' · ')}</p>}
         <p className="facts">
           {paper.cited_by_count !== null && (
@@ -147,6 +149,9 @@ function PaperLinks({ paper, isOpen }: { paper: Paper; isOpen?: boolean }) {
         </>
       )}
       {paper.pdf_url && <PaperLink href={`#free-pdf/${paper.id}`}>Free PDF</PaperLink>}
+      {!paper.pdf_url && paper.free_url && (
+        <PaperLink href={paper.free_url}>Free copy on another website</PaperLink>
+      )}
       {/* In the paper's own window, the title is this link. */}
       {!isOpen && paper.url && <PaperLink href={paper.url}>Link to the paper</PaperLink>}
     </p>

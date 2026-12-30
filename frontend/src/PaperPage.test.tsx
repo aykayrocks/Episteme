@@ -14,6 +14,7 @@ const paper: Paper = {
   abstract: 'We asked students.',
   url: null,
   pdf_url: null,
+  free_url: null,
   cited_by_count: null,
   is_retracted: false,
   file_name: 'sleep.pdf',

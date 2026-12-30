@@ -170,6 +170,8 @@ class Paper(Owned, Base):
     abstract_from: Mapped[str | None] = mapped_column(String(50))
     url: Mapped[str | None] = mapped_column(Text)
     pdf_url: Mapped[str | None] = mapped_column(Text)
+    # A web page with a free copy, whether or not we know a PDF. None also means "not asked yet".
+    free_url: Mapped[str | None] = mapped_column(Text)
     cited_by_count: Mapped[int | None]
     is_retracted: Mapped[bool] = mapped_column(default=False)
     # OpenAlex's numbers for the fields, such as medicine. None means that we have not asked yet.

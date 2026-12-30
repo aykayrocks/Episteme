@@ -20,6 +20,7 @@ import { hasFullText } from './comparisonList.ts'
 import { DownloadButton } from './DownloadButton.tsx'
 import { hasWord } from './words.ts'
 import { loadAccount, readAccount, useAccount } from './account.ts'
+import { FreeInstead } from './FreeInstead.tsx'
 import { TriesLeft, TryRules } from './FreeTry.tsx'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
@@ -138,6 +139,8 @@ export function PaperPage({ paperId }: { paperId: number }) {
   return (
     <>
       <PaperCard paper={paper} isOpen onRemoved={forgetEverything} />
+      {/* Only OpenAlex has papers like it, so it has to know this one. */}
+      {!hasFullText(paper) && paper.cited_by_count !== null && <FreeInstead paper={paper} />}
       {/* Only a paper that OpenAlex knows has a citation count, and only such a paper has a list
           of references. */}
       {paper.cited_by_count !== null && (
@@ -337,8 +340,11 @@ function MakeProfile({ paper, isOutdated, onMake, onChoosePdf }: MakeProps) {
 }
 
 function WhyNoPdf({ paper }: { paper: Paper }) {
-  return paper.full_text === 'refused'
-    ? 'There is a free PDF online, but Episteme could not download it.'
+  if (paper.full_text === 'refused') {
+    return 'There is a free PDF online, but Episteme could not download it.'
+  }
+  return paper.free_url
+    ? 'There is a free copy on another website, but Episteme knows no PDF of it.'
     : 'Episteme knows no free copy of this paper online.'
 }
 
@@ -367,6 +373,13 @@ function HowToAddPdf({ paper, onChoose }: HowToProps) {
 }
 
 function WhereToGetPdf({ paper }: { paper: Paper }) {
+  if (!paper.pdf_url && paper.free_url) {
+    return (
+      <a href={paper.free_url} target="_blank" rel="noreferrer">
+        Look for the PDF on the website with the free copy
+      </a>
+    )
+  }
   return paper.pdf_url ? (
     <a href={`#free-pdf/${paper.id}`} target="_blank" rel="noreferrer">
       Download the free PDF

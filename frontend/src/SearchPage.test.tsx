@@ -15,6 +15,7 @@ const paper: Paper = {
   abstract: 'We measured air.',
   url: 'https://doi.org/10.1/abc',
   pdf_url: null,
+  free_url: null,
   cited_by_count: 1200,
   is_retracted: true,
   file_name: null,
@@ -114,19 +115,104 @@ test('searches again when the user picks an order or a filter', async () => {
   const reply = { found_by: 'words', total: 1, has_more: false, papers: [paper] }
   answers = [Response.json(reply), Response.json(reply), Response.json(reply)]
   show()
-  // Nothing to sort yet, so this waits for the first search.
-  fireEvent.click(screen.getByLabelText('Free PDF'))
-  expect(searches).toEqual([])
   search('air')
+  await screen.findByText('Clean air')
+  fireEvent.click(screen.getByLabelText('Only full free PDFs'))
   await screen.findByText('Clean air')
 
   fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'cited' } })
 
   expect(await screen.findByText(/must be in the title/)).toBeTruthy()
   expect(searches).toEqual([
+    '/api/search?q=air&page=1',
     '/api/search?q=air&page=1&has_pdf=true',
     '/api/search?q=air&page=1&sort=cited&has_pdf=true',
   ])
+})
+
+test('shows the sort bar only when there is something to sort', async () => {
+  answers = [Response.json({ found_by: 'link', total: 1, has_more: false, papers: [paper] })]
+  show()
+  expect(screen.queryByLabelText('Sort by')).toBeNull()
+  search('https://doi.org/10.1/abc')
+  await screen.findByText('Clean air')
+  expect(screen.queryByLabelText('Sort by')).toBeNull()
+})
+
+test('folds the filters behind a button that says how many are in use', () => {
+  show()
+  const button = screen.getByRole('button', { name: 'Filters' })
+  expect(button.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(button)
+  fireEvent.change(screen.getByLabelText('Author'), { target: { value: 'Lee' } })
+  fireEvent.click(box('OpenAlex'))
+
+  const open = screen.getByRole('button', { name: 'Filters (2 in use)' })
+  expect(open.getAttribute('aria-expanded')).toBe('true')
+})
+
+test('narrows the papers to the last years, and back to any year', async () => {
+  const reply = { found_by: 'words', total: 1, has_more: false, papers: [paper] }
+  answers = [1, 2, 3].map(() => Response.json(reply))
+  show()
+  const period = (name: string) => screen.getByRole('button', { name })
+  fireEvent.change(screen.getByLabelText('To year'), { target: { value: '2015' } })
+  search('air')
+  await screen.findByText('Clean air')
+  expect(period('Any year').getAttribute('aria-pressed')).toBe('false')
+
+  fireEvent.click(period('Last 3 years'))
+  await screen.findByText('Clean air')
+  expect(period('Last 3 years').getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(period('Any year'))
+  await screen.findByText('Clean air')
+
+  // The year that the user typed before would leave nothing over.
+  expect(searches).toEqual([
+    '/api/search?q=air&page=1&year_to=2015',
+    `/api/search?q=air&page=1&year_from=${new Date().getFullYear() - 2}`,
+    '/api/search?q=air&page=1',
+  ])
+})
+
+test('keeps the choices in reach when nothing was found', async () => {
+  const reply = { found_by: 'words', total: 1, has_more: false, papers: [paper] }
+  answers = [Response.json(reply), Response.json({ ...reply, total: 0, papers: [] })]
+  show()
+  search('air')
+  await screen.findByText('Clean air')
+  fireEvent.click(screen.getByLabelText('Only full free PDFs'))
+
+  await screen.findByText(/No papers found/)
+  expect(screen.getByLabelText<HTMLInputElement>('Only full free PDFs').checked).toBe(true)
+})
+
+test('says how much of each paper there is to read', async () => {
+  const papers: Paper[] = [
+    { ...paper, id: 1, full_text: 'online', pdf_url: 'https://a.org/1.pdf' },
+    { ...paper, id: 2, full_text: 'none', free_url: 'https://library.edu/2' },
+    { ...paper, id: 3, full_text: 'refused', pdf_url: 'https://a.org/3.pdf' },
+    { ...paper, id: 4 },
+    { ...paper, id: 5, abstract: null },
+  ]
+  answers = [Response.json({ found_by: 'words', total: 5, has_more: false, papers })]
+  const { container } = render(
+    <LibraryProvider>
+      <SearchPage />
+    </LibraryProvider>,
+  )
+  search('air')
+  await screen.findAllByText('Clean air')
+
+  expect([...container.querySelectorAll('.read-label')].map((one) => one.textContent)).toEqual([
+    'Full paper, free',
+    'Free on another website',
+    'Free on another website',
+    'Abstract only',
+    'Title only, no abstract',
+  ])
+  const link = screen.getByRole('link', { name: 'Free copy on another website', hidden: true })
+  expect(link.getAttribute('href')).toBe('https://library.edu/2')
 })
 
 const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name })
@@ -360,13 +446,14 @@ test('opens the paper behind a link', async () => {
 
 test('clears the filters, and keeps the words', async () => {
   const reply = { found_by: 'words', total: 1, has_more: false, papers: [paper] }
-  answers = [Response.json(reply), Response.json(reply)]
+  answers = [1, 2, 3].map(() => Response.json(reply))
   show()
   fireEvent.click(box('arXiv'))
   fireEvent.click(box('OpenAlex'))
   fireEvent.change(screen.getByLabelText('Author'), { target: { value: 'Lee' } })
-  fireEvent.click(screen.getByLabelText('Free PDF'))
   search('air')
+  await screen.findByText('Clean air')
+  fireEvent.click(screen.getByLabelText('Only full free PDFs'))
   await screen.findByText('Clean air')
 
   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
