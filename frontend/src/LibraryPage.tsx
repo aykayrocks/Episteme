@@ -76,7 +76,7 @@ export function LibraryPage() {
             type="search"
             value={words}
             maxLength={200}
-            placeholder="A title, author, tag or word from your notes"
+            placeholder="A title, author, tag or note"
             onChange={(event) => {
               choose({ words: event.target.value })
               // The citations would be made again after every letter.
