@@ -1753,6 +1753,28 @@ main .story {
   display: block;
 }
 
+/* On a phone the bar is one row, so that it covers as little as possible of the papers. */
+@media (max-width: 40rem) {
+  .picked {
+    flex-wrap: nowrap;
+    bottom: 0.75rem;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+  }
+
+  .picked .wide-only {
+    display: none;
+  }
+
+  /* The first paper then stands above the bar. */
+  .search-results .upload {
+    margin-top: 0;
+  }
+
+  .search-results .sort-bar {
+    margin-top: 0.5rem;
+  }
+}
+
 /* My papers: each paper is a card, below the user's lists as tiles */
 .page-title + section > .boards {
   margin-top: 1.75rem;

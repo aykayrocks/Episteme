@@ -11,12 +11,20 @@ export function PickedPapers() {
         <strong>
           {number} {number === 1 ? 'paper' : 'papers'} picked
         </strong>
-        <span className="facts">
-          {number === 1 ? 'Pick at least one more.' : `You can pick up to ${MOST_PAPERS}.`}
-        </span>
+        {number === 1 ? (
+          <span className="facts">Pick at least one more.</span>
+        ) : (
+          <span className="facts wide-only">You can pick up to {MOST_PAPERS}.</span>
+        )}
       </div>
       <a className="button primary" href="#compare">
-        {number === 1 ? 'See your list' : 'Compare these papers'}
+        {number === 1 ? (
+          'See your list'
+        ) : (
+          <>
+            Compare<span className="wide-only"> these papers</span>
+          </>
+        )}
       </a>
     </aside>
   )
