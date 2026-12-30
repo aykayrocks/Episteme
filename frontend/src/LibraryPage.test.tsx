@@ -145,6 +145,7 @@ test('asks before removing a paper with a PDF', async () => {
   press('Remove from My papers')
   expect(screen.getByText('This also deletes Episteme’s copy of your PDF.')).toBeTruthy()
   press('Keep it')
+  expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
   expect(screen.queryByText(/This also deletes/)).toBeNull()
   expect(changes).toEqual([])
 

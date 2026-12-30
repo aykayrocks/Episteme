@@ -79,7 +79,7 @@ export function TrendsPage() {
             value={words}
             onChange={(event) => setWords(event.target.value)}
             maxLength={200}
-            placeholder="Such as sleep and memory"
+            placeholder="Such as sleep"
           />
           <button type="submit" className="primary" disabled={isBusy || !words.trim()}>
             Explore
