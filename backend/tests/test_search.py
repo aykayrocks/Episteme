@@ -340,12 +340,50 @@ def test_refuses_an_unknown_order(client: TestClient, website: FakeOpenAlex) -> 
 
 
 def test_finds_a_free_pdf_in_another_place() -> None:
-    page_only = {"is_oa": True, "pdf_url": None}
+    page = "https://library.edu/1"
+    page_only = {"is_oa": True, "pdf_url": None, "landing_page_url": page}
     not_free = {"is_oa": False, "pdf_url": "https://shop.org/a.pdf"}
     free = {"is_oa": True, "pdf_url": "https://archive.org/a.pdf"}
     work = {"id": "W1", "best_oa_location": page_only, "locations": [not_free, free]}
 
     assert read_work(work).pdf_url == "https://archive.org/a.pdf"
+    assert read_work(work).free_url == page
+
+
+def test_a_page_that_is_not_free_does_not_count() -> None:
+    shop = {"is_oa": False, "pdf_url": None, "landing_page_url": "https://shop.org/a"}
+
+    assert read_work({"id": "W1", "locations": [shop]}).free_url is None
+
+
+def test_lists_similar_papers_with_a_free_pdf(client: TestClient, website: FakeOpenAlex) -> None:
+    free = {"best_oa_location": {"is_oa": True, "pdf_url": "https://a.org/1.pdf"}}
+    page_only = {"best_oa_location": {"is_oa": True, "pdf_url": None}}
+    works = [
+        _work(1, **free),
+        _work(2, **page_only),
+        _work(3, **free, is_retracted=True),
+        _work(4, **free),
+        _work(5, **free),
+    ]
+    _answer_with(website, works)
+    first = client.get("/api/search", params={"q": "sleep"}).json()["papers"][0]
+
+    address = f"/api/papers/{first['id']}/similar"
+    similar = client.get(address).json()
+
+    # Not the paper itself, one without a PDF, or one that was withdrawn.
+    assert [paper["title"] for paper in similar] == ["Paper 4", "Paper 5"]
+    question = website.requests[-1].url.params
+    assert question["search.semantic"].startswith("Paper 1.")
+    assert "open_access.is_oa:true" in question["filter"]
+    # Asking again within a day is free.
+    assert client.get(address).json() == similar
+    assert len(website.requests) == 2
+
+
+def test_nobody_looks_for_papers_like_one_that_is_gone(client: TestClient) -> None:
+    assert client.get("/api/papers/999/similar").status_code == 404
 
 
 @pytest.mark.parametrize(

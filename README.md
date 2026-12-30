@@ -42,6 +42,17 @@ nothing. `sources.ts` has this rule. [Decision 5](docs/decisions/0005-one-search
 that choice. When OpenAlex has no abstract, `europepmc.py` asks [Europe PMC](https://europepmc.org) for
 it. If Europe PMC is slow or down, the search goes on without it.
 
+Right above the papers you choose the order, the years, and whether to see only full free PDFs
+(`SortBar.tsx`). OpenAlex's best match lifts papers with many citations, and those are often old, so
+**Last 3 years** is one click away. Each choice is one search. The other filters stand on
+the left. On a phone they are folded behind a **Filters** button, so that the papers are in sight.
+
+Every paper has a label (`ReadLabel.tsx`). **Full paper, free** means that OpenAlex knows a free PDF,
+which Episteme will try to download. **Free on another website** means that you can read it there, but
+Episteme cannot get a PDF. The others are **Abstract only**, or only a title. On a paper that Episteme
+cannot get in full, `FreeInstead.tsx` offers free ones from the same search, which costs nothing. A
+button finds more, closest in meaning to the paper, and that takes one search.
+
 An uploaded PDF stays on your computer until you ask for a profile. The backend reads its first two
 pages, looks for the paper's ID, and asks OpenAlex about that ID only. A copy of Episteme that runs as a
 website keeps only the text of a PDF. [Decision 9](docs/decisions/0009-only-the-text-of-pdfs.md) says why.
@@ -186,7 +197,7 @@ because it is a script. On a Mac or Linux, type `npm`.
 - **Check your citations.** OpenAlex gives an author's name as one piece of text, so Episteme guesses
   which part is the family name. Some papers also have no volume or page numbers there.
 - **A search by meaning finds at most 50 papers.** The field, the author, the source and the order
-  apply only to those 50. "Free PDF" leaves some out too. OpenAlex is sometimes too busy for this
+  apply only to those 50. "Only full free PDFs" leaves some out too. OpenAlex is sometimes too busy for this
   search. Searching by words usually still works then.
 - **Some papers have no abstract.** Europe PMC fills in some of them, mostly in medicine and biology.
   The filter "Has an abstract" knows only the abstracts in OpenAlex, so it leaves those papers out.

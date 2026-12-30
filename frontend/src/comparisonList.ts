@@ -28,13 +28,17 @@ const SOURCES = {
   none: 'Abstract only: no free copy is known',
 }
 
+const FREE_PAGE = 'Abstract only: the free copy is on another website, without a known PDF'
+
 export function describe(paper: Paper): string {
   const field = paper.field_ids?.[0]
   const facts = [paper.year, field === undefined ? 'Field unknown' : nameField(field)]
   if (!isReadable(paper)) facts.push('Cannot be read yet: no abstract and no PDF')
   else {
     if (paper.has_profile) facts.push('Profile ready')
-    facts.push(SOURCES[paper.full_text])
+    facts.push(
+      paper.full_text === 'none' && paper.free_url ? FREE_PAGE : SOURCES[paper.full_text],
+    )
   }
   if (paper.is_retracted) facts.push('Retracted: do not rely on it')
   return facts.filter(Boolean).join(' · ')

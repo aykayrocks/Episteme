@@ -17,6 +17,7 @@ const air: Paper = {
   abstract: null,
   url: null,
   pdf_url: null,
+  free_url: null,
   cited_by_count: null,
   is_retracted: false,
   file_name: null,
