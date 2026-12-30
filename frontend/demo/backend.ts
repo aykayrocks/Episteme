@@ -110,6 +110,7 @@ export function createBackend() {
     return {
       ...facts,
       ...mine,
+      free_url: null,
       file_name: hasProfile ? samples.profiles[id].file_name : null,
       full_text: hasProfile ? 'found' : facts.pdf_url ? 'online' : 'none',
       is_saved: savedAt !== null,
@@ -260,6 +261,10 @@ export function createBackend() {
       const mine = usageOf(id)
       mine.questions = mine.questions.filter((one) => one !== params.get('text'))
       return showProfile(id)
+    },
+    'GET /api/papers/:id/similar': () => {
+      const message = 'The demo cannot look for similar papers. Episteme finds them in OpenAlex.'
+      throw new Refusal(409, 'not_in_demo', message)
     },
     'GET /api/papers/:id/references': ({ ids: [id] }) => {
       const cited = samples.references[id] ?? []

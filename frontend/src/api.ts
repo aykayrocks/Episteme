@@ -37,6 +37,8 @@ export type Paper = {
   abstract_from: string | null
   url: string | null
   pdf_url: string | null
+  // A web page with a free copy. Often Episteme knows one without knowing a PDF.
+  free_url: string | null
   cited_by_count: number | null
   is_retracted: boolean
   // The main field first. fields.ts has the names. null means that nobody looked it up yet.
@@ -424,6 +426,9 @@ export const forgetMethod = (paperId: number) =>
 export const findMissingFields = () => ask<null>('/api/papers/fields', { method: 'POST' })
 
 export const listReferences = (paperId: number) => ask<Paper[]>(`/api/papers/${paperId}/references`)
+
+/** Papers about the same thing that have a free PDF, the closest first. It takes one search. */
+export const listSimilar = (paperId: number) => ask<Paper[]>(`/api/papers/${paperId}/similar`)
 
 export const listComparisons = () => ask<Comparison[]>('/api/comparisons')
 

@@ -21,12 +21,12 @@ type Props = {
 }
 
 /**
- * The order and the filters. When searching by words they apply to every paper in OpenAlex. When
+ * The filters. SortBar.tsx has the ones that people need most. When searching by words they apply to every paper in OpenAlex. When
  * searching by meaning, some of them apply only to the closest papers.
  */
 export function SearchFilters({ form, onType, onChoose }: Props) {
   // Says so when a folded filter changes the results.
-  const inUse = [form.yearTo, form.kind, form.field, form.hasPdf, form.hasAbstract].filter(Boolean).length
+  const inUse = [form.yearTo, form.kind, form.field, form.hasAbstract].filter(Boolean).length
   return (
     <div className="filters search-filters" role="group" aria-labelledby="filters-title">
       <h2 id="filters-title">Filters</h2>
@@ -38,14 +38,6 @@ export function SearchFilters({ form, onType, onChoose }: Props) {
         Clear filters
       </button>
       <SourceChoice ticked={form.sources} onChoose={(sources) => onChoose({ sources })} />
-      <label>
-        Sort by
-        <select value={form.sort} onChange={(event) => onChoose({ sort: event.target.value })}>
-          <option value="best">Best match</option>
-          <option value="newest">Newest</option>
-          <option value="cited">Most cited</option>
-        </select>
-      </label>
       <label>
         From year
         <input
@@ -98,14 +90,6 @@ export function SearchFilters({ form, onType, onChoose }: Props) {
               </option>
             ))}
           </select>
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={form.hasPdf}
-            onChange={(event) => onChoose({ hasPdf: event.target.checked })}
-          />
-          Free PDF
         </label>
         <label>
           <input

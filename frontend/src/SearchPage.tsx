@@ -13,6 +13,7 @@ import {
 import { MOST_PAPERS } from './comparisonList.ts'
 import { HomeStory } from './HomeStory.tsx'
 import { KeyForm } from './KeyForm.tsx'
+import { rememberResults } from './lastResults.ts'
 import { useLibrary } from './library.ts'
 import { Logo } from './Logo.tsx'
 import { PaperCard } from './PaperCard.tsx'
@@ -21,6 +22,7 @@ import { Screenshot } from './Screenshot.tsx'
 import { SearchFilters } from './SearchFilters.tsx'
 import { noteSearch, takeSearch } from './signIn.ts'
 import { EMPTY_FORM } from './searchForm.ts'
+import { SortBar } from './SortBar.tsx'
 import { UploadedPaper } from './UploadedPaper.tsx'
 import { useKeepFocus } from './useKeepFocus.ts'
 
@@ -67,6 +69,9 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
       .then(setHasKey)
       .catch(() => setHasKey(null))
   }, [isHome])
+
+  // A paper that is locked offers the free ones from the same search.
+  useEffect(() => rememberResults(results?.papers ?? []), [results])
 
   /** Do one thing at a time. If the user starts another, the answer to this one is ignored. */
   async function run<Reply>(
@@ -255,6 +260,8 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
                   </button>
                 )}
               </p>
+
+              <SortBar form={form} onChoose={choose} />
 
               {needsKey && (
                 <KeyForm

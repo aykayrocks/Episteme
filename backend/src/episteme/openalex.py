@@ -72,6 +72,7 @@ class PaperRecord:
     abstract: str | None
     url: str | None
     pdf_url: str | None
+    free_url: str | None  # A web page with a free copy. Often there is one without a known PDF.
     cited_by_count: int | None
     is_retracted: bool
     field_ids: list[int]  # OpenAlex numbers its 26 fields from 11 to 36. The main one is first.
@@ -415,7 +416,7 @@ def read_work(work: dict[str, Any]) -> PaperRecord:
     main_place = work.get("primary_location") or {}
     # The best free place may have only a web page, while another free place has the PDF.
     places = [work.get("best_oa_location"), *(work.get("locations") or [])]
-    free_pdfs = [one["pdf_url"] for one in places if one and one.get("is_oa") and one["pdf_url"]]
+    free = [one for one in places if one and one.get("is_oa")]
     doi = work.get("doi")
     return PaperRecord(
         openalex_id=work["id"].rsplit("/", 1)[-1],
@@ -431,7 +432,8 @@ def read_work(work: dict[str, Any]) -> PaperRecord:
         or main_place.get("raw_source_name"),
         abstract=_read_abstract(work.get("abstract_inverted_index")),
         url=_web_link(main_place.get("landing_page_url")) or _web_link(doi),
-        pdf_url=next(filter(None, map(_web_link, free_pdfs)), None),
+        pdf_url=_first_link(one.get("pdf_url") for one in free),
+        free_url=_first_link(one.get("landing_page_url") for one in free),
         cited_by_count=work.get("cited_by_count"),
         is_retracted=bool(work.get("is_retracted")),
         field_ids=_read_fields(work.get("topics")),
@@ -475,6 +477,10 @@ def plain_text(text: str | None) -> str | None:
 def _web_link(link: str | None) -> str | None:
     """Keep only normal web addresses, so a page never gets a link that runs code."""
     return link if link and re.match(r"https?://", link, re.IGNORECASE) else None
+
+
+def _first_link(links: Iterable[str | None]) -> str | None:
+    return next(filter(None, map(_web_link, links)), None)
 
 
 def _words_only(text: str) -> str:

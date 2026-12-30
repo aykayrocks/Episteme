@@ -38,6 +38,7 @@ from episteme.people import person_of
 KEEP_SEARCHES_FOR = timedelta(days=1)
 # OpenAlex does not go further than its first 10,000 results.
 LAST_PAGE = 10_000 // PAGE_SIZE
+MOST_SIMILAR = 10
 
 ReadingStatus = Literal["to_read", "reading", "finished"]
 
@@ -66,6 +67,7 @@ class PaperReply(BaseModel):
     abstract_from: str | None
     url: str | None
     pdf_url: str | None
+    free_url: str | None
     cited_by_count: int | None
     is_retracted: bool
     field_ids: list[int] | None
@@ -203,6 +205,27 @@ def list_references(paper_id: int, request: Request) -> list[PaperReply]:
             session, shelf, europepmc, name, lambda: openalex.find_references(id_)
         )
         return [PaperReply.model_validate(one) for one in papers]
+
+
+@router.get("/api/papers/{paper_id}/similar")
+def list_similar(paper_id: int, request: Request) -> list[PaperReply]:
+    """List papers about the same thing that have a free PDF, the closest ones first."""
+    openalex: OpenAlex = request.app.state.openalex
+    europepmc: EuropePMC = request.app.state.europepmc
+    shelf = person_of(request).shelf
+    with person_of(request).session() as session:
+        paper = session.get(Paper, paper_id)
+        if paper is None:
+            raise refuse(404, "not_found", "This paper no longer exists. Reload the page.")
+        if paper.openalex_id is None:
+            # Only the user's own PDF says what this paper is about, and that stays here.
+            return []
+        meaning = MeaningRequest(text=f"{paper.title}. {paper.abstract or ''}", is_free=True)
+        _, closest = _search_meaning(session, shelf, europepmc, openalex, meaning)
+        fitting = [
+            one for one in closest if one.id != paper_id and one.pdf_url and not one.is_retracted
+        ]
+        return [PaperReply.model_validate(one) for one in fitting[:MOST_SIMILAR]]
 
 
 @router.post("/api/papers/fields", status_code=204)
