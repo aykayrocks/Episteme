@@ -666,6 +666,12 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+/* The page that a quote led to has a frame, which must not touch its words. */
+.page-text section[tabindex] {
+  margin-inline: -0.75rem;
+  padding-inline: 0.75rem;
+}
+
 .page-text h3 {
   margin-top: 2rem;
   padding-top: 1rem;
@@ -766,6 +772,15 @@ footer button {
 
 footer > a:first-of-type {
   margin-left: auto;
+}
+
+/* A finger needs more room than a mouse. */
+@media (max-width: 55rem) {
+  footer:not(blockquote *) > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
 }
 
 h2 {
@@ -1926,6 +1941,7 @@ main .story {
   padding: 1rem;
   overflow: auto;
   color: var(--text);
+  text-align: left;
   background: var(--surface);
   border: 1px solid var(--edge);
   border-radius: var(--softer);

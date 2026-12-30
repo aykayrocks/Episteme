@@ -49,10 +49,15 @@ export function Popup({ opener, title, onClose, children }: Props) {
     }
   }, [opener])
 
+  // When the box shows something else, the button that did it is gone, and the focus with it.
   useEffect(() => {
-    const first = box.current!.querySelector<HTMLElement>('.pick-row, form input')
-    first?.focus({ preventScroll: true })
+    const popup = box.current!
+    if (popup.contains(document.activeElement)) return
+    const first = '.pick-row, form input, .popup-end button'
+    popup.querySelector<HTMLElement>(first)?.focus({ preventScroll: true })
+  }, [title])
 
+  useEffect(() => {
     function press({ target }: Event) {
       const isInside = [box, opener].some((one) => one.current?.contains(target as Node))
       if (!isInside) close.current(false)
