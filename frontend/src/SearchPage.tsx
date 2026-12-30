@@ -215,7 +215,7 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
                 placeholder={
                   form.by === 'meaning'
                     ? 'Describe it in your own words, or paste a paragraph'
-                    : 'A topic or a paper link'
+                    : 'A topic or paper link'
                 }
               />
               <button type="submit" className="primary" disabled={isBusy || (!isHome && !form.words.trim())}>
