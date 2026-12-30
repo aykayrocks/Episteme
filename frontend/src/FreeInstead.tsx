@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { listSimilar, Problem, type Paper } from './api.ts'
 import { listAuthors } from './authors.ts'
 import { freeFromSearch } from './lastResults.ts'
@@ -13,7 +13,13 @@ export function FreeInstead({ paper }: { paper: Paper }) {
   const [similar, setSimilar] = useState<Paper[] | null>(null)
   const [isBusy, setIsBusy] = useState(false)
   const [problem, setProblem] = useState('')
+  const answer = useRef<HTMLElement>(null)
   useKeepFocus(isBusy)
+
+  // The button that was pressed is gone, so someone with a keyboard goes on at the answer.
+  useEffect(() => {
+    if (similar && document.activeElement === document.body) answer.current?.focus()
+  }, [similar])
 
   function find() {
     setIsBusy(true)
@@ -49,10 +55,16 @@ export function FreeInstead({ paper }: { paper: Paper }) {
       )}
       <div role="status">
         {isBusy && <p>Searching…</p>}
-        {similar?.length === 0 && <p>Episteme found no other free papers like this one.</p>}
+        {similar?.length === 0 && (
+          <p ref={answer as RefObject<HTMLParagraphElement>} tabIndex={-1}>
+            Episteme found no other free papers like this one.
+          </p>
+        )}
         {similar && similar.length > 0 && (
           <>
-            <h3>Closest in meaning to this paper</h3>
+            <h3 ref={answer as RefObject<HTMLHeadingElement>} tabIndex={-1}>
+              Closest in meaning to this paper
+            </h3>
             <PaperNames papers={similar} />
           </>
         )}

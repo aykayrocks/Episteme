@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { SearchForm } from './api.ts'
 import { Explained } from './Explained.tsx'
 import { FIELDS } from './fields.ts'
@@ -25,10 +26,27 @@ type Props = {
  * searching by meaning, some of them apply only to the closest papers.
  */
 export function SearchFilters({ form, onType, onChoose }: Props) {
+  // Where the filters stand above the papers, they are folded, so that the papers are in sight.
+  // index.css shows the button only there.
+  const [isOpen, setIsOpen] = useState(false)
   // Says so when a folded filter changes the results.
   const inUse = [form.yearTo, form.kind, form.field, form.hasAbstract].filter(Boolean).length
+  const hasAllSources = ALL_SOURCES.every((source) => form.sources.includes(source))
+  const allInUse = inUse + [form.yearFrom, form.author, !hasAllSources].filter(Boolean).length
   return (
-    <div className="filters search-filters" role="group" aria-labelledby="filters-title">
+    <div
+      className={`filters search-filters${isOpen ? ' is-open' : ''}`}
+      role="group"
+      aria-labelledby="filters-title"
+    >
+      <button
+        type="button"
+        className="fold-filters"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        Filters{allInUse > 0 && ` (${allInUse} in use)`}
+      </button>
       <h2 id="filters-title">Filters</h2>
       <button
         type="button"

@@ -52,6 +52,8 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
   const [upload, setUpload] = useState<UploadReply | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [busyWith, setBusyWith] = useState<'search' | 'upload' | null>(null)
+  // Only a search has something to sort, also while it runs or when it failed.
+  const [lastAsked, setLastAsked] = useState<'search' | 'upload' | null>(null)
   // null means that we do not know yet.
   const [hasKey, setHasKey] = useState<boolean | null>(null)
   const library = useLibrary()
@@ -84,6 +86,7 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
     if (isHome && !stays) window.location.hash = RESULTS
     const number = ++latest.current
     setBusyWith(kind)
+    setLastAsked(kind)
     setProblem(null)
     try {
       const reply = await work()
@@ -212,7 +215,7 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
                 placeholder={
                   form.by === 'meaning'
                     ? 'Describe it in your own words, or paste a paragraph'
-                    : 'A topic, or a link to a paper'
+                    : 'A topic or a paper link'
                 }
               />
               <button type="submit" className="primary" disabled={isBusy || (!isHome && !form.words.trim())}>
@@ -261,7 +264,9 @@ export function SearchPage({ isHome = false }: { isHome?: boolean }) {
                 )}
               </p>
 
-              <SortBar form={form} onChoose={choose} />
+              {lastAsked === 'search' && hasSource && results?.foundBy !== 'link' && (
+                <SortBar form={form} onChoose={choose} />
+              )}
 
               {needsKey && (
                 <KeyForm

@@ -49,10 +49,14 @@ test('finds similar papers when the user asks, and none twice', async () => {
   vi.stubGlobal('fetch', ask)
   render(<FreeInstead paper={locked} />)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Find similar free papers' }))
+  const button = screen.getByRole('button', { name: 'Find similar free papers' })
+  button.focus()
+  fireEvent.click(button)
 
   expect(await screen.findByText('Closest in meaning to this paper')).toBeTruthy()
   expect(titles()).toEqual(['First', 'Close', 'Closer'])
+  // The button is gone, so the focus must not get lost.
+  expect(document.activeElement?.textContent).toBe('Closest in meaning to this paper')
   expect(ask).toHaveBeenCalledOnce()
 })
 

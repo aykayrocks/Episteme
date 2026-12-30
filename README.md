@@ -44,7 +44,8 @@ it. If Europe PMC is slow or down, the search goes on without it.
 
 Right above the papers you choose the order, the years, and whether to see only full free PDFs
 (`SortBar.tsx`). OpenAlex's best match lifts papers with many citations, and those are often old, so
-**Last 3 years** is one click away. Each choice is one search.
+**Last 3 years** is one click away. Each choice is one search. The other filters stand on
+the left. On a phone they are folded behind a **Filters** button, so that the papers are in sight.
 
 Every paper has a label (`ReadLabel.tsx`). **Full paper, free** means that OpenAlex knows a free PDF,
 which Episteme will try to download. **Free on another website** means that you can read it there, but

@@ -450,8 +450,19 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+/* With less room they stand above the papers, folded behind a button. */
+@media (width < 62rem) {
+  .search-filters:not(.is-open) > :not(.fold-filters) {
+    display: none;
+  }
+}
+
 /* Where there is room, the filters of the search page are a column on the left. */
 @media (min-width: 62rem) {
+  .fold-filters {
+    display: none;
+  }
+
   .search-page {
     display: grid;
     grid-template-columns: 13.5rem minmax(0, 1fr);

@@ -115,19 +115,40 @@ test('searches again when the user picks an order or a filter', async () => {
   const reply = { found_by: 'words', total: 1, has_more: false, papers: [paper] }
   answers = [Response.json(reply), Response.json(reply), Response.json(reply)]
   show()
-  // Nothing to sort yet, so this waits for the first search.
-  fireEvent.click(screen.getByLabelText('Only full free PDFs'))
-  expect(searches).toEqual([])
   search('air')
+  await screen.findByText('Clean air')
+  fireEvent.click(screen.getByLabelText('Only full free PDFs'))
   await screen.findByText('Clean air')
 
   fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'cited' } })
 
   expect(await screen.findByText(/must be in the title/)).toBeTruthy()
   expect(searches).toEqual([
+    '/api/search?q=air&page=1',
     '/api/search?q=air&page=1&has_pdf=true',
     '/api/search?q=air&page=1&sort=cited&has_pdf=true',
   ])
+})
+
+test('shows the sort bar only when there is something to sort', async () => {
+  answers = [Response.json({ found_by: 'link', total: 1, has_more: false, papers: [paper] })]
+  show()
+  expect(screen.queryByLabelText('Sort by')).toBeNull()
+  search('https://doi.org/10.1/abc')
+  await screen.findByText('Clean air')
+  expect(screen.queryByLabelText('Sort by')).toBeNull()
+})
+
+test('folds the filters behind a button that says how many are in use', () => {
+  show()
+  const button = screen.getByRole('button', { name: 'Filters' })
+  expect(button.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(button)
+  fireEvent.change(screen.getByLabelText('Author'), { target: { value: 'Lee' } })
+  fireEvent.click(box('OpenAlex'))
+
+  const open = screen.getByRole('button', { name: 'Filters (2 in use)' })
+  expect(open.getAttribute('aria-expanded')).toBe('true')
 })
 
 test('narrows the papers to the last years, and back to any year', async () => {
@@ -135,11 +156,10 @@ test('narrows the papers to the last years, and back to any year', async () => {
   answers = [1, 2, 3].map(() => Response.json(reply))
   show()
   const period = (name: string) => screen.getByRole('button', { name })
-  expect(period('Any year').getAttribute('aria-pressed')).toBe('true')
   fireEvent.change(screen.getByLabelText('To year'), { target: { value: '2015' } })
-  expect(period('Any year').getAttribute('aria-pressed')).toBe('false')
   search('air')
   await screen.findByText('Clean air')
+  expect(period('Any year').getAttribute('aria-pressed')).toBe('false')
 
   fireEvent.click(period('Last 3 years'))
   await screen.findByText('Clean air')
@@ -156,10 +176,12 @@ test('narrows the papers to the last years, and back to any year', async () => {
 })
 
 test('keeps the choices in reach when nothing was found', async () => {
-  answers = [Response.json({ found_by: 'words', total: 0, has_more: false, papers: [] })]
+  const reply = { found_by: 'words', total: 1, has_more: false, papers: [paper] }
+  answers = [Response.json(reply), Response.json({ ...reply, total: 0, papers: [] })]
   show()
-  fireEvent.click(screen.getByLabelText('Only full free PDFs'))
   search('air')
+  await screen.findByText('Clean air')
+  fireEvent.click(screen.getByLabelText('Only full free PDFs'))
 
   await screen.findByText(/No papers found/)
   expect(screen.getByLabelText<HTMLInputElement>('Only full free PDFs').checked).toBe(true)
@@ -424,13 +446,14 @@ test('opens the paper behind a link', async () => {
 
 test('clears the filters, and keeps the words', async () => {
   const reply = { found_by: 'words', total: 1, has_more: false, papers: [paper] }
-  answers = [Response.json(reply), Response.json(reply)]
+  answers = [1, 2, 3].map(() => Response.json(reply))
   show()
   fireEvent.click(box('arXiv'))
   fireEvent.click(box('OpenAlex'))
   fireEvent.change(screen.getByLabelText('Author'), { target: { value: 'Lee' } })
-  fireEvent.click(screen.getByLabelText('Only full free PDFs'))
   search('air')
+  await screen.findByText('Clean air')
+  fireEvent.click(screen.getByLabelText('Only full free PDFs'))
   await screen.findByText('Clean air')
 
   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
