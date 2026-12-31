@@ -1,16 +1,39 @@
 # Episteme
 
-Episteme will help students and new researchers find, understand and compare academic papers. It
-runs on your own computer.
+Episteme helps students and new researchers in every field find academic papers, understand them,
+compare them and spot possible research gaps. It is free and open source.
 
-**Status:** Paper discovery works: search any topic, paste a link or upload a PDF, then save
-papers and group them into lists. The paper profile works too: short answers about a paper,
-each with a quote that Episteme has looked up in the paper, plus your questions, notes and saved
-methodologies. You can also compare up to 15 papers, saved or not: side by side in a
-table, and with charts of the methods, datasets, measures, regions and assumptions they share. My
-papers also has tags, your reading progress, and citation export for Word, Zotero and
-LaTeX. The last step, Gaps, shows what the authors of the papers you compared call unknown, what none of
-those papers did, and how a whole topic changes over the years.
+**[Try it in your browser](https://episteme-papers.vercel.app)**, or
+**[install it on your own computer](docs/install.md)**.
+
+![Three papers about air pollution side by side in a table, with what each one found and a link to its quotes](frontend/src/screenshots/table-light-wide.webp)
+
+- **Find papers.** Search any topic, paste a link or add a PDF.
+- **Understand a paper.** Get short answers about its question, methods, data, findings and limits. Each
+  one has a quote that Episteme has looked up in the paper. You can ask your own questions too.
+- **Compare up to 15 papers.** See them side by side in a table, and the methods, datasets, measures,
+  regions and assumptions they share.
+- **Spot possible gaps.** See what the authors call unknown, what none of the compared papers did, and how
+  a whole topic changes over the years.
+- **Keep your work.** Save papers in lists with notes, tags and reading progress. Export citations for
+  Word, Zotero and LaTeX, or download your work as Word, PDF or Excel.
+
+AI writes the answers, and it can be wrong, so check the quotes before you rely on one.
+
+## On the website or on your own computer
+
+| | Website | Your own computer |
+|---|---|---|
+| To start | Open the page. Searching needs no account | Follow the [install guide](docs/install.md), about 15 minutes |
+| To save papers and use the AI | Sign in with Google | No account |
+| AI | Two free tries in most countries, then your own free Gemini key | Your own free Gemini key |
+| Your library | In the website's database, until you delete your account | Only on your computer |
+| Your PDFs | Only their text is kept | Kept in a folder on your computer |
+
+The AI is only for people who are 18 or older. The website's privacy page says what it keeps and who else
+gets something.
+
+## The pages
 
 **Home** explains what Episteme does and has a search box. A search leads to the first of three steps:
 **Question**, **Compare** and **Gaps**. **My papers** has what you keep, with your lists as tiles at
@@ -24,6 +47,11 @@ the side, so you keep your place in the list.
 Browser page            Backend                 Database
 React, port 5173  --->  FastAPI, port 8000 ---> SQLite, one file
 ```
+
+This is Episteme on your own computer. The website uses the same code, with three differences: it runs on
+Vercel, it keeps its data in PostgreSQL, and your browser asks OpenAlex itself, so that each student uses
+their own free searches. Decisions [7](docs/decisions/0007-a-library-for-each-person.md) to
+[10](docs/decisions/0010-free-searches-and-free-tries.md) explain how it works.
 
 1. You type a topic or paste a link, and the page asks the backend for `/api/search`.
 2. If the database has the same search from the last day, the backend uses that answer.
@@ -53,7 +81,7 @@ Episteme cannot get a PDF. The others are **Abstract only**, or only a title. On
 cannot get in full, `FreeInstead.tsx` offers free ones from the same search, which costs nothing. A
 button finds more, closest in meaning to the paper, and that takes one search.
 
-An uploaded PDF stays on your computer until you ask for a profile. The backend reads its first two
+On your own computer, an uploaded PDF stays there until you ask for a profile. The backend reads its first two
 pages, looks for the paper's ID, and asks OpenAlex about that ID only. A copy of Episteme that runs as a
 website keeps only the text of a PDF. [Decision 9](docs/decisions/0009-only-the-text-of-pdfs.md) says why.
 
@@ -250,6 +278,13 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 |---|---|
 | `backend/src/episteme/__main__.py` | Starts the program |
 | `backend/src/episteme/app.py` | Puts the parts of the backend together |
+| `backend/src/episteme/online.py`, `backend/website.py`, `vercel.json` | Start Episteme as a website |
+| `backend/src/episteme/config.py` | Where the data is kept, and the settings of the website |
+| `backend/src/episteme/people.py` | Makes sure that everyone sees only their own library |
+| `backend/src/episteme/visits.py`, `accounts.py`, `google.py`, `lock.py` | On the website: who sends a request, signing in with Google, and locking keys |
+| `backend/src/episteme/relay.py` | On the website: lets the student's browser ask OpenAlex |
+| `backend/src/episteme/tries.py` | On the website: the two free AI tries |
+| `backend/src/episteme/slow_replies.py` | Keeps slow answers for a while, in case the connection breaks |
 | `backend/src/episteme/health.py` | Answers `/api/health` |
 | `backend/src/episteme/search.py` | Answers `/api/search` and stores the papers |
 | `backend/src/episteme/uploads.py` | Keeps uploaded PDFs, finds which paper each one is, and adds a PDF to a paper |
@@ -292,6 +327,9 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `frontend/src/Logo.tsx` | The handwritten name |
 | `frontend/src/Background.tsx` | The slow light behind every page |
 | `frontend/src/SettingsPage.tsx`, `look.ts` | The user's keys, and the light or dark look |
+| `frontend/src/SignInPage.tsx`, `AccountSettings.tsx`, `FreeTry.tsx` | On the website: signing in, the account, and the free AI tries |
+| `frontend/src/PrivacyPage.tsx` | What Episteme keeps, and who else gets something |
+| `frontend/src/askOpenAlex.ts` | On the website: asks OpenAlex from the browser |
 | `frontend/src/SystemStatus.tsx` | Says at the foot of the page when the backend does not work, and links to the licences |
 | `frontend/licences.ts`, `frontend/src/LicencesPage.tsx` | Collect the licences of the code and fonts by other people, and show them |
 | `frontend/src/index.css` | How everything looks, in light and dark |
@@ -343,7 +381,7 @@ or CC0 licence, and `backend/demo/record.py` checks that.
 | `docs/install.md` | The install guide for users |
 | `docs/decisions/` | Why we chose what we chose |
 
-Your data is kept outside the project. On Windows it is in `%LOCALAPPDATA%\Episteme`: the database is `episteme.db`,
+On your own computer, your data is kept outside the project. On Windows it is in `%LOCALAPPDATA%\Episteme`: the database is `episteme.db`,
 and your PDFs are in the `pdfs` folder.
 
 ## Licence
