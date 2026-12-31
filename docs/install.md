@@ -83,7 +83,7 @@ found" or "not recognized" instead, go to [If something goes wrong](#if-somethin
 
 ## 3. Download Episteme
 
-This puts Episteme in a folder called `episteme-main` inside your own user folder.
+This puts Episteme in a folder called `Episteme-main` inside your own user folder.
 
 ### Windows
 
@@ -110,14 +110,14 @@ Episteme is two programs that work together, so you need **two terminals open at
 In the first terminal:
 
 ```powershell
-cd $HOME\episteme-main\backend
+cd $HOME\Episteme-main\backend
 uv run --no-dev python -m episteme
 ```
 
 Open a second terminal, and leave the first one open:
 
 ```powershell
-cd $HOME\episteme-main\frontend
+cd $HOME\Episteme-main\frontend
 npm.cmd ci
 npm.cmd run dev
 ```
@@ -127,14 +127,14 @@ npm.cmd run dev
 In the first terminal:
 
 ```bash
-cd ~/episteme-main/backend
+cd ~/Episteme-main/backend
 uv run --no-dev python -m episteme
 ```
 
 Open a second terminal, and leave the first one open:
 
 ```bash
-cd ~/episteme-main/frontend
+cd ~/Episteme-main/frontend
 npm ci
 npm run dev
 ```
@@ -220,18 +220,18 @@ From then on, short texts go to Groq when Gemini is slow. To stop that, remove t
 
 ## Update Episteme
 
-Your papers, notes and keys are kept outside the `episteme-main` folder, so an update doesn't touch
+Your papers, notes and keys are kept outside the `Episteme-main` folder, so an update doesn't touch
 them. Stop Episteme first, then run the box for your system. It downloads the new version, removes the
 old program and unpacks the new one.
 
-If you changed files inside `episteme-main` yourself, copy them somewhere else first.
+If you changed files inside `Episteme-main` yourself, copy them somewhere else first.
 
 ### Windows
 
 ```powershell
 cd $HOME
 curl.exe -fL -o episteme.tar.gz https://github.com/aykayrocks/episteme/archive/refs/heads/main.tar.gz
-if ($LASTEXITCODE -eq 0) { Remove-Item -Recurse -Force episteme-main; tar -xf episteme.tar.gz }
+if ($LASTEXITCODE -eq 0) { Remove-Item -Recurse -Force Episteme-main; tar -xf episteme.tar.gz }
 ```
 
 ### Mac and Linux
@@ -239,7 +239,7 @@ if ($LASTEXITCODE -eq 0) { Remove-Item -Recurse -Force episteme-main; tar -xf ep
 ```bash
 cd ~
 curl -fL -o episteme.tar.gz https://github.com/aykayrocks/episteme/archive/refs/heads/main.tar.gz &&
-  rm -rf episteme-main && tar -xf episteme.tar.gz
+  rm -rf Episteme-main && tar -xf episteme.tar.gz
 ```
 
 Then start Episteme as in [step 4](#4-start-episteme), with the `ci` line.
@@ -254,12 +254,12 @@ if you may come back.
 Delete your saved keys, then the program:
 
 ```powershell
-cd $HOME\episteme-main\backend
+cd $HOME\Episteme-main\backend
 uv run --no-dev python -m keyring del Episteme openalex
 uv run --no-dev python -m keyring del Episteme gemini
 uv run --no-dev python -m keyring del Episteme groq
 cd $HOME
-Remove-Item -Recurse -Force episteme-main, episteme.tar.gz
+Remove-Item -Recurse -Force Episteme-main, episteme.tar.gz
 ```
 
 Delete your papers and notes:
@@ -273,12 +273,12 @@ Remove-Item -Recurse -Force $env:LOCALAPPDATA\Episteme
 Delete your saved keys, then the program:
 
 ```bash
-cd ~/episteme-main/backend
+cd ~/Episteme-main/backend
 uv run --no-dev python -m keyring del Episteme openalex
 uv run --no-dev python -m keyring del Episteme gemini
 uv run --no-dev python -m keyring del Episteme groq
 cd ~
-rm -rf episteme-main episteme.tar.gz
+rm -rf Episteme-main episteme.tar.gz
 ```
 
 Delete your papers and notes on a **Mac**:
