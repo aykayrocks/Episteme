@@ -1,10 +1,11 @@
 """Search: find papers by topic or by link, and remember the answer for a day."""
 
 import json
+import re
+import unicodedata
 from collections.abc import Callable
-from dataclasses import asdict
-from datetime import timedelta
-from pathlib import Path
+from dataclasses import asdict, replace
+from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -14,25 +15,41 @@ from sqlalchemy.orm import Session
 
 from episteme.answers import Answer
 from episteme.errors import SourceError, explain, refuse
+from episteme.europepmc import EuropePMC
+from episteme.files import Shelf
 from episteme.links import Identifier, UnknownLink, read_input
 from episteme.models import Comparison, Paper, SavedSearch, now
 from episteme.openalex import (
     MOST_IDS,
     PAGE_SIZE,
+    By,
     Kind,
+    MeaningRequest,
     OpenAlex,
     PaperRecord,
     SearchRequest,
     SearchResult,
     Sort,
+    Source,
+    standard_words,
 )
-from episteme.pdf import delete_pdf
+from episteme.people import person_of
 
 KEEP_SEARCHES_FOR = timedelta(days=1)
 # OpenAlex does not go further than its first 10,000 results.
 LAST_PAGE = 10_000 // PAGE_SIZE
+MOST_SIMILAR = 10
+
+ReadingStatus = Literal["to_read", "reading", "finished"]
 
 router = APIRouter()
+
+
+class Note(BaseModel):
+    id: int
+    text: str
+    # Explained in models.py.
+    written_at: datetime | None
 
 
 class PaperReply(BaseModel):
@@ -47,19 +64,27 @@ class PaperReply(BaseModel):
     year: int | None
     venue: str | None
     abstract: str | None
+    abstract_from: str | None
     url: str | None
     pdf_url: str | None
+    free_url: str | None
     cited_by_count: int | None
     is_retracted: bool
     field_ids: list[int] | None
-    # The name of the PDF the user uploaded, if there is one.
+    indexed_in: list[str] | None
+    # The name of the PDF, if we have one. A text from PubMed Central has none.
     file_name: str | None
     is_saved: bool
     is_listed: bool  # On the comparison list.
     collection_ids: list[int]
     has_profile: bool
-    note: str | None
+    # Explained in models.py.
+    full_text: Literal["yours", "found", "online", "refused", "none"]
+    notes: list[Note]
     saved_method: Answer | None
+    tags: list[str]
+    reading_status: ReadingStatus | None
+    reading_since: datetime | None
 
 
 class SearchReply(BaseModel):
@@ -67,6 +92,8 @@ class SearchReply(BaseModel):
     found_by: Literal["words", "link"]
     total: int
     has_more: bool
+    # Few titles had all the words, so we looked in the abstracts too.
+    in_abstracts: bool
     papers: list[PaperReply]
 
 
@@ -78,9 +105,11 @@ def search(
     year_to: Annotated[int | None, Query(ge=1000, le=2999)] = None,
     author: Annotated[str | None, Query(max_length=100)] = None,
     page: Annotated[int, Query(ge=1, le=LAST_PAGE)] = 1,
+    by: By = "words",
     sort: Sort = "best",
     kind: Kind | None = None,
     field: Annotated[int | None, Query(ge=11, le=36)] = None,
+    source: Annotated[list[Source] | None, Query()] = None,
     has_pdf: bool = False,
     has_abstract: bool = False,
 ) -> SearchReply:
@@ -92,13 +121,37 @@ def search(
         raise HTTPException(422, {"code": "unknown_link", "message": str(error)}) from error
 
     openalex: OpenAlex = request.app.state.openalex
-    folder: Path = request.app.state.pdf_folder
-    with Session(request.app.state.engine) as session:
+    europepmc: EuropePMC = request.app.state.europepmc
+    shelf = person_of(request).shelf
+    # In a fixed order, so that the same choice is the same search.
+    sources = tuple(sorted(set(source or [])))
+    with person_of(request).session() as session:
         if isinstance(wanted, Identifier):
             total, papers = _remember(
-                session, folder, f"{wanted.kind}:{wanted.value}", lambda: _look_up(openalex, wanted)
+                session,
+                shelf,
+                europepmc,
+                f"{wanted.kind}:{wanted.value}",
+                lambda: _look_up(openalex, wanted),
             )
-            has_more = False
+            has_more = in_abstracts = False
+        elif by == "meaning":
+            meaning = MeaningRequest(
+                text=wanted.text,
+                year_from=year_from,
+                year_to=year_to,
+                kind=kind,
+                is_free=has_pdf,
+                has_abstract=has_abstract,
+            )
+            _, closest = _search_meaning(session, shelf, europepmc, openalex, meaning)
+            fitting = _choose(
+                closest, sort, author=author, field=field, has_pdf=has_pdf, sources=sources
+            )
+            total = len(fitting)
+            papers = fitting[(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
+            has_more = page * PAGE_SIZE < total
+            in_abstracts = False
         else:
             author_name = " ".join((author or "").split())
             details = SearchRequest(
@@ -110,16 +163,26 @@ def search(
                 sort=sort,
                 kind=kind,
                 field=field,
+                sources=sources,
                 has_pdf=has_pdf,
                 has_abstract=has_abstract,
             )
-            name = json.dumps(asdict(details) | {"words": wanted.text.lower()}, sort_keys=True)
-            total, papers = _remember(session, folder, name, lambda: openalex.search(details))
+            if sort != "best":
+                # These orders look in titles only, because an abstract often names the words in
+                # passing. If that finds less than one page, the abstracts are worth it.
+                in_titles, _ = _search_words(
+                    session, shelf, europepmc, openalex, replace(details, page=1)
+                )
+                if in_titles < PAGE_SIZE:
+                    details = replace(details, in_abstracts=True)
+            in_abstracts = details.in_abstracts
+            total, papers = _search_words(session, shelf, europepmc, openalex, details)
             has_more = page < LAST_PAGE and page * PAGE_SIZE < total
         return SearchReply(
             found_by="link" if isinstance(wanted, Identifier) else "words",
             total=total,
             has_more=has_more,
+            in_abstracts=in_abstracts,
             papers=[PaperReply.model_validate(paper) for paper in papers],
         )
 
@@ -128,8 +191,9 @@ def search(
 def list_references(paper_id: int, request: Request) -> list[PaperReply]:
     """List the papers that this paper cites, as far as OpenAlex knows them."""
     openalex: OpenAlex = request.app.state.openalex
-    folder: Path = request.app.state.pdf_folder
-    with Session(request.app.state.engine) as session:
+    europepmc: EuropePMC = request.app.state.europepmc
+    shelf = person_of(request).shelf
+    with person_of(request).session() as session:
         paper = session.get(Paper, paper_id)
         if paper is None:
             raise refuse(404, "not_found", "This paper no longer exists. Reload the page.")
@@ -137,15 +201,38 @@ def list_references(paper_id: int, request: Request) -> list[PaperReply]:
         if id_ is None:
             return []
         name = f"references:{id_}"
-        _, papers = _remember(session, folder, name, lambda: openalex.find_references(id_))
+        _, papers = _remember(
+            session, shelf, europepmc, name, lambda: openalex.find_references(id_)
+        )
         return [PaperReply.model_validate(one) for one in papers]
+
+
+@router.get("/api/papers/{paper_id}/similar")
+def list_similar(paper_id: int, request: Request) -> list[PaperReply]:
+    """List papers about the same thing that have a free PDF, the closest ones first."""
+    openalex: OpenAlex = request.app.state.openalex
+    europepmc: EuropePMC = request.app.state.europepmc
+    shelf = person_of(request).shelf
+    with person_of(request).session() as session:
+        paper = session.get(Paper, paper_id)
+        if paper is None:
+            raise refuse(404, "not_found", "This paper no longer exists. Reload the page.")
+        if paper.openalex_id is None:
+            # Only the user's own PDF says what this paper is about, and that stays here.
+            return []
+        meaning = MeaningRequest(text=f"{paper.title}. {paper.abstract or ''}", is_free=True)
+        _, closest = _search_meaning(session, shelf, europepmc, openalex, meaning)
+        fitting = [
+            one for one in closest if one.id != paper_id and one.pdf_url and not one.is_retracted
+        ]
+        return [PaperReply.model_validate(one) for one in fitting[:MOST_SIMILAR]]
 
 
 @router.post("/api/papers/fields", status_code=204)
 def find_missing_fields(request: Request) -> None:
     """Ask OpenAlex for the fields of papers that were stored before Episteme kept them."""
     openalex: OpenAlex = request.app.state.openalex
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         missing = session.scalars(
             select(Paper)
             .where(or_(Paper.bookmarked_at.is_not(None), Paper.listed_at.is_not(None)))
@@ -164,6 +251,69 @@ def find_missing_fields(request: Request) -> None:
             session.commit()
 
 
+def _search_words(
+    session: Session, shelf: Shelf, europepmc: EuropePMC, openalex: OpenAlex, details: SearchRequest
+) -> tuple[int, list[Paper]]:
+    name = json.dumps(asdict(details) | {"words": standard_words(details.words)}, sort_keys=True)
+    return _remember(session, shelf, europepmc, name, lambda: openalex.search(details))
+
+
+def _search_meaning(
+    session: Session,
+    shelf: Shelf,
+    europepmc: EuropePMC,
+    openalex: OpenAlex,
+    meaning: MeaningRequest,
+) -> tuple[int, list[Paper]]:
+    details = asdict(meaning) | {"text": meaning.text.lower(), "by": "meaning"}
+    name = json.dumps(details, sort_keys=True)
+    return _remember(session, shelf, europepmc, name, lambda: openalex.search_by_meaning(meaning))
+
+
+def _choose(
+    papers: list[Paper],
+    sort: Sort,
+    author: str | None,
+    field: int | None,
+    has_pdf: bool,
+    sources: tuple[Source, ...],
+) -> list[Paper]:
+    """Filter and sort the closest papers here, because OpenAlex cannot do it for this search.
+
+    We keep the whole list for a day, so another order or filter does not cost a new search.
+    """
+    names = _plain_letters(author or "").split()
+    this_year = now().year
+    chosen = [
+        paper
+        for paper in papers
+        if (field is None or field in (paper.field_ids or []))
+        and (paper.pdf_url or not has_pdf)
+        and (not sources or set(sources) & set(paper.indexed_in or []))
+        and (not names or any(_has_names(one, names) for one in paper.authors))
+        # Some papers have a wrong date, years from now.
+        and (sort != "newest" or (paper.year or 0) <= this_year)
+    ]
+    # Papers that tie stay in the order of their meaning.
+    if sort == "newest":
+        chosen.sort(key=lambda paper: paper.year or 0, reverse=True)
+    elif sort == "cited":
+        chosen.sort(key=lambda paper: paper.cited_by_count or 0, reverse=True)
+    return chosen
+
+
+def _has_names(author: str, names: list[str]) -> bool:
+    parts = _plain_letters(author).split()
+    return all(name in parts for name in names)
+
+
+def _plain_letters(text: str) -> str:
+    """Write a name in small letters without accents or signs, so that Muller also finds Müller."""
+    letters = unicodedata.normalize("NFKD", text.casefold())
+    without_accents = "".join(one for one in letters if not unicodedata.combining(one))
+    return re.sub(r"[^\w\s]", " ", without_accents)
+
+
 def _look_up(openalex: OpenAlex, identifier: Identifier) -> SearchResult:
     record = openalex.find(identifier)
     if record is None:
@@ -173,9 +323,12 @@ def _look_up(openalex: OpenAlex, identifier: Identifier) -> SearchResult:
 
 
 def _remember(
-    session: Session, folder: Path, name: str, ask: Callable[[], SearchResult]
+    session: Session, shelf: Shelf, europepmc: EuropePMC, name: str, ask: Callable[[], SearchResult]
 ) -> tuple[int, list[Paper]]:
-    """Return the saved answer from the last day, or ask OpenAlex and save what it says."""
+    """Return the saved answer from the last day, or ask OpenAlex and save what it says.
+
+    Europe PMC adds abstracts that OpenAlex does not have.
+    """
     oldest = now() - KEEP_SEARCHES_FOR
     saved = session.scalar(
         select(SavedSearch).where(SavedSearch.request == name, SavedSearch.fetched_at >= oldest)
@@ -189,21 +342,22 @@ def _remember(
         result = ask()
     except SourceError as error:
         raise explain(error) from error
+    records = europepmc.fill_in(result.records)
     # The first change locks the database for everyone else until the commit. So nothing may change
-    # before OpenAlex has answered, which can take many seconds. The same search may have been
+    # before both websites have answered, which can take many seconds. The same search may have been
     # saved while we waited.
     session.execute(
         delete(SavedSearch).where((SavedSearch.fetched_at < oldest) | (SavedSearch.request == name))
     )
-    papers = save_papers(session, result.records)
+    papers = save_papers(session, records)
     session.add(
         SavedSearch(request=name, total=result.total, paper_ids=[paper.id for paper in papers])
     )
-    remove_unused_papers(session, folder)
+    remove_unused_papers(session, shelf)
     return result.total, papers
 
 
-def remove_unused_papers(session: Session, folder: Path) -> None:
+def remove_unused_papers(session: Session, shelf: Shelf) -> None:
     """Commit, and delete papers and PDFs that nothing needs, so the disk does not fill up.
 
     A paper stays if the user saved it, if it is on the comparison list, if a comparison is about it
@@ -229,7 +383,8 @@ def remove_unused_papers(session: Session, folder: Path) -> None:
             paper.questions = []
     session.commit()
     for file_hash in files:
-        delete_pdf(folder, file_hash)
+        shelf.forget(session, file_hash)
+    session.commit()
 
 
 def save_papers(session: Session, records: list[PaperRecord]) -> list[Paper]:
@@ -244,7 +399,11 @@ def save_papers(session: Session, records: list[PaperRecord]) -> list[Paper]:
         if paper is None:
             paper = known[record.openalex_id] = Paper()
             session.add(paper)
-        for field, value in asdict(record).items():
+        details = asdict(record)
+        if record.abstract is None and paper.abstract_from:
+            # Europe PMC gave us this abstract, and this time it did not answer or was not asked.
+            del details["abstract"], details["abstract_from"]
+        for field, value in details.items():
             setattr(paper, field, value)
     session.flush()  # Gives new papers their IDs.
     return [known[id_] for id_ in dict.fromkeys(ids)]

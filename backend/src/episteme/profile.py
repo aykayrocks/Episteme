@@ -1,6 +1,7 @@
 """The profile of a paper: short answers about it, each with a quote from the paper itself."""
 
-from pathlib import Path
+import logging
+from time import monotonic
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Request
@@ -9,14 +10,17 @@ from sqlalchemy.orm import Session
 
 from episteme.answers import Answer, Draft, QuoteFinder
 from episteme.errors import SourceError, explain, refuse
+from episteme.files import FileText
 from episteme.finder import find_sentences
+from episteme.full_text import FullText
 from episteme.gemini import Gemini
+from episteme.manuscript import read_manuscript
 from episteme.models import Paper, now
 from episteme.paper_text import clean
-from episteme.pdf import pdf_path, read_pdf
+from episteme.people import person_of
 from episteme.search import PaperReply
 from episteme.sentences import Sentence, split_paper, split_text
-from episteme.uploads import MOST_PAGES
+from episteme.tries import check_access, free_try
 
 # The parts of a profile, and what the AI has to look for. The page has a title for each.
 PARTS = {
@@ -44,6 +48,8 @@ For each answer, first copy one to three quotes from the text that prove it. The
   Explain a difficult term in a few words, or avoid it.
 - If the text does not state something, leave quotes empty and answer empty. An empty answer is
   a good answer. Never guess, and never work it out from general knowledge.
+- The sign � stands for a symbol that could not be read. Keep it in a quote. Never guess what it
+  was, and leave a number out of your answer if the sign belongs to it.
 """
 PROFILE_TASK = f"""{RULES}
 Fill in every part of the form. "limitations" and "assumptions" count only if the authors state
@@ -80,6 +86,7 @@ PROFILE_FORM = {
     "propertyOrdering": [*PARTS, "words", "suggestions"],
 }
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/papers/{paper_id}")
 
 
@@ -91,7 +98,7 @@ class Word(BaseModel):
 class Source(BaseModel):
     """What the AI read."""
 
-    kind: str  # "pdf" or "abstract"
+    kind: str  # "pdf", "text" (from PubMed Central, without pages) or "abstract"
     # The fingerprint of the PDF the paper had at that moment, if any.
     file_hash: str | None
     # True if the AI read only a part, because the text was too long or a page was damaged.
@@ -122,34 +129,47 @@ class ProfileReply(BaseModel):
     paper: PaperReply
     profile: Profile | None
     questions: list[Question]
-    # True if the paper has a different PDF now than when the profile was made.
+    # True if there is more to read now than when the profile was made.
     is_outdated: bool
 
 
 @router.get("/profile")
 def get_profile(paper_id: int, request: Request) -> ProfileReply:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         return _reply(_get_paper(session, paper_id))
 
 
 @router.post("/profile")
 def make_profile(paper_id: int, request: Request, save: bool = True) -> ProfileReply:
     """Make a profile. A comparison passes save=False, because comparing is not saving."""
-    sentences, source = read_paper(request, paper_id)
-    reply, model = _ask(request, PROFILE_TASK, sentences)
-    finder = QuoteFinder(sentences)
-    try:
-        profile = Profile(
-            answers={name: finder.check(Draft.model_validate(reply[name])) for name in PARTS},
-            words=reply["words"][:8],
-            suggestions=reply["suggestions"][:3],
-            source=source,
-            model=model,
-            made_at=now().isoformat(),
-        )
-    except (KeyError, TypeError, ValidationError) as error:
-        raise explain(SourceError("Gemini gave no usable answer. Try again.")) from error
-    with Session(request.app.state.engine) as session:
+    state = request.app.state
+    full_text: FullText = state.full_text
+    # A comparison takes many requests, so it needs the user's own key.
+    is_try = check_access(request, may_try=save)
+    start = monotonic()
+    text = full_text.fetch(person_of(request), paper_id)
+    fetched = monotonic()
+    sentences, source = read_paper(request, paper_id, text)
+    log.info(
+        "Paper %d: getting the file took %.1f s, reading it %.1f s (%s, %d sentences)",
+        *(paper_id, fetched - start, monotonic() - fetched, source.kind, len(sentences)),
+    )
+    with free_try(request, is_try=is_try):
+        reply, model = _ask(request, PROFILE_TASK, sentences)
+        log.info("Paper %d: Gemini was done after %.0f s in all", paper_id, monotonic() - start)
+        finder = QuoteFinder(sentences)
+        try:
+            profile = Profile(
+                answers={name: finder.check(Draft.model_validate(reply[name])) for name in PARTS},
+                words=reply["words"][:8],
+                suggestions=reply["suggestions"][:3],
+                source=source,
+                model=model,
+                made_at=now().isoformat(),
+            )
+        except (KeyError, TypeError, ValidationError) as error:
+            raise explain(SourceError("Gemini gave no usable answer. Try again.")) from error
+    with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)
         paper.profile = profile.model_dump()
         if save:
@@ -161,15 +181,17 @@ def make_profile(paper_id: int, request: Request, save: bool = True) -> ProfileR
 @router.post("/questions")
 def ask_question(paper_id: int, new: NewQuestion, request: Request) -> ProfileReply:
     """Answer the user's own question from the paper. The same question again replaces the old."""
+    is_try = check_access(request, may_try=True)
     sentences, source = read_paper(request, paper_id)
     form = DRAFT_FORM | {"description": "The answer to the reader's question."}
-    reply, _ = _ask(request, f"{QUESTION_TASK}\nThe question: {new.text}", sentences, form)
-    try:
-        answer = QuoteFinder(sentences).check(Draft.model_validate(reply))
-    except ValidationError as error:
-        raise explain(SourceError("Gemini gave no usable answer. Try again.")) from error
+    with free_try(request, is_try=is_try):
+        reply, _ = _ask(request, f"{QUESTION_TASK}\nThe question: {new.text}", sentences, form)
+        try:
+            answer = QuoteFinder(sentences).check(Draft.model_validate(reply))
+        except ValidationError as error:
+            raise explain(SourceError("Gemini gave no usable answer. Try again.")) from error
     question = Question(text=new.text, answer=answer, source=source)
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)
         others = [one for one in paper.questions if one["text"] != new.text]
         paper.questions = [question.model_dump(), *others]
@@ -180,7 +202,7 @@ def ask_question(paper_id: int, new: NewQuestion, request: Request) -> ProfileRe
 
 @router.delete("/questions")
 def forget_question(paper_id: int, text: str, request: Request) -> ProfileReply:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)
         paper.questions = [one for one in paper.questions if one["text"] != text]
         session.commit()
@@ -200,31 +222,39 @@ def _reply(paper: Paper) -> ProfileReply:
         paper=PaperReply.model_validate(paper),
         profile=profile,
         questions=[Question.model_validate(one) for one in paper.questions],
-        is_outdated=profile is not None and profile.source.file_hash != paper.file_hash,
+        is_outdated=profile is not None and not paper.has_profile,
     )
 
 
-def read_paper(request: Request, paper_id: int) -> tuple[list[Sentence], Source]:
-    """Read the user's PDF. Without one, or if it is a scan, the abstract has to do."""
-    folder: Path = request.app.state.pdf_folder
-    with Session(request.app.state.engine) as session:
+def read_paper(
+    request: Request, paper_id: int, text: FileText | None = None
+) -> tuple[list[Sentence], Source]:
+    """Read the full text of a paper. Without one, or if it is a scan, the abstract has to do.
+
+    text is what the file says, if we have just downloaded it.
+    """
+    with person_of(request).session() as session:
         paper = _get_paper(session, paper_id)
         abstract, file_hash = paper.abstract, paper.file_hash
+    if text is None and file_hash:
+        full_text: FullText = request.app.state.full_text
+        text = full_text.read(person_of(request), paper_id)
     kind = "pdf"
     is_partial = False
     sentences: list[Sentence] = []
-    path = pdf_path(folder, file_hash)
-    if path and path.is_file():
-        file = read_pdf(path.read_bytes(), MOST_PAGES)
-        sentences = split_paper(clean(file.pages))
-        is_partial = file.is_partial
+    if text and text.is_pdf:
+        sentences = split_paper(clean(text.pages))
+        is_partial = text.is_partial
+    elif text:
+        kind = "text"
+        sentences = read_manuscript(text.pages[0].encode())
     if not sentences and abstract:
         kind = "abstract"
         is_partial = False
-        sentences = [Sentence(text, None, "abstract") for text in split_text(abstract)]
+        sentences = [Sentence(one, None, "abstract") for one in split_text(abstract)]
     if not sentences:
         raise refuse(
-            409, "no_text", "Episteme has no text of this paper to read. Upload its PDF first."
+            409, "no_text", "Episteme has no text of this paper to read. Add its PDF first."
         )
     chosen = find_sentences(sentences)
     is_partial = is_partial or len(chosen) < len(sentences)

@@ -8,8 +8,8 @@ import pytest
 from fake_gemini import FakeGemini
 from fake_openalex import RECORDED, FakeOpenAlex
 from fastapi.testclient import TestClient
+from my_library import open_library
 from sqlalchemy import Engine
-from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 from test_uploads import make_pdf, send
 
@@ -28,7 +28,7 @@ def add_paper(engine: Engine, title: str, techniques: str) -> int:
     profile = Profile(
         answers=answers, words=[], suggestions=[], source=source, model="x", made_at="today"
     )
-    with Session(engine) as session:
+    with open_library(engine) as session:
         paper = Paper(title=title, authors=[], profile=profile.model_dump())
         paper.keep()
         session.add(paper)
@@ -73,6 +73,40 @@ def test_counts_papers_and_shows_the_quotes(
     assert client.get("/api/comparisons").json() == []
 
 
+def test_saves_a_comparison_under_a_name(
+    client: TestClient, engine: Engine, google: FakeGemini
+) -> None:
+    ids = [add_paper(engine, "Sleep", "ANOVA"), add_paper(engine, "Memory", "ANOVA")]
+    google.written = written(("ANOVA", [(1, "ANOVA"), (2, "ANOVA")]))
+    first, second = (
+        client.post("/api/comparisons", json={"paper_ids": ids}).json()["id"] for _ in range(2)
+    )
+    assert client.get("/api/comparisons/saved").json() == []
+
+    saved = client.put(f"/api/comparisons/{second}/saved", json={"name": " Thesis "}).json()
+    client.put(f"/api/comparisons/{first}/saved", json={"name": "Other"})
+    assert (saved["name"], saved["titles"]) == ("Thesis", ["Sleep", "Memory"])
+    # Another name does not move it to the top.
+    renamed = client.put(f"/api/comparisons/{second}/saved", json={"name": "Chapter 2"}).json()
+    assert renamed == saved | {"name": "Chapter 2"}
+    assert [one["id"] for one in client.get("/api/comparisons/saved").json()] == [first, second]
+    names = {one["id"]: one["saved_name"] for one in client.get("/api/comparisons").json()}
+    assert names == {first: "Other", second: "Chapter 2"}
+
+    # It stays in the History, without its name.
+    assert client.delete(f"/api/comparisons/{second}/saved").status_code == 204
+    assert [one["id"] for one in client.get("/api/comparisons/saved").json()] == [first]
+    assert [one["saved_name"] for one in client.get("/api/comparisons").json()] == [None, "Other"]
+
+    client.delete(f"/api/comparisons/{first}")
+    assert client.get("/api/comparisons/saved").json() == []
+
+
+def test_refuses_to_save_without_a_name_or_a_comparison(client: TestClient) -> None:
+    assert client.put("/api/comparisons/1/saved", json={"name": " "}).status_code == 422
+    assert client.put("/api/comparisons/1/saved", json={"name": "Thesis"}).status_code == 404
+
+
 def test_needs_profiles_and_two_papers(
     client: TestClient, engine: Engine, google: FakeGemini
 ) -> None:
@@ -91,7 +125,7 @@ def test_looks_in_the_paper_for_words_that_only_the_ai_wrote(
     client: TestClient, engine: Engine, google: FakeGemini
 ) -> None:
     ids = [add_paper(engine, title, "statistics") for title in ("Sleep", "Memory")]
-    with Session(engine) as session:
+    with open_library(engine) as session:
         for id_ in ids:
             paper = session.get_one(Paper, id_)
             # The AI's answer has the words, and its quotes do not.
@@ -117,7 +151,7 @@ def test_wants_a_new_profile_after_a_new_pdf(
     client: TestClient, engine: Engine, google: FakeGemini
 ) -> None:
     ids = [add_paper(engine, title, "ANOVA") for title in ("Sleep", "Memory")]
-    with Session(engine) as session:
+    with open_library(engine) as session:
         session.get_one(Paper, ids[0]).file_hash = "another file"
         session.commit()
 
@@ -144,7 +178,7 @@ def test_finds_the_fields_of_papers_saved_earlier(
 ) -> None:
     paper = client.get("/api/search", params={"q": "protein"}).json()["papers"][0]
     client.put(f"/api/papers/{paper['id']}/saved")
-    with Session(engine) as session:
+    with open_library(engine) as session:
         saved = session.get_one(Paper, paper["id"])
         saved.field_ids = None
         openalex_id = saved.openalex_id
@@ -207,7 +241,7 @@ def test_a_comparison_follows_a_pdf_that_the_user_identifies(
     known = client.get("/api/search", params={"q": "protein"}).json()["papers"][1]["id"]
     website.answer = lambda: httpx2.Response(404)
     uploaded = send(client, make_pdf("Draft")).json()["paper"]["id"]
-    with Session(engine) as session:
+    with open_library(engine) as session:
         other = session.get_one(Paper, add_paper(engine, "Sleep", "ANOVA"))
         paper = session.get_one(Paper, uploaded)
         profile = copy.deepcopy(other.profile) or {}

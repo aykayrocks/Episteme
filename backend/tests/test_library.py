@@ -5,12 +5,12 @@ from pathlib import Path
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
+from my_library import open_library
 from sqlalchemy import Engine, select, text
-from sqlalchemy.orm import Session
 from test_uploads import make_pdf, send
 
 from episteme.database import migration_config, upgrade_database
-from episteme.models import Collection, CollectionPaper, Paper
+from episteme.models import CollectionPaper, Paper
 
 
 @pytest.fixture
@@ -93,12 +93,14 @@ def test_an_uploaded_pdf_is_listed_and_can_be_removed(client: TestClient, tmp_pa
     assert list((tmp_path / "pdfs").iterdir()) == []
 
 
+@pytest.mark.usefixtures("on_a_laptop")
 def test_the_update_bookmarks_papers_kept_before(engine: Engine) -> None:
     command.downgrade(migration_config(engine), "0003")
-    with Session(engine) as session:
-        session.add(Collection(id=1, name="Air"))
-        session.flush()
-        # Plain SQL, because the Paper class already has the columns of later versions.
+    with open_library(engine) as session:
+        # Plain SQL, because our classes already have the columns of later versions.
+        session.execute(
+            text("INSERT INTO collections (id, name, created_at) VALUES (1, 'Air', '2026-01-01')")
+        )
         for id_, title, file_hash in [
             (1, "PDF", "a" * 64),
             (2, "Collected", None),
@@ -116,6 +118,54 @@ def test_the_update_bookmarks_papers_kept_before(engine: Engine) -> None:
 
     upgrade_database(engine)
 
-    with Session(engine) as session:
+    with open_library(engine) as session:
         kept = session.scalars(select(Paper.title).where(Paper.bookmarked_at.is_not(None)))
         assert set(kept) == {"PDF", "Collected"}
+
+
+def test_tags_have_one_spelling(client: TestClient, papers: list[int]) -> None:
+    first, second, _ = papers
+    reply = client.put(f"/api/papers/{first}/tags", json={"tags": ["NLP", " deep  learning "]})
+    assert reply.json()["tags"] == ["deep learning", "NLP"]
+    assert reply.json()["is_saved"] is True
+
+    reply = client.put(f"/api/papers/{second}/tags", json={"tags": ["nlp", "Nlp", "Sleep"]})
+    assert reply.json()["tags"] == ["NLP", "Sleep"]
+
+    assert client.put(f"/api/papers/{first}/tags", json={"tags": [" "]}).status_code == 422
+    assert client.put(f"/api/papers/{first}/tags", json={"tags": []}).json()["tags"] == []
+
+
+def test_remembers_reading_progress(client: TestClient, papers: list[int]) -> None:
+    address = f"/api/papers/{papers[0]}/reading"
+    planned = client.put(address, json={"status": "to_read"}).json()
+    assert (planned["reading_status"], planned["is_saved"]) == ("to_read", True)
+
+    started = client.put(address, json={"status": "reading"}).json()
+    assert started["reading_since"] > planned["reading_since"]
+    # The same status again is no change, so the paper keeps its place in the list.
+    later = client.put(address, json={"status": "reading"}).json()
+    assert later["reading_since"] == started["reading_since"]
+
+    stopped = client.put(address, json={"status": None}).json()
+    assert (stopped["reading_status"], stopped["reading_since"]) == (None, None)
+    assert client.put(address, json={"status": "burnt"}).status_code == 422
+
+
+def test_removing_a_paper_forgets_tags_and_progress(client: TestClient, papers: list[int]) -> None:
+    client.put(f"/api/papers/{papers[0]}/tags", json={"tags": ["Sleep"]})
+    client.put(f"/api/papers/{papers[0]}/reading", json={"status": "reading"})
+    client.delete(f"/api/papers/{papers[0]}/saved")
+
+    again = client.put(f"/api/papers/{papers[0]}/saved").json()
+
+    assert (again["tags"], again["reading_status"]) == ([], None)
+
+
+def test_joining_two_records_keeps_tags_and_progress() -> None:
+    kept = Paper(title="A", authors=[], tags=["Sleep"])
+    other = Paper(title="A", authors=[], tags=["Sleep", "Memory"])
+    other.reading_status = "reading"
+    kept.take_over(other)
+    assert (kept.tags, kept.reading_status) == (["Sleep", "Memory"], "reading")
+    assert not other.tags

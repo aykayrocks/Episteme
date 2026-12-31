@@ -14,11 +14,17 @@ dependencies = [
     "uvicorn>=0.58",
 ]
 
+# Only the website needs this. Windows Smart App Control would block it on a laptop.
+[project.optional-dependencies]
+online = ["cryptography>=46", "psycopg[binary]>=3.2"]
+
 [project.scripts]
 episteme = "episteme.__main__:main"
 
 [dependency-groups]
 dev = [
+    # The tests of the website need it. Episteme on a laptop never loads it.
+    "cryptography>=46",
     "mypy==2.3.0",
     "pytest>=9.2",
     "ruff>=0.17",
@@ -44,7 +50,13 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
+[tool.ruff.lint.per-file-ignores]
+# Lists of names, with one thing on each line.
+"trends_words.py" = ["E501"]
+# In a notebook, each step imports what it needs, and the settings stand above the code.
+"*.ipynb" = ["E402", "E501"]
+
 [tool.mypy]
 strict = true
-files = ["src", "tests", "training"]
+files = ["src", "tests", "training", "demo"]
 mypy_path = "training"

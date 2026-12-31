@@ -30,27 +30,49 @@ class Sentence:
     section: str
 
 
+@dataclass
+class _WholeParagraph:
+    """A paragraph that can run over several pages."""
+
+    text: str
+    section: str
+    # Where in the text each page begins.
+    pages: list[tuple[int, int]]
+
+    def add(self, rest: Paragraph) -> None:
+        self.text = join_lines(self.text, rest.text, Counter())
+        self.pages.append((len(self.text) - len(rest.text), rest.page))
+
+    def find_page(self, place: int) -> int:
+        return next(page for start, page in reversed(self.pages) if start <= place)
+
+
 def split_paper(paragraphs: list[Paragraph]) -> list[Sentence]:
     """Return the sentences of the paper itself, without headings, references and so on."""
     body = [one for one in paragraphs if not one.is_heading and one.section != BACK]
     return [
-        Sentence(text, paragraph.page, paragraph.section)
-        for paragraph in _join_broken_paragraphs(body)
-        for text in split_text(paragraph.text)
+        Sentence(text, whole.find_page(start), whole.section)
+        for whole in _join_broken_paragraphs(body)
+        for start, text in _find_sentences(whole.text)
     ]
 
 
 def split_text(text: str) -> list[str]:
+    return [sentence for _, sentence in _find_sentences(text)]
+
+
+def _find_sentences(text: str) -> list[tuple[int, str]]:
+    """Return each sentence with the place in the text where it starts."""
     sentences = []
     start = 0
     for match in SENTENCE_END.finditer(text):
         dot = match.start() + 1
         if text[dot - 1] == "." and SHORT_FORM.search(text[start:dot]):
             continue
-        sentences.append(text[start : match.end()].strip())
+        sentences.append((start, text[start : match.end()].strip()))
         start = match.end()
-    sentences.append(text[start:].strip())
-    return [sentence for sentence in sentences if _is_prose(sentence)]
+    sentences.append((start, text[start:].strip()))
+    return [(start, sentence) for start, sentence in sentences if _is_prose(sentence)]
 
 
 def _is_prose(text: str) -> bool:
@@ -60,21 +82,19 @@ def _is_prose(text: str) -> bool:
     return len(words) >= FEWEST_WORDS and letters > 0.6 * len(text.replace(" ", ""))
 
 
-def _join_broken_paragraphs(paragraphs: list[Paragraph]) -> list[Paragraph]:
+def _join_broken_paragraphs(paragraphs: list[Paragraph]) -> list[_WholeParagraph]:
     """Put a paragraph back together when a new page or a figure cut it in two."""
-    joined: list[Paragraph] = []
-    unfinished: int | None = None  # The place of the last paragraph that stops mid-sentence.
+    joined: list[_WholeParagraph] = []
+    unfinished: _WholeParagraph | None = None  # The last paragraph that stops mid-sentence.
     for paragraph in paragraphs:
         text = paragraph.text
         if unfinished is not None and text[0].islower():
-            first = joined[unfinished]
-            whole = join_lines(first.text, text, Counter())
-            joined[unfinished] = Paragraph(first.page, whole, first.section)
+            unfinished.add(paragraph)
         else:
-            joined.append(paragraph)
+            joined.append(_WholeParagraph(text, paragraph.section, [(0, paragraph.page)]))
             if CAPTION.match(text):
                 continue
-            unfinished = len(joined) - 1
-        if joined[unfinished].text[-1] in ".?!:":
+            unfinished = joined[-1]
+        if unfinished.text[-1] in ".?!:":
             unfinished = None
     return joined

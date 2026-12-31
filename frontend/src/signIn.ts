@@ -1,0 +1,68 @@
+import type { SearchForm } from './api.ts'
+
+const SEARCH = 'episteme-search'
+const TRIP = 'episteme-at-google'
+const SIGN_IN = /^#sign-(in|up)/
+
+// Where the user was before the page about signing in, and what they had searched for.
+let before = '#'
+let lastSearch: SearchForm | null = null
+
+/**
+ * Open the page about signing in, and remember where the user was. Someone who wanted to save
+ * something is probably new here, so they first read what an account is.
+ */
+export function goToSignIn(page: '#sign-in' | '#sign-up' = '#sign-up') {
+  if (!SIGN_IN.test(window.location.hash)) before = window.location.hash || '#'
+  window.location.hash = page
+}
+
+/** Leaves the page for Google, which then sends the user back to the same place. */
+export const googleAddress = () => `/api/sign-in?back=${encodeURIComponent(before)}`
+
+export function noteSearch(form: SearchForm) {
+  lastSearch = form
+}
+
+/** Going to Google closes our page. So the browser keeps the last search until the user is back. */
+export function leaveForGoogle() {
+  try {
+    sessionStorage.setItem(TRIP, 'yes')
+    if (lastSearch) sessionStorage.setItem(SEARCH, JSON.stringify(lastSearch))
+  } catch {
+    // Some browsers do not let a page keep anything. Then the user searches again.
+  }
+}
+
+/** True if the user went to Google to sign in, and is just back. */
+export function isBackFromGoogle(): boolean {
+  try {
+    return sessionStorage.getItem(TRIP) !== null
+  } catch {
+    return false
+  }
+}
+
+export function forgetTrip() {
+  try {
+    sessionStorage.removeItem(TRIP)
+  } catch {
+    // Then there was nothing to forget.
+  }
+}
+
+export function takeSearch(): SearchForm | null {
+  try {
+    const kept = sessionStorage.getItem(SEARCH)
+    sessionStorage.removeItem(SEARCH)
+    return kept ? (JSON.parse(kept) as SearchForm) : null
+  } catch {
+    return null
+  }
+}
+
+/** Open a page of Episteme from the start, so that nothing of the last user stays in it. */
+export function startAgain(place: string) {
+  window.history.replaceState(null, '', place)
+  window.location.reload()
+}

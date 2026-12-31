@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { AddPdfButton } from './AddPdfButton.tsx'
 import { AnswerText } from './AnswerText.tsx'
 import {
+  addPdf,
   addToComparison,
   askQuestion,
   forgetMethod,
@@ -9,46 +11,47 @@ import {
   makeProfile,
   Problem,
   saveMethod,
-  writeNote,
   type Paper,
   type Profile,
   type ProfileReply,
+  type Question,
 } from './api.ts'
+import { hasFullText } from './comparisonList.ts'
+import { DownloadButton } from './DownloadButton.tsx'
+import { hasWord } from './words.ts'
+import { loadAccount, readAccount, useAccount } from './account.ts'
+import { FreeInstead } from './FreeInstead.tsx'
+import { TriesLeft, TryRules } from './FreeTry.tsx'
 import { KeyForm } from './KeyForm.tsx'
 import { useLibrary } from './library.ts'
+import { MorePapers } from './MorePapers.tsx'
+import { YourNotes } from './Notes.tsx'
 import { PaperCard } from './PaperCard.tsx'
-
-// The names on the left must match PARTS in the backend's profile.py.
-const TITLES = {
-  research_question: 'Research question',
-  objective: 'Objective',
-  methodology: 'Methodology',
-  dataset: 'Dataset',
-  techniques: 'Techniques and algorithms',
-  evaluation: 'Evaluation',
-  findings: 'Findings',
-  limitations: 'Limitations',
-  future_work: 'Future work',
-  region: 'Region',
-  assumptions: 'Assumptions',
-}
-
-// Notes that are not saved yet, by paper, so that visiting another page does not lose them.
-const unsavedNotes = new Map<number, string>()
+import { PART_TITLES } from './profileParts.ts'
+import { scholarLink } from './scholar.ts'
+import { unsavedNotes } from './unsavedNotes.ts'
 
 const explain = (error: unknown) =>
   error instanceof Problem ? error.message : 'Something went wrong.'
 
-/** Everything about one paper: its profile, the user's questions, note and saved methodology. */
+// What the backend says when the AI needs a key. tries.py explains the free tries.
+const NEEDS_KEY = ['key_missing', 'key_refused', 'try_rules', 'tries_used', 'tries_over']
+
+/** Everything about one paper: its profile, the user's questions, notes and saved methodology. */
 export function PaperPage({ paperId }: { paperId: number }) {
   const { reload } = useLibrary()
   const [reply, setReply] = useState<ProfileReply | null>(null)
   const [problem, setProblem] = useState('')
   const [waitingFor, setWaitingFor] = useState('')
+  // What has just finished, for people who cannot see it appear.
+  const [done, setDone] = useState('')
   const [wantsNew, setWantsNew] = useState(false)
   // What to do again as soon as the user has saved a key. A function in an object, because React
   // would call a bare function.
-  const [needsKey, setNeedsKey] = useState<{ retry: () => void } | null>(null)
+  // Before a first free try, there are rules to read instead.
+  const [needsKey, setNeedsKey] = useState<{ retry: () => void; isRules?: boolean } | null>(null)
+  // A PDF that looks like another paper. The user decides whether it goes to this one.
+  const [doubtful, setDoubtful] = useState<File | null>(null)
   // Goes up when the user removes the paper, to start again with an empty page.
   const [removals, setRemovals] = useState(0)
 
@@ -65,30 +68,56 @@ export function PaperPage({ paperId }: { paperId: number }) {
   function forgetEverything() {
     unsavedNotes.delete(paperId)
     setReply(null)
+    setDoubtful(null)
     setRemovals((before) => before + 1)
   }
 
   /** Do something that takes a while, and show the new state. Returns whether it worked. */
-  async function run(what: string, work: () => Promise<ProfileReply>): Promise<boolean> {
+  async function run(
+    what: string,
+    work: () => Promise<ProfileReply>,
+    whenDone = '',
+  ): Promise<boolean> {
     let worked = false
     setWaitingFor(what)
+    setDone('')
     setProblem('')
     setNeedsKey(null)
+    setDoubtful(null)
     setWantsNew(false)
     try {
       setReply(await work())
       worked = true
+      setDone(whenDone)
       await reload()
     } catch (error) {
       const code = error instanceof Problem ? error.code : ''
       // A missing key is not a mistake of the user. The form explains enough.
-      if (code !== 'key_missing') setProblem(explain(error))
-      if (code === 'key_missing' || code === 'key_refused') {
-        setNeedsKey({ retry: () => void run(what, work) })
+      if (code !== 'key_missing' && code !== 'try_rules') setProblem(explain(error))
+      if (NEEDS_KEY.includes(code)) {
+        setNeedsKey({
+          retry: () => void run(what, work, whenDone),
+          isRules: code === 'try_rules',
+        })
       }
     }
     setWaitingFor('')
+    // It may have taken a free try.
+    if (readAccount().tries_left > 0) void loadAccount()
     return worked
+  }
+
+  function givePdf(pdf: File, isSure = false) {
+    const work = async () => {
+      try {
+        await addPdf(paperId, pdf, isSure)
+      } catch (error) {
+        if (error instanceof Problem && error.code === 'unsure') setDoubtful(pdf)
+        throw error
+      }
+      return getProfile(paperId)
+    }
+    void run('Reading your PDF…', work, 'Your PDF is added. This paper is in My papers now.')
   }
 
   /** Put this paper on the comparison list, and let the user pick from the papers it cites. */
@@ -98,14 +127,20 @@ export function PaperPage({ paperId }: { paperId: number }) {
     window.location.assign(`#cited-by/${paperId}`)
   }
 
-  if (!reply) return problem ? <p className="problem">{problem}</p> : <p>Loading…</p>
+  if (!reply) return problem ? <p className="problem">{problem}</p> : <p role="status">Loading…</p>
 
   const { paper, profile, questions } = reply
   const ask = (text: string) =>
-    run('Gemini is looking for the answer…', () => askQuestion(paperId, text))
+    run(
+      'Gemini is looking for the answer…',
+      () => askQuestion(paperId, text),
+      'Gemini has answered. You find it under your question.',
+    )
   return (
     <>
-      <PaperCard paper={paper} onRemoved={forgetEverything} />
+      <PaperCard paper={paper} isOpen onRemoved={forgetEverything} />
+      {/* Only OpenAlex has papers like it, so it has to know this one. */}
+      {!hasFullText(paper) && paper.cited_by_count !== null && <FreeInstead paper={paper} />}
       {/* Only a paper that OpenAlex knows has a citation count, and only such a paper has a list
           of references. */}
       {paper.cited_by_count !== null && (
@@ -116,31 +151,89 @@ export function PaperPage({ paperId }: { paperId: number }) {
         </p>
       )}
 
+      {/* Without the full text, the steps below have this button. */}
+      {hasFullText(paper) && !waitingFor && (
+        <p className="row">
+          <AddPdfButton
+            name={paper.full_text === 'yours' ? 'Replace your PDF' : 'Add your own PDF'}
+            className="link"
+            onChoose={givePdf}
+          />
+        </p>
+      )}
+
       {(!profile || reply.is_outdated || wantsNew) && !waitingFor && !needsKey && (
         <MakeProfile
           paper={paper}
           isOutdated={reply.is_outdated}
+          onChoosePdf={givePdf}
           onMake={() =>
-            void run('Gemini is reading the paper. This can take two minutes…', () =>
-              makeProfile(paperId),
+            void run(
+              'Gemini is reading the paper. This can take two minutes…',
+              () => makeProfile(paperId),
+              'The profile is ready.',
             )
           }
         />
       )}
-      {waitingFor && <p role="status">{waitingFor}</p>}
+      {!waitingFor && !needsKey && (
+        <MorePapers
+          papers={[paper]}
+          onSaved={() => void run('Looking again…', () => getProfile(paperId))}
+        />
+      )}
+      {/* Always on the page, because a screen reader only speaks up when its text changes. */}
+      <div role="status">{(waitingFor || done) && <p>{waitingFor || done}</p>}</div>
       {problem && (
         <p className="problem" role="alert">
           {problem}
         </p>
       )}
-      {needsKey && <KeyForm service="gemini" onSaved={needsKey.retry} />}
+      {doubtful && (
+        <p className="row">
+          <button type="button" onClick={() => givePdf(doubtful, true)}>
+            Add “{doubtful.name}” anyway
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDoubtful(null)
+              setProblem('')
+            }}
+          >
+            Don’t add it
+          </button>
+        </p>
+      )}
+      {needsKey?.isRules && (
+        <TryRules
+          onAccepted={needsKey.retry}
+          onOwnKey={() => setNeedsKey({ ...needsKey, isRules: false })}
+        />
+      )}
+      {needsKey && !needsKey.isRules && (
+        <KeyForm
+          service="gemini"
+          takesFocus
+          onSaved={() => {
+            void loadAccount()
+            needsKey.retry()
+          }}
+        />
+      )}
 
       {profile && (
-        <ProfileParts paper={paper} profile={profile} onRemake={() => setWantsNew(true)} />
+        <ProfileParts
+          paper={paper}
+          profile={profile}
+          questions={questions}
+          onRemake={() => setWantsNew(true)}
+          onChoosePdf={givePdf}
+        />
       )}
       {profile && (
         <section aria-labelledby="questions">
-          <h2 id="questions">Questions</h2>
+          <h2 id="questions">Good questions to ask about this paper</h2>
           <div className="row">
             {profile.suggestions
               .filter((text) => !questions.some((one) => one.text === text))
@@ -148,7 +241,7 @@ export function PaperPage({ paperId }: { paperId: number }) {
                 <button
                   key={text}
                   type="button"
-                  className="chip"
+                  className="suggestion"
                   disabled={waitingFor !== ''}
                   onClick={() => void ask(text)}
                 >
@@ -157,14 +250,18 @@ export function PaperPage({ paperId }: { paperId: number }) {
               ))}
           </div>
           <QuestionForm isBusy={waitingFor !== ''} onAsk={ask} />
+          <TriesLeft />
           <p className="facts">
-            Each question sends {paper.file_name ? 'the text of your PDF' : 'the abstract'} to
-            Google again.
+            <i>Each question sends the text that Episteme has of this paper to Google again.</i>
           </p>
           {questions.map((question) => (
             <article key={question.text} className="answer">
               <h3>{question.text}</h3>
-              <AnswerText answer={question.answer} paper={paper} />
+              <AnswerText
+                answer={question.answer}
+                paper={paper}
+                isAbstract={question.source.kind === 'abstract'}
+              />
               <button
                 type="button"
                 className="link"
@@ -176,77 +273,141 @@ export function PaperPage({ paperId }: { paperId: number }) {
           ))}
         </section>
       )}
-      <NoteForm paper={paper} />
+      <YourNotes paper={paper} />
     </>
   )
 }
 
-type MakeProps = { paper: Paper; isOutdated: boolean; onMake: () => void }
+type MakeProps = {
+  paper: Paper
+  isOutdated: boolean
+  onMake: () => void
+  onChoosePdf: (pdf: File) => void
+}
 
 /** Says what goes to Google before anything is sent. */
-function MakeProfile({ paper, isOutdated, onMake }: MakeProps) {
-  if (!paper.file_name && !paper.abstract) {
+function MakeProfile({ paper, isOutdated, onMake, onChoosePdf }: MakeProps) {
+  if (!hasFullText(paper) && !paper.abstract) {
     return (
       <section className="panel" aria-labelledby="make">
         <h2 id="make">Episteme cannot read this paper yet</h2>
         <p>
-          There is no abstract. Download the PDF and add it under <a href="#">Find papers</a>. Then
-          open this page again. <WhereToGetPdf paper={paper} />
+          <WhyNoPdf paper={paper} /> There is no abstract to read either.
         </p>
+        <HowToAddPdf paper={paper} onChoose={onChoosePdf} />
       </section>
     )
   }
   return (
     <section className="panel" aria-labelledby="make">
       <h2 id="make">
-        {isOutdated ? 'Your PDF is new, so make the profile again' : 'Make a profile'}
+        {isOutdated
+          ? 'There is more to read now, so make the profile again'
+          : hasFullText(paper)
+            ? 'Make a profile'
+            : 'Make a profile from the abstract'}
       </h2>
       <p>
-        Gemini, Google’s AI, reads the {paper.file_name ? 'text of your PDF' : 'abstract'} and
+        Gemini, Google’s AI, reads the {hasFullText(paper) ? 'whole paper' : 'abstract'} and
         writes short answers. Episteme then checks that each quote is really in the paper.
       </p>
-      {paper.file_name ? (
+      {paper.full_text === 'online' && (
+        <p>
+          This paper is free online, so Episteme downloads it for you. If the website refuses, it
+          reads the abstract instead and tells you.
+        </p>
+      )}
+      {paper.full_text === 'yours' && (
         <p>
           <strong>The text of your PDF goes to Google.</strong> On a free key, Google may use it to
           improve its products, and people at Google may read it. Do not send a paper that is
           secret, not published yet, or full of personal details.
         </p>
-      ) : (
+      )}
+      {!hasFullText(paper) && (
         <p>
-          An abstract is short, so many parts will say “Not stated”. For a full profile, first add
-          the PDF under <a href="#">Find papers</a>. <WhereToGetPdf paper={paper} />
+          <strong>Why only the abstract?</strong> <WhyNoPdf paper={paper} /> The abstract is the short
+          summary at the start of a paper, so many parts will say “Not stated in the abstract”.
         </p>
       )}
+      <TriesLeft />
       <button type="button" className="primary" onClick={onMake}>
-        {paper.file_name ? 'Send it and make the profile' : 'Make the profile'}
+        {paper.full_text === 'yours' ? 'Send it and make the profile' : 'Make the profile'}
       </button>
+      {!hasFullText(paper) && <HowToAddPdf paper={paper} onChoose={onChoosePdf} />}
     </section>
   )
 }
 
-function WhereToGetPdf({ paper }: { paper: Paper }) {
-  const scholar = `https://scholar.google.com/scholar?${new URLSearchParams({ q: paper.title })}`
-  return paper.pdf_url ? (
-    <a href={paper.pdf_url} target="_blank" rel="noreferrer">
-      Download the free PDF
-    </a>
-  ) : (
+function WhyNoPdf({ paper }: { paper: Paper }) {
+  if (paper.full_text === 'refused') {
+    return 'There is a free PDF online, but Episteme could not download it.'
+  }
+  return paper.free_url
+    ? 'There is a free copy on another website, but Episteme knows no PDF of it.'
+    : 'Episteme knows no free copy of this paper online.'
+}
+
+type HowToProps = { paper: Paper; onChoose: (pdf: File) => void }
+
+function HowToAddPdf({ paper, onChoose }: HowToProps) {
+  const { is_online } = useAccount()
+  return (
     <>
-      OpenAlex knows no free PDF of this paper.{' '}
-      <a href={scholar} target="_blank" rel="noreferrer">
-        Look for one on Google Scholar
-      </a>
+      <p>To let Episteme read the whole paper:</p>
+      <ol>
+        <li>
+          <WhereToGetPdf paper={paper} />.
+        </li>
+        <li>
+          {is_online
+            ? 'Add the file here. Episteme keeps its text in your library, and not the file. Google’s AI gets the text only when you ask about the paper.'
+            : 'Add the file here. It stays on this computer until you ask Google’s AI about the paper.'}
+          <div className="row actions">
+            <AddPdfButton name="Add the PDF" onChoose={onChoose} />
+          </div>
+        </li>
+      </ol>
     </>
   )
 }
 
-type PartsProps = { paper: Paper; profile: Profile; onRemake: () => void }
+function WhereToGetPdf({ paper }: { paper: Paper }) {
+  if (!paper.pdf_url && paper.free_url) {
+    return (
+      <a href={paper.free_url} target="_blank" rel="noreferrer">
+        Look for the PDF on the website with the free copy
+      </a>
+    )
+  }
+  return paper.pdf_url ? (
+    <a href={`#free-pdf/${paper.id}`} target="_blank" rel="noreferrer">
+      Download the free PDF
+    </a>
+  ) : (
+    <a href={scholarLink(paper.title)} target="_blank" rel="noreferrer">
+      Look for the PDF on Google Scholar
+    </a>
+  )
+}
 
-function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
+type PartsProps = {
+  paper: Paper
+  profile: Profile
+  questions: Question[]
+  onRemake: () => void
+  onChoosePdf: (pdf: File) => void
+}
+
+function ProfileParts({ paper: given, profile, questions, onRemake, onChoosePdf }: PartsProps) {
   const { reload, withLatest } = useLibrary()
   const paper = withLatest(given)
   const [problem, setProblem] = useState('')
   const isAbstract = profile.source.kind === 'abstract'
+  // The words that no answer has. The others are explained where they stand.
+  const otherWords = profile.words.filter(
+    ({ word }) => !Object.values(profile.answers).some(({ text }) => hasWord(text, word)),
+  )
 
   function changeMethod() {
     const change = paper.saved_method ? forgetMethod : saveMethod
@@ -256,23 +417,36 @@ function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
       .catch((error: unknown) => setProblem(explain(error)))
   }
 
+  async function describe() {
+    const { describeProfile } = await import('./download/profileFile.ts')
+    // The user may have typed a note without adding it yet.
+    const draft = unsavedNotes.get(paper.id)
+    const notes = [...(draft ? [draft] : []), ...paper.notes.map((note) => note.text)]
+    return describeProfile({ paper, profile, questions, notes })
+  }
+
   return (
     <section aria-labelledby="profile">
-      <h2 id="profile">Profile</h2>
-      <p className="facts">
-        Written by {profile.model} from {isAbstract ? 'the abstract only' : 'your PDF'}
-        {profile.source.is_partial && ', of which it read only a part'}. An AI can misunderstand a
-        paper, and symbols such as μ can come out wrong. Check the PDF before you use a number.{' '}
-        {profile.model.includes('lite') &&
-          'This is Google’s simpler AI, because the better ones were busy or used up for today. '}
-        <button type="button" className="link" onClick={onRemake}>
-          Make it again
-        </button>
-      </p>
-      {Object.entries(TITLES).map(([name, title]) => (
+      <h2 id="profile" className="handwritten">Profile</h2>
+      <DownloadButton title={paper.title} describe={describe} />
+      {isAbstract && !hasFullText(paper) && (
+        <details>
+          <summary>Why only the abstract, and how to get a fuller profile</summary>
+          <p>
+            <WhyNoPdf paper={paper} />
+          </p>
+          <HowToAddPdf paper={paper} onChoose={onChoosePdf} />
+        </details>
+      )}
+      {Object.entries(PART_TITLES).map(([name, title]) => (
         <article key={name} className="answer">
           <h3>{title}</h3>
-          <AnswerText answer={profile.answers[name]} paper={paper} />
+          <AnswerText
+            answer={profile.answers[name]}
+            paper={paper}
+            isAbstract={isAbstract}
+            words={profile.words}
+          />
           {name === 'methodology' &&
             (paper.saved_method || profile.answers[name].state === 'found') && (
               <button type="button" className="link" onClick={changeMethod}>
@@ -287,10 +461,15 @@ function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
         </p>
       )}
       {profile.words.length > 0 && (
+        <p className="facts">
+          Click a word with dots under it to see what it means. The meanings come from the AI itself,
+          not from the paper.
+        </p>
+      )}
+      {otherWords.length > 0 && (
         <article className="answer">
-          <h3>Difficult words</h3>
-          <p className="facts">Click a word to see what it means. These come from the AI itself.</p>
-          {profile.words.map(({ word, meaning }) => (
+          <h3>Other difficult words</h3>
+          {otherWords.map(({ word, meaning }) => (
             <details key={word}>
               <summary>{word}</summary>
               <p>{meaning}</p>
@@ -298,6 +477,13 @@ function ProfileParts({ paper: given, profile, onRemake }: PartsProps) {
           ))}
         </article>
       )}
+      <p className="by-ai">
+        An AI wrote these answers from {isAbstract ? 'the abstract only' : profile.source.is_partial ? 'part of the paper' : 'the full paper'}. Check
+        the quotes before you use them.{' '}
+        <button type="button" className="link" onClick={onRemake}>
+          Make it again
+        </button>
+      </p>
     </section>
   )
 }
@@ -318,7 +504,7 @@ function QuestionForm({ isBusy, onAsk }: QuestionProps) {
       <input
         type="text"
         aria-label="Your own question"
-        placeholder="Ask your own question about this paper"
+        placeholder="Ask your own question"
         maxLength={500}
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -326,56 +512,6 @@ function QuestionForm({ isBusy, onAsk }: QuestionProps) {
       <button type="submit" disabled={isBusy || text.trim().length < 3}>
         Ask
       </button>
-    </form>
-  )
-}
-
-function NoteForm({ paper }: { paper: Paper }) {
-  const { reload } = useLibrary()
-  const [text, setText] = useState(unsavedNotes.get(paper.id) ?? paper.note ?? '')
-  const [saved, setSaved] = useState(paper.note ?? '')
-  const [problem, setProblem] = useState('')
-
-  function save(event: FormEvent) {
-    event.preventDefault()
-    setProblem('')
-    writeNote(paper.id, text)
-      .then(() => {
-        setSaved(text)
-        if (unsavedNotes.get(paper.id) === text) unsavedNotes.delete(paper.id)
-        return reload()
-      })
-      .catch((error: unknown) => setProblem(explain(error)))
-  }
-
-  return (
-    <form onSubmit={save} className="answer">
-      <h2>
-        <label htmlFor="note">Your note</label>
-      </h2>
-      <textarea
-        id="note"
-        rows={4}
-        maxLength={20_000}
-        placeholder="Only you see this. It stays on this computer."
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value)
-          unsavedNotes.set(paper.id, event.target.value)
-        }}
-      />
-      <div className="row">
-        <button type="submit" className="small" disabled={text === saved}>
-          Save note
-        </button>
-        {saved && text === saved && <span className="facts">Saved</span>}
-        {text !== saved && <span className="facts">Not saved yet</span>}
-      </div>
-      {problem && (
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-      )}
     </form>
   )
 }

@@ -7,9 +7,9 @@ import httpx2
 import pytest
 from fake_openalex import RECORDED, FakeOpenAlex
 from fastapi.testclient import TestClient
+from my_library import open_library
 from pypdf import PdfWriter
 from sqlalchemy import Engine, func, select
-from sqlalchemy.orm import Session
 
 from episteme.models import Collection, Paper
 from episteme.pdf import read_clues, read_pdf
@@ -19,7 +19,10 @@ DOI = WORK["doi"].removeprefix("https://doi.org/")
 NOTHING = {"meta": {"count": 0}, "results": []}
 
 
-def make_pdf(*lines: str, title: str = "") -> bytes:
+HELVETICA = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+
+
+def make_pdf(*lines: str, title: str = "", font: str = HELVETICA) -> bytes:
     """Write the smallest PDF that shows these lines on one page."""
     shown = " T* ".join(f"({_escape(line)}) Tj" for line in lines)
     drawing = f"BT /F1 12 Tf 14 TL 50 700 Td {shown} ET"
@@ -29,7 +32,7 @@ def make_pdf(*lines: str, title: str = "") -> bytes:
         "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R "
         "/Resources << /Font << /F1 5 0 R >> >> >>",
         f"<< /Length {len(drawing)} >>\nstream\n{drawing}\nendstream",
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        font,
         f"<< /Title ({_escape(title)}) >>",
     ]
     pdf = "%PDF-1.4\n"
@@ -102,7 +105,7 @@ def test_the_same_pdf_is_stored_once(
 
     assert first == second
     assert len(list((tmp_path / "pdfs").iterdir())) == 1
-    with Session(engine) as session:
+    with open_library(engine) as session:
         assert session.scalar(select(func.count()).select_from(Paper)) == 1
 
 
@@ -120,7 +123,7 @@ def test_a_paper_from_a_search_gets_the_pdf(
     assert found["id"] == first["id"] == second["id"]
     [stored] = (tmp_path / "pdfs").iterdir()
     assert stored.read_bytes() == newer
-    with Session(engine) as session:
+    with open_library(engine) as session:
         assert session.scalar(select(func.count()).select_from(Paper)) == 3
 
 
@@ -140,7 +143,7 @@ def test_finds_the_paper_by_the_title_the_user_gives(
 ) -> None:
     client.get("/api/search", params={"q": "protein"})
     uploaded = send(client, make_pdf("No DOI here"), "scan.pdf").json()["paper"]
-    with Session(engine) as session:
+    with open_library(engine) as session:
         paper = session.get_one(Paper, uploaded["id"])
         session.add(Collection(name="Thesis", papers=[paper]))
         session.commit()
@@ -151,7 +154,7 @@ def test_finds_the_paper_by_the_title_the_user_gives(
     assert reply["recognised"] is True
     assert reply["paper"]["title"] == WORK["title"]
     assert reply["paper"]["file_name"] == "scan.pdf"
-    with Session(engine) as session:
+    with open_library(engine) as session:
         assert session.scalar(select(func.count()).select_from(Paper)) == 3
         paper = session.get_one(Paper, reply["paper"]["id"])
         assert [collection.name for collection in paper.collections] == ["Thesis"]
@@ -240,6 +243,85 @@ def test_refuses_files_that_are_not_pdfs(
 
     monkeypatch.setattr("episteme.uploads.LARGEST_PDF", 100)
     assert send(client, make_pdf("Hi")).status_code == 413
+
+
+def add(
+    client: TestClient, paper_id: int, content: bytes, is_sure: bool = False
+) -> httpx2.Response:
+    return client.put(
+        f"/api/papers/{paper_id}/pdf",
+        params={"name": "mine.pdf", "is_sure": is_sure},
+        content=content,
+        headers={"Content-Type": "application/pdf"},
+    )
+
+
+def test_adds_a_pdf_to_a_paper_without_asking_anyone(
+    client: TestClient, website: FakeOpenAlex, tmp_path: Path
+) -> None:
+    found = client.get("/api/search", params={"q": "protein"}).json()["papers"][0]
+    website.requests.clear()
+
+    paper = add(client, found["id"], make_pdf(WORK["title"])).json()
+    newer = make_pdf(WORK["title"], "Version 2")
+    again = add(client, found["id"], newer).json()
+
+    assert website.requests == []
+    assert paper["id"] == again["id"] == found["id"]
+    assert (paper["full_text"], paper["file_name"]) == ("yours", "mine.pdf")
+    assert paper["is_saved"] is True
+    [stored] = (tmp_path / "pdfs").iterdir()
+    assert stored.read_bytes() == newer
+    assert add(client, 999, newer).status_code == 404
+    assert add(client, found["id"], b"hello").json()["detail"]["code"] == "not_a_pdf"
+
+
+def test_asks_before_it_adds_a_pdf_that_looks_like_another_paper(client: TestClient) -> None:
+    found = client.get("/api/search", params={"q": "protein"}).json()["papers"][0]
+    other = make_pdf("My own essay")
+
+    refusal = add(client, found["id"], other).json()["detail"]
+    scan = add(client, found["id"], make_pdf("")).json()["detail"]
+
+    assert refusal["code"] == scan["code"] == "unsure"
+    assert "another paper" in refusal["message"]
+    assert "scan" in scan["message"]
+    assert client.get(f"/api/uploads/{found['id']}/pdf").status_code == 404
+    assert add(client, found["id"], other, is_sure=True).json()["full_text"] == "yours"
+    # The same file again needs no second warning.
+    assert add(client, found["id"], other).status_code == 200
+
+
+def test_adding_a_pdf_that_episteme_did_not_recognise_before_joins_the_two(
+    client: TestClient, engine: Engine, tmp_path: Path
+) -> None:
+    found = client.get("/api/search", params={"q": "protein"}).json()["papers"][0]
+    content = make_pdf(WORK["title"])
+    unknown = send(client, content).json()["paper"]
+    client.post(f"/api/papers/{unknown['id']}/notes", json={"text": "Read again."})
+
+    paper = add(client, found["id"], content).json()
+
+    assert (paper["id"], paper["notes"][0]["text"]) == (found["id"], "Read again.")
+    [stored] = (tmp_path / "pdfs").iterdir()
+    assert stored.read_bytes() == content
+    with open_library(engine) as session:
+        assert session.get(Paper, unknown["id"]) is None
+
+
+def test_does_not_take_a_pdf_away_from_another_paper(
+    client: TestClient, website: FakeOpenAlex, real_paper: bytes
+) -> None:
+    papers = client.get("/api/search", params={"q": "protein"}).json()["papers"]
+    website.answer = lambda: httpx2.Response(200, json=WORK)
+    owner = send(client, real_paper).json()["paper"]
+    other = next(one for one in papers if one["id"] != owner["id"])
+
+    refusal = add(client, other["id"], real_paper, is_sure=True).json()["detail"]
+
+    assert refusal["code"] == "pdf_taken"
+    assert owner["title"] in refusal["message"]
+    assert client.get(f"/api/uploads/{owner['id']}/pdf").content == real_paper
 
 
 def test_reads_the_arxiv_number_and_a_useful_title() -> None:

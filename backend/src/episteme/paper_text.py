@@ -6,6 +6,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from episteme.sections import FRONT, heading_kind
+from episteme.symbols import STROKE, UNREADABLE
 
 # Journals print their name, the authors or the page number in the first and last lines of a page.
 EDGE_LINES = 3
@@ -19,7 +20,21 @@ REPLACEMENTS = str.maketrans(
         "‐": "-", "‑": "-", "\u00ad": "-", "\u00a0": " ", "\u2009": " ", "\u202f": " ",
         "\u200b": None, "\x00": None,
     }
+    # The pieces that fonts build tall brackets from.
+    | {code: None for code in range(0xF8E5, 0xF8FF) if code not in range(0xF8E8, 0xF8EB)}
 )  # fmt: skip
+CONTROL = r"[\x01-\x08\x0e-\x1b\x7f-\x84\x86-\x9f]"
+# Some fonts draw a symbol in two steps, and many have a small circle instead of a degree sign.
+SYMBOL_REPAIRS = (
+    (re.compile(f"{STROKE} ?="), "≠"),
+    (re.compile("R©"), "®"),
+    (re.compile("˚A"), "Å"),
+    (re.compile(r"(?<=\d)( ?)[◦∘˚]"), r"\1°"),
+    # Some fonts have a control character for the space between words. Others mean a symbol by it,
+    # and private codes mean something only inside the font that has them.
+    (re.compile(rf"(?<=[^\W\d_]){CONTROL}(?=[^\W\d_])"), " "),
+    (re.compile(rf"{CONTROL}|[\ue000-\uf8ff]"), UNREADABLE),
+)
 
 
 @dataclass(frozen=True)
@@ -46,10 +61,10 @@ def clean(raw_pages: list[str]) -> list[Paragraph]:
 
 
 def _split_lines(page: str) -> list[str]:
-    lines = (
-        " ".join(line.split())
-        for line in unicodedata.normalize("NFC", page).translate(REPLACEMENTS).splitlines()
-    )
+    page = unicodedata.normalize("NFC", page).translate(REPLACEMENTS)
+    for wrong, right in SYMBOL_REPAIRS:
+        page = wrong.sub(right, page)
+    lines = (" ".join(line.split()) for line in page.splitlines())
     # Some PDFs put a space after every hyphen, as in "T- cell". Keep "pre- and post-test".
     return [re.sub(r"(?<=\w)- (?=\w)(?!(?:and|or|to)\b)", "-", line) for line in lines if line]
 

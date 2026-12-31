@@ -6,22 +6,21 @@ same thing. We check that each paper really has those words, and we do the count
 
 import re
 import unicodedata
-from datetime import UTC, datetime
+from datetime import datetime
 from itertools import accumulate
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from episteme.answers import Quote
 from episteme.compare_list import MOST_PAPERS
 from episteme.errors import SourceError, explain, refuse
 from episteme.gemini import Gemini
-from episteme.models import Comparison, Paper
+from episteme.models import Comparison, Paper, now
 from episteme.pdf import letters
+from episteme.people import person_of
 from episteme.profile import Profile, read_paper
 from episteme.search import remove_unused_papers
 from episteme.sections import FRONT
@@ -140,9 +139,23 @@ class ComparisonReply(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    # SQLite forgets that our times are in UTC. Without it, a browser shows the wrong day.
-    made_at: Annotated[datetime, AfterValidator(lambda time: time.replace(tzinfo=UTC))]
+    made_at: datetime
+    # None means that the user did not save it.
+    saved_name: str | None
     result: Result
+
+
+class SavedReply(BaseModel):
+    """A saved comparison, with only what a list of them needs."""
+
+    id: int
+    name: str
+    saved_at: datetime
+    titles: list[str]
+
+
+class NameForm(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
 class NewComparison(BaseModel):
@@ -151,14 +164,48 @@ class NewComparison(BaseModel):
 
 @router.get("")
 def list_comparisons(request: Request) -> list[ComparisonReply]:
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         found = session.scalars(select(Comparison).order_by(Comparison.id.desc()))
         replies = [ComparisonReply.model_validate(one) for one in found]
-        with_pdf = set(session.scalars(select(Paper.id).where(Paper.file_hash.is_not(None))))
+        with_pdf = set(session.scalars(select(Paper.id).where(Paper.file_name.is_not(None))))
         for reply in replies:
             for paper in reply.result.papers:
                 paper.has_pdf = paper.id in with_pdf
         return replies
+
+
+@router.get("/saved")
+def list_saved(request: Request) -> list[SavedReply]:
+    """List the comparisons that the user saved, the last saved first."""
+    with person_of(request).session() as session:
+        found = session.scalars(
+            select(Comparison)
+            .where(Comparison.saved_at.is_not(None))
+            .order_by(Comparison.saved_at.desc(), Comparison.id.desc())
+        )
+        return [_reply_saved(one) for one in found]
+
+
+@router.put("/{comparison_id}/saved")
+def save_comparison(comparison_id: int, form: NameForm, request: Request) -> SavedReply:
+    """Save a comparison under a name. If it is saved already, this only changes the name."""
+    with person_of(request).session() as session:
+        comparison = session.get(Comparison, comparison_id)
+        if comparison is None:
+            raise refuse(404, "not_found", "This comparison no longer exists.")
+        comparison.saved_name = form.name
+        comparison.saved_at = comparison.saved_at or now()
+        session.commit()
+        return _reply_saved(comparison)
+
+
+@router.delete("/{comparison_id}/saved", status_code=204)
+def forget_comparison(comparison_id: int, request: Request) -> None:
+    """Take a comparison out of the saved ones. It stays in the History."""
+    with person_of(request).session() as session:
+        if comparison := session.get(Comparison, comparison_id):
+            comparison.saved_name = comparison.saved_at = None
+            session.commit()
 
 
 @router.post("", status_code=201)
@@ -166,7 +213,7 @@ def compare(new: NewComparison, request: Request) -> ComparisonReply:
     """Compare papers that already have a profile. This takes one Gemini request."""
     papers: list[ComparedPaper] = []
     profiles: list[Profile] = []
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         for id_ in dict.fromkeys(new.paper_ids):
             paper = session.get(Paper, id_)
             if paper is None or not paper.has_profile:
@@ -201,7 +248,7 @@ def compare(new: NewComparison, request: Request) -> ComparisonReply:
     _look_in_papers([one for one in mentions if not one.is_exact], request)
 
     result = Result(papers=papers, topics=topics, model=model)
-    with Session(request.app.state.engine) as session:
+    with person_of(request).session() as session:
         comparison = Comparison(result=result.model_dump())
         session.add(comparison)
         session.commit()
@@ -210,12 +257,23 @@ def compare(new: NewComparison, request: Request) -> ComparisonReply:
 
 @router.delete("/{comparison_id}", status_code=204)
 def delete_comparison(comparison_id: int, request: Request) -> None:
-    folder: Path = request.app.state.pdf_folder
-    with Session(request.app.state.engine) as session:
+    shelf = person_of(request).shelf
+    with person_of(request).session() as session:
         if comparison := session.get(Comparison, comparison_id):
             session.delete(comparison)
             # Some papers may have stayed only because of this comparison.
-            remove_unused_papers(session, folder)
+            remove_unused_papers(session, shelf)
+
+
+def _reply_saved(comparison: Comparison) -> SavedReply:
+    return SavedReply.model_validate(
+        {
+            "id": comparison.id,
+            "name": comparison.saved_name,
+            "saved_at": comparison.saved_at,
+            "titles": [paper["title"] for paper in comparison.result["papers"]],
+        }
+    )
 
 
 def count(topic: str, drafts: list[DraftItem], profiles: list[Profile]) -> list[Item]:

@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Collection, Paper } from './api.ts'
+import type { Collection, Paper, SavedComparison } from './api.ts'
 
 /** What the user keeps, and what they want to compare. Every part of the page reads it from here, so they always agree. */
 export type Library = {
@@ -8,6 +8,7 @@ export type Library = {
   collections: Collection[]
   /** The comparison list, oldest first. Its papers may or may not be saved. */
   listed: Paper[] | null
+  savedComparisons: SavedComparison[]
   /** Set when the library could not be read. */
   problem: string | null
   reload: () => Promise<void>
@@ -16,6 +17,12 @@ export type Library = {
 }
 
 export const LibraryContext = createContext<Library | null>(null)
+
+/** Every tag in use, in alphabetical order. */
+export function listTags(papers: Paper[] | null): string[] {
+  const tags = new Set((papers ?? []).flatMap((paper) => paper.tags))
+  return [...tags].sort((a, b) => a.localeCompare(b))
+}
 
 export function useLibrary(): Library {
   const library = useContext(LibraryContext)

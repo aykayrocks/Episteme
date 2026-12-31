@@ -2,26 +2,41 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import {
   listCollections,
   listComparisonList,
+  listSavedComparisons,
   listSavedPapers,
   Problem,
   type Collection,
   type Paper,
+  type SavedComparison,
 } from './api.ts'
 import { LibraryContext } from './library.ts'
+
+/** Without its PDF, Episteme can download a free copy again. */
+function withoutPdf({ full_text, pdf_url }: Paper): Paper['full_text'] {
+  if (full_text !== 'yours' && full_text !== 'found') return full_text
+  return pdf_url ? 'online' : 'none'
+}
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
   const [papers, setPapers] = useState<Paper[] | null>(null)
   const [listed, setListed] = useState<Paper[] | null>(null)
   const [collections, setCollections] = useState<Collection[]>([])
+  const [savedComparisons, setSavedComparisons] = useState<SavedComparison[]>([])
   const [problem, setProblem] = useState<string | null>(null)
 
   const reload = useCallback(
     () =>
-      Promise.all([listSavedPapers(), listCollections(), listComparisonList()])
-        .then(([newPapers, newCollections, newListed]) => {
+      Promise.all([
+        listSavedPapers(),
+        listCollections(),
+        listComparisonList(),
+        listSavedComparisons(),
+      ])
+        .then(([newPapers, newCollections, newListed, newSaved]) => {
           setPapers(newPapers)
           setCollections(newCollections)
           setListed(newListed)
+          setSavedComparisons(newSaved)
           setProblem(null)
         })
         .catch((error: unknown) =>
@@ -42,13 +57,16 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       collection_ids: [],
       file_name: null,
       has_profile: false,
-      note: null,
+      notes: [],
       saved_method: null,
+      tags: [],
+      reading_status: null,
+      reading_since: null,
     }
     const withLatest = (paper: Paper) =>
-      papers ? (known.get(paper.id) ?? { ...paper, ...notKept }) : paper
-    return { papers, listed, collections, problem, reload, withLatest }
-  }, [papers, listed, collections, problem, reload])
+      papers ? (known.get(paper.id) ?? { ...paper, ...notKept, full_text: withoutPdf(paper) }) : paper
+    return { papers, listed, collections, savedComparisons, problem, reload, withLatest }
+  }, [papers, listed, collections, savedComparisons, problem, reload])
 
   return <LibraryContext value={library}>{children}</LibraryContext>
 }

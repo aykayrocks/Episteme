@@ -1,74 +1,50 @@
-import { useState, type FormEvent } from 'react'
-import {
-  addToCollection,
-  addToComparison,
-  createCollection,
-  Problem,
-  removePaper,
-  savePaper,
-  takeFromCollection,
-  takeOffComparison,
-  type Paper,
-} from './api.ts'
+import { addToComparison, setReading, takeOffComparison, type Paper } from './api.ts'
+import { Citations } from './Citations.tsx'
 import { canTakeOff } from './comparisonList.ts'
 import { useLibrary } from './library.ts'
+import { ReadingProgress } from './ReadingProgress.tsx'
+import { SaveButton } from './SaveButton.tsx'
+import { TagChoices } from './Tags.tsx'
+import { useWork } from './useWork.ts'
 
-type Props = { paper: Paper; onRemoved?: () => void }
+/**
+ * The part of a paper that is unfolded, only one at a time. The tags unfold under the line that lists
+ * them, or under the buttons when there is no such line yet. They stay where the user opened them.
+ */
+export type OpenPart = 'tags' | 'tag line' | 'citation' | null
 
-/** The buttons under a paper: save it, remove it, and choose its collections. */
-export function PaperActions({ paper, onRemoved }: Props) {
-  const { collections, reload } = useLibrary()
-  const [isChoosing, setIsChoosing] = useState(false)
-  const [isBusy, setIsBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const [newName, setNewName] = useState('')
+type Props = {
+  paper: Paper
+  titleId: string
+  /**
+   * True in the paper's own window. There, a button compares the paper, which a box does in a list.
+   * Reading progress is for the lists.
+   */
+  isOpen?: boolean
+  open: OpenPart
+  setOpen: (part: OpenPart) => void
+  /** True if the tags above have their own button to change them. */
+  hasTagLine?: boolean
+  onRemoved?: () => void
+}
 
-  async function run(work: () => Promise<unknown>) {
-    setIsBusy(true)
-    setMessage('')
-    try {
-      await work()
-    } catch (error) {
-      setMessage(error instanceof Problem ? error.message : 'Something went wrong.')
-    }
-    await reload()
-    setIsBusy(false)
-  }
-
-  function remove() {
-    const losses = [
-      paper.collection_ids.length > 0 && 'It will leave its collections.',
-      paper.is_listed && 'It stays on your comparison list.',
-      paper.is_listed
-        ? (paper.note || paper.saved_method) &&
-          'Your note and its saved methodology will be deleted.'
-        : (paper.note || paper.has_profile || paper.saved_method) &&
-          'Your note, its profile and its saved methodology will be deleted.',
-      paper.has_profile && 'Comparisons you made with it stay, with their quotes from it.',
-      paper.file_name &&
-        !paper.is_listed &&
-        'Episteme will delete its copy of the PDF. Your own file is not touched.',
-    ].filter(Boolean)
-    const question = ['Remove this paper from My papers?', ...losses].join(' ')
-    if (losses.length > 0 && !window.confirm(question)) return
-    void run(async () => {
-      await removePaper(paper.id)
-      onRemoved?.()
-    })
-  }
+/** The buttons under a paper, to organise it and cite it. In its own window, also to save it. */
+export function PaperActions({
+  paper,
+  titleId,
+  isOpen,
+  open,
+  setOpen,
+  hasTagLine,
+  onRemoved,
+}: Props) {
+  const { collections } = useLibrary()
+  const { run, isBusy, message } = useWork()
+  const toggle = (part: OpenPart) => setOpen(open === part ? null : part)
 
   function compare() {
     if (!paper.is_listed) void run(() => addToComparison(paper.id))
     else if (canTakeOff([paper])) void run(() => takeOffComparison(paper.id))
-  }
-
-  function addNew(event: FormEvent) {
-    event.preventDefault()
-    void run(async () => {
-      const collection = await createCollection(newName)
-      setNewName('')
-      await addToCollection(collection.id, paper.id)
-    })
   }
 
   const names = collections
@@ -78,80 +54,63 @@ export function PaperActions({ paper, onRemoved }: Props) {
   return (
     <div className="actions">
       <div className="row">
-        {paper.is_saved ? (
-          <button type="button" className="small" disabled={isBusy} onClick={remove}>
-            Remove
-          </button>
-        ) : (
+        {isOpen && (
+          <SaveButton paper={paper} titleId={titleId} isSmall onRemoved={onRemoved} />
+        )}
+        {/* A paper can be compared without being saved. */}
+        {isOpen && (
           <button
             type="button"
             className="small"
+            aria-describedby={titleId}
+            aria-pressed={paper.is_listed}
             disabled={isBusy}
-            onClick={() => void run(() => savePaper(paper.id))}
+            onClick={compare}
           >
-            Save
+            Compare
           </button>
         )}
-        {/* A paper can be compared without being saved. */}
+        {paper.is_saved && !hasTagLine && (
+          <button
+            type="button"
+            className="small"
+            aria-describedby={titleId}
+            aria-expanded={open === 'tags'}
+            onClick={() => toggle('tags')}
+          >
+            {paper.tags.length > 0 ? 'Change tags' : 'Add tags'}
+          </button>
+        )}
         <button
           type="button"
           className="small"
-          aria-pressed={paper.is_listed}
-          disabled={isBusy}
-          onClick={compare}
+          aria-describedby={titleId}
+          aria-expanded={open === 'citation'}
+          onClick={() => toggle('citation')}
         >
-          Compare
+          Cite
         </button>
-        <button
-          type="button"
-          className="small"
-          aria-expanded={isChoosing}
-          onClick={() => setIsChoosing(!isChoosing)}
-        >
-          Collections
-        </button>
-        {paper.is_saved && (
-          <span className="facts">Saved{names.length > 0 && ` in ${names.join(', ')}`}</span>
-        )}
-        {paper.is_listed && (
-          <span className="facts">
-            On your <a href="#compare">comparison list</a>
-          </span>
-        )}
+        {/* Always on the page, because a screen reader only speaks up when its text changes. */}
+        <span role="status" className="row">
+          {names.length > 0 && <span className="facts">In {names.join(', ')}</span>}
+          {paper.is_listed && (
+            <span className="facts">
+              On your <a href="#compare">comparison list</a>
+            </span>
+          )}
+        </span>
       </div>
 
-      {isChoosing && (
-        <div className="choices">
-          {collections.map((collection) => {
-            const isIn = paper.collection_ids.includes(collection.id)
-            const change = isIn ? takeFromCollection : addToCollection
-            return (
-              <label key={collection.id}>
-                <input
-                  type="checkbox"
-                  checked={isIn}
-                  disabled={isBusy}
-                  onChange={() => void run(() => change(collection.id, paper.id))}
-                />
-                {collection.name}
-              </label>
-            )
-          })}
-          <form className="row" onSubmit={addNew}>
-            <input
-              type="text"
-              aria-label="Name of a new collection"
-              placeholder="New collection, such as Thesis"
-              maxLength={100}
-              value={newName}
-              onChange={(event) => setNewName(event.target.value)}
-            />
-            <button type="submit" className="small" disabled={isBusy || !newName.trim()}>
-              Add
-            </button>
-          </form>
-        </div>
+      {paper.is_saved && !isOpen && (
+        <ReadingProgress
+          paper={paper}
+          isBusy={isBusy}
+          onChange={(status) => void run(() => setReading(paper.id, status))}
+        />
       )}
+
+      {paper.is_saved && open === 'tags' && <TagChoices paper={paper} />}
+      {open === 'citation' && <Citations paperIds={[paper.id]} />}
       {message && (
         <p className="problem" role="alert">
           {message}

@@ -135,22 +135,40 @@ def test_saves_a_methodology_and_keeps_it_unchanged(
     assert client.delete(address).json()["saved_method"] is None
 
 
+def texts(paper: dict[str, Any]) -> list[str]:
+    return [note["text"] for note in paper["notes"]]
+
+
 def test_a_note_keeps_the_paper(client: TestClient) -> None:
     paper = client.get("/api/search", params={"q": "protein"}).json()["papers"][1]
-    address = f"/api/papers/{paper['id']}/note"
+    address = f"/api/papers/{paper['id']}/notes"
 
-    assert client.put(address, json={"text": " Read this again. "}).json()["is_saved"] is True
-    assert client.get("/api/papers").json()[0]["note"] == "Read this again."
-    assert client.put(address, json={"text": " "}).json()["note"] is None
+    assert client.post(address, json={"text": " Read this again. "}).json()["is_saved"] is True
+    assert client.post(address, json={"text": " "}).status_code == 422
+    assert texts(client.get("/api/papers").json()[0]) == ["Read this again."]
+
+
+def test_a_new_note_never_replaces_another_one(client: TestClient, paper_id: int) -> None:
+    address = f"/api/papers/{paper_id}/notes"
+    client.post(address, json={"text": "First."})
+    second, first = client.post(address, json={"text": "Second."}).json()["notes"]
+
+    changed = client.put(f"{address}/{first['id']}", json={"text": "First, better."}).json()
+    assert texts(changed) == ["Second.", "First, better."]
+    assert changed["notes"][1]["written_at"] == first["written_at"]
+
+    assert texts(client.delete(f"{address}/{second['id']}").json()) == ["First, better."]
+    lost = client.put(f"{address}/{second['id']}", json={"text": "Too late."})
+    assert lost.json()["detail"]["message"] == "This note no longer exists. Reload the page."
 
 
 def test_removing_a_paper_removes_what_was_made_with_it(client: TestClient, paper_id: int) -> None:
     client.post(f"/api/papers/{paper_id}/profile")
-    client.put(f"/api/papers/{paper_id}/note", json={"text": "Good."})
+    client.post(f"/api/papers/{paper_id}/notes", json={"text": "Good."})
 
     paper = client.delete(f"/api/papers/{paper_id}/saved").json()
 
-    assert (paper["note"], paper["has_profile"]) == (None, False)
+    assert (paper["notes"], paper["has_profile"]) == ([], False)
 
 
 def test_everything_moves_along_when_the_user_corrects_the_paper(
@@ -158,15 +176,18 @@ def test_everything_moves_along_when_the_user_corrects_the_paper(
 ) -> None:
     website.answer = lambda: httpx2.Response(200, json=RECORDED)
     known = client.get("/api/search", params={"q": "protein"}).json()["papers"][1]
-    client.put(f"/api/papers/{known['id']}/note", json={"text": "First."})
+    client.post(f"/api/papers/{known['id']}/notes", json={"text": "First."})
     client.post(f"/api/papers/{paper_id}/profile")
-    client.put(f"/api/papers/{paper_id}/note", json={"text": "Second."})
+    client.post(f"/api/papers/{paper_id}/notes", json={"text": "Second."})
     website.answer = lambda: httpx2.Response(200, json=WORK)
 
     paper = client.put(f"/api/uploads/{paper_id}/paper", json={"text": WORK["doi"]}).json()["paper"]
 
     assert paper["id"] == known["id"]
-    assert paper["note"] == "First.\n\nSecond."
+    assert [(note["id"], note["text"]) for note in paper["notes"]] == [
+        (2, "Second."),
+        (1, "First."),
+    ]
     reply = client.get(f"/api/papers/{known['id']}/profile").json()
     assert reply["profile"] is not None
     assert reply["is_outdated"] is False

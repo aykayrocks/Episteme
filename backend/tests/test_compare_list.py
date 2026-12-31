@@ -5,10 +5,10 @@ from typing import Any
 
 import httpx2
 from fake_gemini import FakeGemini
-from fake_openalex import FakeOpenAlex
+from fake_openalex import RECORDED, FakeOpenAlex
 from fastapi.testclient import TestClient
+from my_library import open_library
 from sqlalchemy import Engine
-from sqlalchemy.orm import Session
 from test_compare import add_paper, written
 from test_uploads import make_pdf
 
@@ -25,7 +25,7 @@ def search(client: TestClient) -> list[dict[str, Any]]:
 
 
 def forget_searches(engine: Engine) -> None:
-    with Session(engine) as session:
+    with open_library(engine) as session:
         session.query(SavedSearch).delete()
         session.commit()
 
@@ -92,7 +92,7 @@ def test_a_pdf_stays_as_long_as_a_comparison_needs_it(
     website.answer = lambda: httpx2.Response(404)
     paper = upload(client, make_pdf("Draft")).json()["paper"]
     other = add_paper(engine, "Sleep", "ANOVA")
-    with Session(engine) as session:
+    with open_library(engine) as session:
         source = session.get_one(Paper, other).profile or {}
         mine = session.get_one(Paper, paper["id"])
         mine.profile = source | {"source": source["source"] | {"file_hash": mine.file_hash}}
@@ -134,3 +134,38 @@ def test_a_profile_for_a_comparison_is_not_saved(client: TestClient, google: Fak
 
     assert client.get("/api/comparison-list").json()[0]["has_profile"]
     assert client.get("/api/papers").json() == []
+
+
+def test_a_slow_openalex_does_not_lock_the_database(
+    client: TestClient, engine: Engine, website: FakeOpenAlex
+) -> None:
+    other = add_paper(engine, "Sleep", "ANOVA")
+
+    def answer() -> httpx2.Response:
+        client.post(f"/api/papers/{other}/notes", json={"text": "Written meanwhile"})
+        return httpx2.Response(404)
+
+    website.answer = answer
+    upload(client, make_pdf("Draft", "doi: 10.1000/182"))
+
+    assert website.requests
+    [note] = client.get(f"/api/papers/{other}/profile").json()["paper"]["notes"]
+    assert note["text"] == "Written meanwhile"
+
+
+def test_the_same_pdf_twice_at_once_is_one_paper(
+    client: TestClient, website: FakeOpenAlex, tmp_path: Path
+) -> None:
+    work = RECORDED["results"][0]
+    pdf = make_pdf(work["title"], f"doi: {work['doi'].removeprefix('https://doi.org/')}")
+
+    def answer() -> httpx2.Response:
+        website.answer = lambda: httpx2.Response(200, json=work)
+        upload(client, pdf)
+        return httpx2.Response(200, json=work)
+
+    website.answer = answer
+
+    assert upload(client, pdf).json()["recognised"] is True
+    assert titles(client, "/api/comparison-list") == [work["title"]]
+    assert len(list(tmp_path.rglob("*.pdf"))) == 1

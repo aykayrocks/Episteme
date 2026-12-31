@@ -2,9 +2,9 @@
 
 import pytest
 from alembic import command
+from my_library import open_library
 from sqlalchemy import Engine, func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 
 from episteme.database import migration_config, upgrade_database
 from episteme.models import Collection, CollectionPaper, Paper
@@ -15,20 +15,20 @@ def make_paper(title: str) -> Paper:
 
 
 def test_a_paper_can_be_in_two_collections(engine: Engine) -> None:
-    with Session(engine) as session:
+    with open_library(engine) as session:
         paper = make_paper("Clean air")
         session.add_all(
             [Collection(name="Thesis", papers=[paper]), Collection(name="Air", papers=[paper])]
         )
         session.commit()
 
-    with Session(engine) as session:
+    with open_library(engine) as session:
         saved = session.scalars(select(Paper)).one()
         assert [collection.name for collection in saved.collections] == ["Air", "Thesis"]
 
 
 def test_deleting_a_collection_keeps_its_papers(engine: Engine) -> None:
-    with Session(engine) as session:
+    with open_library(engine) as session:
         session.add(Collection(name="Thesis", papers=[make_paper("Clean air")]))
         session.commit()
         session.delete(session.scalars(select(Collection)).one())
@@ -39,14 +39,14 @@ def test_deleting_a_collection_keeps_its_papers(engine: Engine) -> None:
 
 
 def test_two_collections_cannot_share_a_name(engine: Engine) -> None:
-    with Session(engine) as session:
+    with open_library(engine) as session:
         session.add_all([Collection(name="Thesis"), Collection(name="THESIS")])
         with pytest.raises(IntegrityError):
             session.commit()
 
 
 def test_a_collection_cannot_hold_a_paper_that_does_not_exist(engine: Engine) -> None:
-    with Session(engine) as session:
+    with open_library(engine) as session:
         collection = Collection(name="Thesis")
         session.add(collection)
         session.flush()
@@ -55,6 +55,7 @@ def test_a_collection_cannot_hold_a_paper_that_does_not_exist(engine: Engine) ->
             session.commit()
 
 
+@pytest.mark.usefixtures("on_a_laptop")
 def test_updating_an_older_database_keeps_saved_data(engine: Engine) -> None:
     command.downgrade(migration_config(engine), "0001")
     with engine.begin() as connection:

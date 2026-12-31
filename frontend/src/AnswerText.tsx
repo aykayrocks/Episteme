@@ -1,13 +1,22 @@
-import type { Answer, Paper, Quote } from './api.ts'
+import { UNREADABLE, type Answer, type Paper, type Quote } from './api.ts'
+import { ExplainedText, type Word } from './ExplainedText.tsx'
+import { usePdfAddress } from './pdfAddress.ts'
+import { placeOf } from './quotePlace.ts'
 
-// The backend uses these names when a paper's own headings do not tell us more.
-const UNKNOWN_SECTIONS = ['front', 'other']
-
-type Props = { answer: Answer; paper: Paper }
+type Props = {
+  answer: Answer
+  paper: Paper
+  /** True if the AI read no more than the abstract. The paper itself may say more. */
+  isAbstract?: boolean
+  /** Difficult words. A click on one in the answer shows its meaning. */
+  words?: Word[]
+}
 
 /** One answer about a paper, with the paper's own sentences to prove it. */
-export function AnswerText({ answer, paper }: Props) {
-  if (answer.state === 'not_stated') return <p className="facts">Not stated.</p>
+export function AnswerText({ answer, paper, isAbstract, words = [] }: Props) {
+  if (answer.state === 'not_stated') {
+    return <p className="facts">Not stated{isAbstract && ' in the abstract'}.</p>
+  }
   if (answer.state === 'unconfirmed') {
     return (
       <p className="facts">
@@ -17,7 +26,7 @@ export function AnswerText({ answer, paper }: Props) {
   }
   return (
     <>
-      <p>{answer.text}</p>
+      <ExplainedText text={answer.text} words={words} />
       <details>
         <summary>
           {answer.quotes.length === 1 ? 'Quote' : 'Quotes'} from the paper ({answer.quotes.length})
@@ -36,6 +45,12 @@ export function Quotes({ quotes, pdfOf }: QuotesProps) {
   return quotes.map((quote) => (
     <blockquote key={quote.text}>
       {quote.text}
+      {quote.text.includes(UNREADABLE) && (
+        <p className="facts">
+          {UNREADABLE} is a symbol that Episteme could not read. Look it up in the paper before you
+          use a number.
+        </p>
+      )}
       <footer>
         <QuotePlace page={quote.page} section={quote.section} pdfOf={pdfOf} />
       </footer>
@@ -46,18 +61,18 @@ export function Quotes({ quotes, pdfOf }: QuotesProps) {
 type PlaceProps = { page: number | null; section: string; pdfOf: number | null }
 
 function QuotePlace({ page, section, pdfOf }: PlaceProps) {
-  if (page === null) return 'From the abstract'
-  const name = `Page ${page} of the PDF`
+  const pdfAddress = usePdfAddress()
+  const { place, section: inSection } = placeOf({ page, section })
   return (
     <>
-      {pdfOf ? (
-        <a href={`/api/uploads/${pdfOf}/pdf#page=${page}`} target="_blank" rel="noreferrer">
-          {name}
+      {pdfOf && page !== null ? (
+        <a href={pdfAddress(pdfOf, page)} target="_blank" rel="noreferrer">
+          {place}
         </a>
       ) : (
-        name
+        place
       )}
-      {!UNKNOWN_SECTIONS.includes(section) && `, ${section}`}
+      {inSection}
     </>
   )
 }

@@ -1,76 +1,103 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Quotes } from './AnswerText.tsx'
-import { listComparisons, Problem, type Comparison, type SharedItem } from './api.ts'
+import { makerOf, type Comparison, type SharedItem } from './api.ts'
+import { DownloadButton } from './DownloadButton.tsx'
 import { FieldWarning } from './FieldWarning.tsx'
-
-// The names on the left must match TOPICS in the backend's compare.py.
-const TOPICS = {
-  techniques: { title: 'Methods and algorithms', one: 'method' },
-  datasets: { title: 'Datasets and what was studied', one: 'dataset' },
-  metrics: { title: 'How results were measured', one: 'measure' },
-  regions: { title: 'Regions', one: 'region' },
-  assumptions: { title: 'Assumptions', one: 'assumption' },
-}
+import { Overall } from './Overall.tsx'
+import { useLibrary } from './library.ts'
+import { areFromDifferentPlaces } from './sayInWords.ts'
+import { SaveComparison } from './SaveComparison.tsx'
+import { SideBySide } from './SideBySide.tsx'
+import { TOPICS, type Topic as TopicName } from './topics.ts'
+import { useComparison } from './useComparison.ts'
+import { useProfiles } from './useProfiles.ts'
 
 type ComparedPaper = Comparison['result']['papers'][number]
 
-/** One finished comparison: a chart for each topic, with the quotes behind every bar. */
+/** One finished comparison. Nothing here uses a Gemini request. */
 export function ComparisonPage({ id }: { id: number }) {
-  const [comparison, setComparison] = useState<Comparison | null>(null)
-  const [problem, setProblem] = useState('')
-
-  useEffect(() => {
-    let isOpen = true
-    listComparisons()
-      .then((all) => {
-        if (!isOpen) return
-        const found = all.find((one) => one.id === id)
-        if (found) setComparison(found)
-        else setProblem('This comparison no longer exists.')
-      })
-      .catch((error: unknown) => {
-        if (isOpen) setProblem(error instanceof Problem ? error.message : 'Something went wrong.')
-      })
-    return () => {
-      isOpen = false
-    }
-  }, [id])
-
-  if (!comparison) return problem ? <p className="problem">{problem}</p> : <p>Loading…</p>
-
-  const { papers, topics, model } = comparison.result
+  const { comparison, problem } = useComparison(id)
+  const name = useLibrary().savedComparisons.find((one) => one.id === id)?.name
+  if (!comparison) return problem ? <p className="problem">{problem}</p> : <p role="status">Loading…</p>
   return (
-    <>
+    <div className="comparison">
       <p>
         <a href="#compare">All comparisons</a>
       </p>
-      <h2>What these {papers.length} papers share</h2>
+      {name && <h2 className="page-title handwritten">{name}</h2>}
+      <FieldWarning papers={comparison.result.papers} />
+      <Results id={id} result={comparison.result} />
+      <p className="row next">
+        <a className="button primary" href={`#gaps/${id}`}>
+          Next: possible gaps
+        </a>
+        <a className="button" href="#question">
+          Find more papers
+        </a>
+      </p>
+    </div>
+  )
+}
+
+/** The papers side by side, what that adds up to, and the counts for those who want them. */
+function Results({ id, result }: { id: number; result: Comparison['result'] }) {
+  const { profiles, problem } = useProfiles(result.papers.map((paper) => paper.id))
+  const [hasCharts, setHasCharts] = useState(false)
+  if (problem) {
+    return (
+      <p className="problem" role="alert">
+        {problem}
+      </p>
+    )
+  }
+  if (!profiles) return <p role="status">Loading…</p>
+  const { papers } = result
+  return (
+    <>
+      <div className="comparison-do">
+        <SaveComparison id={id} />
+        <DownloadButton
+          title={`Comparison of ${papers.length} papers`}
+          describe={async () =>
+            (await import('./download/comparisonFile.ts')).describeComparison(result, profiles)
+          }
+          writeExcel={async () => (await import('./download/excel.ts')).writeExcel(result, profiles)}
+        />
+      </div>
+      <SideBySide
+        papers={result.papers}
+        profiles={profiles}
+        hasOwnScores={areFromDifferentPlaces(result)}
+      />
+      <Overall result={result} profiles={profiles} />
+      <button type="button" aria-expanded={hasCharts} onClick={() => setHasCharts(!hasCharts)}>
+        {hasCharts ? 'Hide the charts' : 'Show the counts as charts'}
+      </button>
+      {hasCharts && <Shared result={result} />}
+    </>
+  )
+}
+
+/** A chart for each topic. Each bar opens, to show its papers and quotes. */
+function Shared({ result: { papers, topics, model } }: { result: Comparison['result'] }) {
+  return (
+    <section className="counts">
+      <h2 className="page-title">What these {papers.length} papers share</h2>
       <p>
         Each bar shows how many of the {papers.length} papers have something. Click a bar to see
         which papers, and their own words.
       </p>
       <p className="facts">
         This is only about these {papers.length} papers, not about the whole field.{' '}
-        {`${model} decided which words mean the same thing. Episteme looked up the words in each paper’s profile, and did the counting. `}
+        {`${makerOf(model)} AI (${model}) decided which words mean the same thing. Episteme looked up the words in each paper’s profile, and did the counting. `}
         The AI can still miss something, so a count can be too low.
         {model.includes('lite') &&
           ' This is Google’s simpler AI, because the better ones were busy or used up for today.'}
       </p>
-      <FieldWarning papers={papers} />
-      <details className="choices">
-        <summary>The {papers.length} papers</summary>
-        <ol>
-          {papers.map((paper) => (
-            <li key={paper.id}>
-              <PaperTitle paper={paper} />
-            </li>
-          ))}
-        </ol>
-      </details>
-      {Object.entries(TOPICS).map(([name, { title, one }]) => (
-        <Topic key={name} title={title} one={one} items={topics[name]} papers={papers} />
+      {(Object.keys(TOPICS) as TopicName[]).map((name) => (
+        <Topic key={name} {...TOPICS[name]} items={topics[name]} papers={papers} />
       ))}
-    </>
+    </section>
   )
 }
 
@@ -92,8 +119,9 @@ function Topic({ title, one, items, papers }: TopicProps) {
       {single.length > 0 && (
         <details className="singles">
           <summary>
-            {one === 'method' ? 'Less explored here: ' : ''}
-            {single.length} found in only one paper
+            {one === 'method' && 'Less explored here: '}
+            {single.length} {one}
+            {single.length > 1 && 's'} found in only one paper
           </summary>
           {one === 'method' && (
             <p className="facts">

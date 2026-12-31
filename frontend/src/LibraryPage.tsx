@@ -1,22 +1,42 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { changeCollection, deleteCollection, Problem, type Collection, type Paper } from './api.ts'
 import { AnswerText } from './AnswerText.tsx'
-import { useLibrary } from './library.ts'
+import { Boards } from './Boards.tsx'
+import { Citations } from './Citations.tsx'
+import { DownloadChoices } from './DownloadButton.tsx'
+import { focusNextTo } from './focusNextTo.ts'
+import { listTags, useLibrary } from './library.ts'
+import {
+  AT_ONCE,
+  choose,
+  findPapers,
+  useChoices,
+  type Order,
+  type View,
+} from './libraryChoices.ts'
+import { belongs, findView, nameView, READING_LISTS } from './libraryViews.ts'
 import { PaperCard } from './PaperCard.tsx'
-
-type View = 'all' | 'pdfs' | 'methods' | number // A number is the ID of a collection.
-
-type Order = 'saved' | 'newest' | 'cited' | 'title'
+import { SavedComparisons } from './SavedComparisons.tsx'
+import { SavedGaps } from './SavedGaps.tsx'
 
 export function LibraryPage() {
   const { papers, collections, problem, reload } = useLibrary()
-  const [order, setOrder] = useState<Order>('saved')
-  const [chosen, setChosen] = useState<View>('all')
+  const choices = useChoices()
+  const [isCiting, setIsCiting] = useState(false)
+  const [isDownloading, setIsDownloading] = useState(false)
+  const list = useRef<HTMLOListElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
+  const { order, words, most } = choices
 
   // The backend may have started after the page did.
   useEffect(() => {
     void reload()
   }, [reload])
+
+  // The tile or link that opened a list is gone then, and the user may have scrolled down.
+  useEffect(() => {
+    if (document.activeElement === document.body) title.current?.focus()
+  }, [choices.view])
 
   if (problem) {
     return (
@@ -28,61 +48,124 @@ export function LibraryPage() {
       </>
     )
   }
-  if (!papers) return <p>Loading…</p>
+  if (!papers) return <p role="status">Loading…</p>
 
-  // The chosen collection may have been deleted.
-  const collection = collections.find((one) => one.id === chosen)
-  const view = typeof chosen === 'number' && !collection ? 'all' : chosen
-  const shown = sortPapers(
-    papers.filter((paper) => belongs(paper, view)),
-    order,
+  // The lists themselves are in the sidebar, which a phone hides. So the title names the open one.
+  const view = findView(choices.view, collections)
+  const collection = collections.find((one) => one.id === view)
+  const listName = nameView(view, collections)
+  const isByReading = READING_LISTS.some((one) => one.view === view)
+  // The last paper with the chosen tag may have lost it.
+  const tags = listTags(papers)
+  const tag = tags.includes(choices.tag) ? choices.tag : ''
+  const inView = papers.filter(
+    (paper) => belongs(paper, view) && (!tag || paper.tags.includes(tag)),
   )
-  const views: { view: View; name: string }[] = [
-    { view: 'all', name: 'All papers' },
-    { view: 'pdfs', name: 'Your PDFs' },
-    { view: 'methods', name: 'Saved methodologies' },
-    ...collections.map((one) => ({ view: one.id, name: one.name })),
-  ]
+  const isSearching = words.trim() !== ''
+  const shown = sortPapers(findPapers(inView, words), order, view)
 
-  return (
+  const fileTitle = `My papers and notes${listName ? `: ${listName}` : ''}`
+
+  const shelf = (
     <>
-      <div className="row" role="group" aria-label="Which papers to show">
-        {views.map((one) => (
-          <button
-            key={one.view}
-            type="button"
-            className="chip"
-            aria-pressed={one.view === view}
-            onClick={() => setChosen(one.view)}
-          >
-            {one.name} ({papers.filter((paper) => belongs(paper, one.view)).length})
-          </button>
-        ))}
-      </div>
-
-      {collection && <CollectionHeader key={collection.id} collection={collection} />}
-
-      {shown.length > 1 && (
-        <div className="filters">
+      {papers.length > 0 && (
+        <div className="find" role="search">
+          <label htmlFor="find">Find in My papers</label>
+          <input
+            id="find"
+            type="search"
+            value={words}
+            maxLength={200}
+            placeholder="A title, author, tag or note"
+            onChange={(event) => {
+              choose({ words: event.target.value })
+              // The citations would be made again after every letter.
+              setIsCiting(false)
+            }}
+          />
+        </div>
+      )}
+      <div className="filters">
+        {shown.length > 1 && (
           <label>
             Sort by
-            <select value={order} onChange={(event) => setOrder(event.target.value as Order)}>
-              <option value="saved">Last saved</option>
+            <select value={order} onChange={(event) => choose({ order: event.target.value as Order })}>
+              <option value="saved">{nameUsualOrder(view)}</option>
               <option value="newest">Newest</option>
               <option value="cited">Most cited</option>
               <option value="title">Title</option>
+              {!isByReading &&
+                READING_LISTS.map((one) => (
+                  <option key={one.view} value={one.view}>
+                    {one.name} first
+                  </option>
+                ))}
             </select>
           </label>
-        </div>
+        )}
+        {tags.length > 0 && (
+          <label>
+            Tag
+            <select value={tag} onChange={(event) => choose({ tag: event.target.value })}>
+              <option value="">All</option>
+              {tags.map((one) => (
+                <option key={one}>{one}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {shown.length > 0 && (
+          <button
+            type="button"
+            className="small"
+            aria-expanded={isCiting}
+            onClick={() => setIsCiting(!isCiting)}
+          >
+            Export citations ({shown.length})
+          </button>
+        )}
+        {shown.length > 0 && (
+          <button
+            type="button"
+            className="small"
+            aria-expanded={isDownloading}
+            onClick={() => setIsDownloading(!isDownloading)}
+          >
+            Download my notes ({shown.length})
+          </button>
+        )}
+      </div>
+      {isCiting && shown.length > 0 && <Citations paperIds={shown.map((paper) => paper.id)} />}
+      {isDownloading && shown.length > 0 && (
+        <DownloadChoices
+          title={fileTitle}
+          describe={async () =>
+            (await import('./download/notesFile.ts')).describeNotes(fileTitle, shown)
+          }
+        />
       )}
 
-      {shown.length === 0 ? (
-        <p>{explainEmpty(view)}</p>
+      <p role="status" className="facts">
+        {isSearching && inView.length > 0 && `Found ${shown.length} of ${inView.length} papers here.`}
+      </p>
+      {shown.length === 0 && isSearching && inView.length > 0 ? (
+        <p>
+          No paper here has all of these words in its title, authors, tags or your notes.{' '}
+          <button type="button" className="link" onClick={() => choose({ words: '' })}>
+            Clear the search
+          </button>
+        </p>
+      ) : shown.length === 0 ? (
+        <p>{tag ? `No paper here has the tag “${tag}”.` : explainEmpty(view)}</p>
       ) : (
-        <ol className="papers">
-          {shown.map((paper) => (
+        <ol ref={list} className="papers cards">
+          {shown.slice(0, most).map((paper, index) => (
             <li key={paper.id}>
-              <PaperCard paper={paper} />
+              <PaperCard
+                paper={paper}
+                showsActions
+                onRemoved={() => focusNextTo(list.current?.children[index], 'h2 a')}
+              />
               {view === 'methods' && paper.saved_method && (
                 <div className="choices">
                   <AnswerText answer={paper.saved_method} paper={paper} />
@@ -92,13 +175,54 @@ export function LibraryPage() {
           ))}
         </ol>
       )}
+      {shown.length > most && (
+        <div className="row actions">
+          <button type="button" onClick={() => choose({ most: most + AT_ONCE })}>
+            Show {Math.min(AT_ONCE, shown.length - most)} more
+          </button>
+          <button type="button" className="link" onClick={() => choose({ most: shown.length })}>
+            Show all {shown.length}
+          </button>
+        </div>
+      )}
+    </>
+  )
+
+  return (
+    <>
+      <h2 ref={title} tabIndex={-1} className="page-title handwritten">
+        My papers{listName && `: ${listName}`}
+      </h2>
+      {collection && <ListHeader key={collection.id} list={collection} />}
+      {view === 'all' && (papers.length > 0 || collections.length > 0) && (
+        <>
+          <Boards papers={papers} />
+          <h2>All papers</h2>
+        </>
+      )}
+      {view === 'gaps' ? <SavedGaps /> : view === 'comparisons' ? <SavedComparisons /> : shelf}
     </>
   )
 }
 
+function nameUsualOrder(view: View): string {
+  if (view === 'to_read') return 'What to read next'
+  if (view === 'reading') return 'Last started'
+  return view === 'finished' ? 'Last finished' : 'Last saved'
+}
+
 /** The backend already sends the last saved paper first. A paper without a year goes last. */
-function sortPapers(papers: Paper[], order: Order): Paper[] {
-  if (order === 'saved') return papers
+function sortPapers(papers: Paper[], order: Order, view: View): Paper[] {
+  if (order === 'to_read' || order === 'reading' || order === 'finished') {
+    const rank = (paper: Paper) => (paper.reading_status === order ? 0 : 1)
+    return papers.toSorted((a, b) => rank(a) - rank(b))
+  }
+  if (order === 'saved') {
+    // What has waited longest.
+    if (view === 'to_read') return papers.toSorted(compareDates)
+    if (view === 'reading' || view === 'finished') return papers.toSorted((a, b) => compareDates(b, a))
+    return papers
+  }
   return papers.toSorted((a, b) => {
     if (order === 'title') return a.title.localeCompare(b.title)
     if (order === 'newest') return (b.year ?? 0) - (a.year ?? 0)
@@ -106,25 +230,50 @@ function sortPapers(papers: Paper[], order: Order): Paper[] {
   })
 }
 
-function belongs(paper: Paper, view: View): boolean {
-  if (view === 'all') return true
-  if (view === 'pdfs') return paper.file_name !== null
-  if (view === 'methods') return paper.saved_method !== null
-  return paper.collection_ids.includes(view)
+function compareDates(a: Paper, b: Paper): number {
+  return Date.parse(a.reading_since ?? '') - Date.parse(b.reading_since ?? '')
 }
 
-function explainEmpty(view: View): string {
-  if (view === 'all') return 'Nothing here yet. Find a paper and press Save, or upload a PDF.'
+function explainEmpty(view: View): ReactNode {
+  if (view === 'all') {
+    return (
+      <>
+        Nothing saved yet. Press Save beside a paper in <a href="#question">Question</a>, or upload a
+        PDF there.
+      </>
+    )
+  }
+  const allPapers = (
+    <button type="button" className="link" onClick={() => choose({ view: 'all' })}>
+      All papers
+    </button>
+  )
+  const status = READING_LISTS.find((one) => one.view === view)
+  if (status) {
+    return (
+      <>
+        No papers here yet. Open {allPapers} and choose “{status.name}” under a paper.
+      </>
+    )
+  }
   if (view === 'pdfs') return 'You have not uploaded a PDF yet.'
-  if (view === 'methods') return 'Open the profile of a paper to save its methodology here.'
-  return 'This collection is empty. Press Collections under a paper to add it.'
+  if (view === 'methods') {
+    return 'No saved methodologies yet. Open a paper, go to Methodology in its profile, and press “Save this methodology”.'
+  }
+  return (
+    <>
+      This list is empty. Press Save beside a paper in <a href="#question">Question</a> or{' '}
+      {allPapers}, and choose this list.
+    </>
+  )
 }
 
-function CollectionHeader({ collection }: { collection: Collection }) {
+/** What one of the user's own lists is for, and buttons to change or delete it. */
+function ListHeader({ list }: { list: Collection }) {
   const { reload } = useLibrary()
   const [isEditing, setIsEditing] = useState(false)
-  const [name, setName] = useState(collection.name)
-  const [description, setDescription] = useState(collection.description ?? '')
+  const [name, setName] = useState(list.name)
+  const [description, setDescription] = useState(list.description ?? '')
   const [message, setMessage] = useState('')
 
   async function run(work: () => Promise<unknown>) {
@@ -140,19 +289,18 @@ function CollectionHeader({ collection }: { collection: Collection }) {
 
   function save(event: FormEvent) {
     event.preventDefault()
-    void run(() => changeCollection(collection.id, name, description))
+    void run(() => changeCollection(list.id, name, description))
   }
 
   function remove() {
-    const question = `Delete the collection “${collection.name}”? Its papers stay in My papers.`
-    if (window.confirm(question)) void run(() => deleteCollection(collection.id))
+    const question = `Delete the list “${list.name}”? Its papers stay in My papers.`
+    if (window.confirm(question)) void run(() => deleteCollection(list.id))
   }
 
   return (
-    <section className="panel" aria-labelledby="collection-name">
-      <h2 id="collection-name">{collection.name}</h2>
+    <section className="list-header" aria-label="This list">
       {isEditing ? (
-        <form onSubmit={save}>
+        <form className="panel" onSubmit={save}>
           <label>
             Name
             <input
@@ -182,13 +330,13 @@ function CollectionHeader({ collection }: { collection: Collection }) {
         </form>
       ) : (
         <>
-          {collection.description && <p>{collection.description}</p>}
+          {list.description && <p>{list.description}</p>}
           <div className="row">
-            <button type="button" className="link" onClick={() => setIsEditing(true)}>
-              Edit
+            <button type="button" className="small" onClick={() => setIsEditing(true)}>
+              Rename
             </button>
-            <button type="button" className="link" onClick={remove}>
-              Delete
+            <button type="button" className="small" onClick={remove}>
+              Delete list
             </button>
           </div>
         </>

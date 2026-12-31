@@ -5,13 +5,13 @@ import io
 import logging
 import re
 import unicodedata
-from contextlib import suppress
 from dataclasses import dataclass
-from pathlib import Path, PurePath
+from pathlib import PurePath
 
 from pypdf import PageObject, PdfReader
 
 from episteme.links import ARXIV_ID, DOI, arxiv_doi, clean_doi
+from episteme.symbols import repair_fonts
 
 # Some files start with a cover page, so the paper's own first page can be the second one.
 PAGES_TO_READ = 2
@@ -72,15 +72,13 @@ def is_title_near_start(title: str, text: str) -> bool:
     return bool(wanted) and wanted in letters(text)[: OPENING_LETTERS + len(wanted)]
 
 
-def pdf_path(folder: Path, file_hash: str | None) -> Path | None:
-    return folder / f"{file_hash}.pdf" if file_hash else None
+def is_about(title: str, clues: PdfClues) -> bool:
+    """Check that a PDF is the paper with this title.
 
-
-def delete_pdf(folder: Path, file_hash: str | None) -> None:
-    if path := pdf_path(folder, file_hash):
-        # Windows refuses to delete a file that is open. An extra file does no harm.
-        with suppress(OSError):
-            path.unlink()
+    In some PDFs the title is drawn last, so that it comes late in the text. The file's properties
+    can have it too.
+    """
+    return is_title_near_start(title, clues.text) or letters(title) == letters(clues.title)
 
 
 def letters(text: str) -> str:
@@ -103,6 +101,7 @@ def read_pdf(content: bytes, most_pages: int) -> PdfFile:
             properties["title"] = str(details.get("/Title") or "")
             properties["all"] = "\n".join(str(value) for value in details.values())
         page_count = len(reader.pages)
+        repair_fonts(reader, most_pages)
         for page in reader.pages[:most_pages]:
             try:
                 pages.append(_read_page(page))

@@ -15,8 +15,32 @@ class KeyMissing(KeyRefused):
     """The user has not saved a key yet."""
 
 
+class Unreachable(SourceError):
+    """The computer is most likely offline."""
+
+
+class TooSlow(SourceError):
+    """The service took the question and never answered."""
+
+
 class LimitReached(SourceError):
     """The service allows no more requests for now."""
+
+
+class TooManyAtOnce(LimitReached):
+    """The service allows more requests after this many seconds, not only tomorrow."""
+
+    def __init__(self, message: str, seconds: float) -> None:
+        super().__init__(message)
+        self.seconds = seconds
+
+
+class Busy(LimitReached):
+    """The service is only busy, so asking again soon can work."""
+
+
+class SearchesOver(LimitReached):
+    """The free searches of today are used up. With a key of their own, the person can go on."""
 
 
 def explain(error: SourceError) -> HTTPException:
@@ -25,6 +49,8 @@ def explain(error: SourceError) -> HTTPException:
         return refuse(400, "key_missing", str(error))
     if isinstance(error, KeyRefused):
         return refuse(400, "key_refused", str(error))
+    if isinstance(error, SearchesOver):
+        return refuse(429, "searches_over", str(error))
     if isinstance(error, LimitReached):
         return refuse(429, "limit_reached", str(error))
     return refuse(502, "source_problem", str(error))
